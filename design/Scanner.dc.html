@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>door scanner — mobile</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:"Bootzy";src:url(./fonts/Bootzy.ttf) format("truetype");font-weight:100 900}
+@font-face{font-family:"Helvetica World";src:url(./fonts/HelveticaWorld-Bold.otf) format("opentype");font-weight:700}
+body{margin:0;background:#000}
+a{color:#FFFC00}a:hover{color:#DFF459}
+button{font:inherit;letter-spacing:inherit;text-transform:inherit}
+.w{font-family:"Helvetica World","Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:700;letter-spacing:-.03em;text-transform:lowercase}
+.bz{font-family:"Bootzy","Helvetica World",sans-serif;font-weight:400;letter-spacing:.015em;text-transform:lowercase}
+.ib{display:flex;align-items:center;justify-content:center;width:44px;height:44px;background:none;border:2px solid #711C92;color:#FFFC00;cursor:pointer;text-decoration:none}
+.ib:hover{border-color:#FFFC00}
+.pv{min-height:44px;padding:0 6px;flex:1;background:#000;border:2px solid #711C92;color:#DFF459;font-size:14px;cursor:pointer;letter-spacing:0}
+.code{flex:1;min-width:0;box-sizing:border-box;min-height:52px;padding:0 14px;background:#000;border:2px solid #711C92;color:#FFFC00;font-family:"Helvetica World",Helvetica,Arial,sans-serif;font-weight:700;font-size:24px;letter-spacing:.14em;outline:none;border-radius:0}
+.code::placeholder{color:#9A7BBD;letter-spacing:0;font-size:18px}
+.code:focus{border-color:#FFFC00}
+.go{min-height:52px;padding:0 20px;background:#FFFC00;color:#000;border:0;font-size:19px;cursor:pointer}
+.go:hover{background:#DFF459}
+.nx{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;background:#000;color:#fff;border:0;font-size:21px;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #FFFC00;outline-offset:2px}
+@keyframes sweep{0%{top:4%}100%{top:94%}}
+.beam{animation:sweep 2.4s ease-in-out infinite alternate}
+@media (prefers-reduced-motion: reduce){.beam{animation:none;top:50%}}
+</style>
+</helmet>
+
+<div class="w" style="position: relative; width: 390px; height: 844px; overflow: hidden; background: #000; color: #DFF459; display: flex; flex-direction: column">
+
+<header style="display: flex; align-items: center; gap: 10px; padding: 12px 16px">
+<a class="ib" href="Admin.dc.html" aria-label="back to admin"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span class="bz" style="font-size: 26px; line-height: .9; color: #FFFC00">door scanner</span><span style="font-size: 15px; letter-spacing: 0; color: #C7B3E0">dwell in the light · 19.12.26</span></div>
+<div aria-live="polite" style="text-align: right; line-height: 1"><span class="bz" style="font-size: 30px; color: #DFF459">{{tally}}</span><span style="display: block; font-size: 14px; letter-spacing: 0; color: #C7B3E0">checked in</span></div>
+<button class="ib" type="button" aria-label="torch"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M8 3h8l-1 6H9zM9 9v4l-1 2v6h8v-6l-1-2V9"></path></svg></button>
+</header>
+
+<div style="padding: 0 16px 10px">
+<div role="group" aria-label="design preview of scan results" style="display: flex; gap: 4px; align-items: center">
+<span style="font-size: 14px; letter-spacing: 0; color: #A8B84C; width: 72px; line-height: 1.1">design preview</span>
+<button class="pv" type="button" aria-pressed="{{ready.on}}" onClick="{{ready.pick}}" style="background: {{ready.bg}}; color: {{ready.fg}}">ready</button>
+<button class="pv" type="button" aria-pressed="{{valid.on}}" onClick="{{valid.pick}}" style="background: {{valid.bg}}; color: {{valid.fg}}">valid</button>
+<button class="pv" type="button" aria-pressed="{{bad.on}}" onClick="{{bad.pick}}" style="background: {{bad.bg}}; color: {{bad.fg}}">invalid</button>
+</div>
+</div>
+
+<div style="position: relative; flex: 1; min-height: 0; overflow: hidden; background: #0B0012">
+<img src="/_blob/11c1394dde5ebfa0075b6245abbbc379" alt="" aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(.3) saturate(.5) blur(2px)">
+<div style="position: absolute; left: 50%; top: 42%; width: 248px; height: 248px; transform: translate(-50%, -50%)">
+<span aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 44px; height: 44px; border-left: 5px solid #FFFC00; border-top: 5px solid #FFFC00"></span>
+<span aria-hidden="true" style="position: absolute; right: 0; top: 0; width: 44px; height: 44px; border-right: 5px solid #FFFC00; border-top: 5px solid #FFFC00"></span>
+<span aria-hidden="true" style="position: absolute; left: 0; bottom: 0; width: 44px; height: 44px; border-left: 5px solid #FFFC00; border-bottom: 5px solid #FFFC00"></span>
+<span aria-hidden="true" style="position: absolute; right: 0; bottom: 0; width: 44px; height: 44px; border-right: 5px solid #FFFC00; border-bottom: 5px solid #FFFC00"></span>
+<span class="beam" aria-hidden="true" style="position: absolute; left: 8px; right: 8px; height: 3px; background: #FFFC00; box-shadow: 0 0 14px #FF6300"></span>
+</div>
+<p style="position: absolute; left: 0; right: 0; top: calc(42% + 148px); margin: 0; text-align: center; font-size: 17px; color: #fff; text-shadow: 0 1px 6px #000">point at the guest's qr</p>
+
+<sc-if value="{{isReady}}" hint-placeholder-val="{{ true }}">
+<div style="position: absolute; left: 0; right: 0; bottom: 0; background: #000; border-top: 2px solid #711C92; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+<label for="mc" style="font-size: 14px; letter-spacing: 0; color: #C7B3E0">camera not working? type the code</label>
+<div style="display: flex; gap: 8px">
+<input id="mc" class="code" placeholder="5-digit code" value="{{typed}}" onInput="{{onType}}" onKeyDown="{{onEnter}}" type="text" inputmode="numeric" maxlength="5" enterkeyhint="go" autocomplete="off">
+<button class="go" type="button" onClick="{{check}}">check</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isValid}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: absolute; left: 0; right: 0; bottom: 0; background: #DFF459; color: #000; padding: 22px 20px 20px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 14px"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="3" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"></path></svg><span class="bz" style="font-size: 40px; line-height: .85; color: #000">registered</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px; text-transform: none"><span style="font-size: 26px">Alyssa Wong</span><span style="font-size: 20px; letter-spacing: 0">enjoy your event</span><span style="font-size: 16px; letter-spacing: 0">abbalove member</span></div>
+<button class="nx" type="button" onClick="{{ready.pick}}">scan next guest</button>
+</div>
+</sc-if>
+
+<sc-if value="{{isBad}}" hint-placeholder-val="{{ false }}">
+<div role="alert" style="position: absolute; left: 0; right: 0; bottom: 0; background: #C70018; color: #fff; padding: 22px 20px 20px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 14px"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg><span class="bz" style="font-size: 44px; line-height: .85; color: #fff">not valid</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px; text-transform: none"><span style="font-size: 22px">This code isn't on the list.</span><span style="font-size: 18px; letter-spacing: 0">Send them to the registration team so we can fix it.</span></div>
+<button class="nx" type="button" onClick="{{ready.pick}}">scan next guest</button>
+</div>
+</sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const v = this.state.view ?? 'ready';
+    const mk = (key) => ({ on: v === key ? 'true' : 'false', bg: v === key ? '#FFFC00' : '#000', fg: v === key ? '#000' : '#DFF459', pick: () => this.setState({ view: key }) });
+    const typed = this.state.typed ?? '';
+    const check = () => this.setState({ view: typed.trim() ? 'valid' : 'bad', typed: '' });
+    return {
+      tally: '96 / 140',
+      ready: mk('ready'), valid: mk('valid'), bad: mk('bad'),
+      isReady: v === 'ready', isValid: v === 'valid', isBad: v === 'bad',
+      typed, check,
+      onType: (e) => this.setState({ typed: e.target.value }),
+      onEnter: (e) => { if (e.key === 'Enter') { e.preventDefault(); check(); } }
+    };
+  }
+}
+</script>
+</body>
+</html>

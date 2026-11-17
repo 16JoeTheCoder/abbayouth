@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>home — mobile sections</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:"Bootzy";src:url(./fonts/Bootzy.ttf) format("truetype");font-weight:100 900}
+@font-face{font-family:"Helvetica World";src:url(./fonts/HelveticaWorld-Bold.otf) format("opentype");font-weight:700}
+body{margin:0;background:#000}
+a{color:#FFFC00}a:hover{color:#DFF459}
+button{font:inherit;letter-spacing:inherit;text-transform:inherit}
+.w{font-family:"Helvetica World","Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:700;letter-spacing:-.04em;text-transform:lowercase}
+.bz{font-family:"Bootzy","Helvetica World",sans-serif;font-weight:400;letter-spacing:.015em;text-transform:lowercase;color:#FFFC00}
+.ph{position:relative;overflow:hidden;background:#290080}
+.ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(1.5) contrast(1.4) url(#duo-lagoon-c)}
+.ph::after{content:"";position:absolute;inset:0;background-image:radial-gradient(#7B00FF 30%,transparent 32%);background-size:6px 6px;mix-blend-mode:multiply;opacity:.32;box-shadow:inset 0 0 40px 6px rgba(113,28,146,.6);pointer-events:none}
+.btn{display:flex;align-items:center;justify-content:center;gap:12px;min-height:56px;padding:0 24px;background:#FFFC00;color:#000;text-decoration:none;font-size:20px;box-shadow:5px 5px 0 #7B00FF}
+.btn:hover{background:#DFF459;color:#000}
+.grit{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.slide{position:relative;height:16.6667%;overflow:hidden;box-sizing:border-box}
+.mv{transition:transform .8s cubic-bezier(.65,0,.2,1)}
+.fill{transition:width .14s linear}
+.seg:focus-visible{outline:2px solid #FFFC00;outline-offset:1px}
+@media (prefers-reduced-motion: reduce){.mv,.fill{transition:none!important}}
+</style>
+</helmet>
+<svg aria-hidden="true" width="0" height="0" style="position: absolute">
+<filter id="duo-lagoon-c" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=".2126 .7152 .0722 0 0 .2126 .7152 .0722 0 0 .2126 .7152 .0722 0 0 0 0 0 1 0"></feColorMatrix><feComponentTransfer><feFuncR type="table" tableValues=".16 .04 .87"></feFuncR><feFuncG type="table" tableValues="0 .85 .96"></feFuncG><feFuncB type="table" tableValues=".5 .63 .35"></feFuncB></feComponentTransfer></filter>
+<filter id="gc1" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="3" seed="7"></feTurbulence><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 .99 0 0 0 0 0 -18 0 0 0 6.2"></feColorMatrix></filter>
+</svg>
+
+<div class="w" tabindex="0" onWheel="{{onWheel}}" onKeyDown="{{onKey}}" onMouseEnter="{{focusIt}}" onTouchStart="{{onTS}}" onTouchMove="{{onTM}}" onTouchEnd="{{onTE}}" style="position: relative; width: 390px; height: 844px; overflow: hidden; background: #000; color: #DFF459; outline: none; touch-action: none">
+<div class="mv" style="position: absolute; left: 0; top: 0; width: 100%; height: 600%; transform: translateY({{tf}})">
+
+<section class="slide">
+<div class="ph" style="position: absolute; inset: 0"><img src="/_blob/933beb798ff395ef221c789be5098a15" alt="Singer in smoke and light" style="object-position: 50% 25%"></div>
+<div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.5) 0, rgba(0,0,0,0) 24%, rgba(0,0,0,.55) 52%, #000 80%)"></div>
+<svg class="grit" aria-hidden="true" style="mix-blend-mode: screen; opacity: .4"><rect width="100%" height="100%" filter="url(#gc1)"></rect></svg>
+<div style="position: absolute; left: 24px; right: 24px; bottom: 36px; display: flex; flex-direction: column; gap: 18px">
+<span style="font-size: 16px">abbayouth xyz · christmas celebration</span>
+<h1 class="bz" style="margin: 0; font-size: 64px; line-height: 0.9; text-shadow: 0 0 14px #FF6300, 4px 4px 0 #7B00FF; font-weight: 700; letter-spacing: -2.56px; font-style: normal; font-family: &quot;Helvetica World&quot;, &quot;Helvetica Neue&quot;, Helvetica, Arial, sans-serif">dwell in the light</h1>
+<div style="display: flex; gap: 6px; flex-wrap: wrap">
+<span style="background: #FFFC00; color: #000; padding: 8px 12px; font-size: 22px">19.12.26</span>
+<span style="background: #FFFC00; color: #000; padding: 8px 12px; font-size: 22px">4pm</span>
+<span style="background: #FFFC00; color: #000; padding: 8px 12px; font-size: 22px">4th floor</span>
+</div>
+<a class="btn" href="RegisterMobile.dc.html">get your pass
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
+</div>
+</section>
+
+<section class="slide" style="padding: 88px 20px 96px; display: flex; flex-direction: column; gap: 16px">
+<h2 class="bz" style="margin: 0; font-size: 46px; line-height: .86; text-shadow: 0 0 8px #FF6300, 3px 3px 0 #7B00FF">you're invited, my friend</h2>
+<span style="font-size: 15px; letter-spacing: -.01em">The continuation of AbbaYouth XYZ's Christmas, one floor of light, music and friends.</span>
+<div style="flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: 1.2fr 1fr 1fr; gap: 5px; margin-top: 4px">
+<div class="ph" style="grid-column: span 2"><img src="/_blob/8f204a311705504ebbe96e303a2deae2" alt="Band under colourful stage lights"></div>
+<div class="ph"><img src="/_blob/b77185482ac9b419506f8b8a7baf74f7" alt="Two friends posing" style="object-position: 60% 40%"></div>
+<div class="ph"><img src="/_blob/b14542d381b730e06b93e6b1ea9e7ac4" alt="Singer in a Saints jersey"></div>
+<div class="ph" style="grid-column: span 2"><img src="/_blob/11c1394dde5ebfa0075b6245abbbc379" alt="Green-lit crowd"></div>
+</div>
+</section>
+
+<section class="slide" style="padding: 88px 20px 96px; display: flex; flex-direction: column; gap: 18px">
+<h2 class="bz" style="margin: 0; font-size: 46px; line-height: .86; text-shadow: 0 0 8px #FF6300, 3px 3px 0 #7B00FF">three steps to the door</h2>
+<div style="flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 5px">
+<div style="flex: 1; background: #711C92; padding: 20px; display: grid; grid-template-columns: 84px 1fr; gap: 12px; align-items: center"><span class="bz" style="font-size: 64px; line-height: .8">01</span><div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 28px; color: #FFFC00">register</span><span style="font-size: 16px; letter-spacing: -.01em">A few quick questions, one minute.</span></div></div>
+<div style="flex: 1; background: #711C92; padding: 20px; display: grid; grid-template-columns: 84px 1fr; gap: 12px; align-items: center"><span class="bz" style="font-size: 64px; line-height: .8">02</span><div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 28px; color: #FFFC00">get your qr</span><span style="font-size: 16px; letter-spacing: -.01em">Yours for good, also in your email.</span></div></div>
+<div style="flex: 1; background: #711C92; padding: 20px; display: grid; grid-template-columns: 84px 1fr; gap: 12px; align-items: center"><span class="bz" style="font-size: 64px; line-height: .8">03</span><div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 28px; color: #FFFC00">scan in</span><span style="font-size: 16px; letter-spacing: -.01em">Show it at the door on the 19th.</span></div></div>
+</div>
+</section>
+
+<section class="slide" style="display: flex; flex-direction: column">
+<div class="ph" style="height: 320px; flex: none"><img src="/_blob/6feef71871f2ccc0db8429d8b6362546" alt="Wide view of the stage, lights and crowd" style="object-position: 50% 45%"></div>
+<div style="flex: 1; border-top: 2px solid #711C92; padding: 28px 24px 96px; display: flex; flex-direction: column; justify-content: center; gap: 18px">
+<p style="margin: 0; font-size: 30px; line-height: 1.1; color: #FFFC00; text-transform: none; letter-spacing: -.03em">"If we walk in the light, as he is in the light, we have fellowship with one another."</p>
+<span style="font-size: 20px">1 john 1:7</span>
+</div>
+</section>
+
+<section class="slide" style="padding: 88px 20px 96px; display: flex; flex-direction: column; gap: 24px; justify-content: center">
+<h2 class="bz" style="margin: 0; font-size: 56px; line-height: .88; text-shadow: 0 0 8px #FF6300, 3px 3px 0 #7B00FF">questions</h2>
+<div style="font-size: 22px; display: flex; flex-direction: column">
+<details style="border-top: 1px solid #711C92; padding: 18px 0"><summary style="cursor: pointer; color: #FFFC00">lost my qr?</summary><p style="margin: 10px 0 0; font-size: 16px; text-transform: none">Open your email, or resend from the pass page.</p></details>
+<details style="border-top: 1px solid #711C92; padding: 18px 0"><summary style="cursor: pointer; color: #FFFC00">not from abbalove?</summary><p style="margin: 10px 0 0; font-size: 16px; text-transform: none">Everyone's welcome. Tell us your church.</p></details>
+<details style="border-top: 1px solid #711C92; border-bottom: 1px solid #711C92; padding: 18px 0"><summary style="cursor: pointer; color: #FFFC00">what do i bring?</summary><p style="margin: 10px 0 0; font-size: 16px; text-transform: none">Just your QR pass on your phone.</p></details>
+</div>
+</section>
+
+<section class="slide" style="background: radial-gradient(ellipse at 50% 120%,#FFFC00 0,#FF6300 18%,#FE011F 38%,#D400FF 65%,#000 90%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; text-align: center; padding: 0 24px">
+<span class="bz" style="font-size: 80px; line-height: .85; text-shadow: 0 0 10px #FF6300, 4px 4px 0 #1C00FF">you're invited</span>
+<a class="btn" href="RegisterMobile.dc.html" style="align-self: stretch">register free</a>
+<span style="font-size: 16px; color: #000">19.12.26 · 4pm · 4th floor</span>
+</section>
+
+</div>
+
+<header style="position: absolute; left: 0; right: 0; top: 0; z-index: 20; padding: 8px 16px 18px; background: linear-gradient(180deg, rgba(0,0,0,.85) 0, rgba(0,0,0,0) 100%)">
+<nav aria-label="sections" style="display: flex; gap: 5px">
+<sc-for list="{{segs}}" as="s" hint-placeholder-count="6">
+<button class="seg" type="button" onClick="{{s.go}}" aria-label="{{s.aria}}" aria-current="{{s.cur}}" style="flex: 1; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; min-height: 44px; display: flex; align-items: center">
+<span style="display: block; width: 100%; height: 3px; background: #711C92; position: relative"><span class="fill" style="position: absolute; left: 0; top: 0; bottom: 0; width: {{s.w}}%; background: #FFFC00"></span></span>
+</button>
+</sc-for>
+</nav>
+<div style="display: flex; justify-content: space-between; align-items: center; margin-top: -4px">
+<span style="font-size: 14px; letter-spacing: 0; color: #FFFC00">{{curLabel}}</span>
+<span style="font-size: 14px; letter-spacing: 0; color: #A8B84C">{{curCount}}</span>
+</div>
+</header>
+
+<sc-if value="{{showReg}}" hint-placeholder-val="{{ true }}">
+<a href="RegisterMobile.dc.html" style="position: absolute; left: 20px; right: 20px; bottom: 24px; z-index: 20; display: flex; align-items: center; justify-content: center; min-height: 52px; background: #FFFC00; color: #000; text-decoration: none; font-size: 19px; box-shadow: 4px 4px 0 #7B00FF">register free</a>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"threshold":{"editor":"range","default":260,"min":100,"max":600,"step":20,"unit":"px"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  syncInert() { try { document.querySelectorAll('.slide').forEach((el, k) => { if (k === (this.state.i ?? 0)) el.removeAttribute('inert'); else el.setAttribute('inert', ''); }); } catch (_) {} }
+  componentDidMount() { this.syncInert(); }
+  componentDidUpdate() { this.syncInert(); }
+  go(d) { this.jump((this.state.i ?? 0) + d); }
+  jump(n) {
+    const i = this.state.i ?? 0;
+    n = Math.max(0, Math.min(5, n));
+    this._acc = 0;
+    clearTimeout(this._t);
+    if (n === i) { this.setState({ p: 0, dir: 0 }); return; }
+    this._lock = Date.now() + 600;
+    this.setState({ i: n, p: 0, dir: 0 });
+  }
+  push(d) {
+    if (Date.now() < (this._lock || 0)) return;
+    const T = this.props.threshold ?? 260;
+    const i = this.state.i ?? 0;
+    if (d * (this._acc || 0) < 0) this._acc = 0;
+    this._acc = (this._acc || 0) + d;
+    const dir = this._acc > 0 ? 1 : -1;
+    if ((dir > 0 && i >= 5) || (dir < 0 && i <= 0)) { this._acc = 0; this.setState({ p: 0, dir: 0 }); return; }
+    const p = Math.min(1, Math.abs(this._acc) / T);
+    if (p >= 1) { this.go(dir); return; }
+    this.setState({ p, dir });
+    clearTimeout(this._t);
+    this._t = setTimeout(() => { this._acc = 0; this.setState({ p: 0, dir: 0 }); }, 420);
+  }
+  renderVals() {
+    const i = this.state.i ?? 0, p = this.state.p ?? 0, dir = this.state.dir ?? 0;
+    const labels = ['welcome', 'last year', 'how it works', 'the verse', 'questions', 'register'];
+    const segs = labels.map((label, k) => {
+      let w = k <= i ? 100 : 0;
+      if (dir > 0 && k === i + 1) w = p * 100;
+      if (dir < 0 && k === i) w = (1 - p) * 100;
+      return { aria: 'Section ' + (k + 1) + ': ' + label, cur: k === i ? 'true' : 'false', w: w.toFixed(1), go: () => this.jump(k) };
+    });
+    return {
+      segs,
+      curLabel: labels[i],
+      curCount: '0' + (i + 1) + ' / 06',
+      tf: 'calc(' + (-i * 100 / 6).toFixed(4) + '% + ' + (-dir * p * 26).toFixed(1) + 'px)',
+      showReg: i >= 1 && i <= 4,
+      onWheel: (e) => { const d = e.deltaY * (e.deltaMode === 1 ? 32 : 1); if (d) this.push(d); },
+      onKey: (e) => {
+        const k = e.key;
+        const fwd = k === 'ArrowDown' || k === 'ArrowRight' || k === 'PageDown';
+        const back = k === 'ArrowUp' || k === 'ArrowLeft' || k === 'PageUp';
+        if (!fwd && !back) return;
+        e.preventDefault();
+        if (Date.now() < (this._klock || 0)) return;
+        this._klock = Date.now() + 450;
+        this.go(fwd ? 1 : -1);
+      },
+      focusIt: (e) => { try { e.currentTarget.focus({ preventScroll: true }); } catch (_) {} },
+      onTS: (e) => { this._ty = e.touches[0].clientY; },
+      onTM: (e) => {
+        if (this._ty == null || Date.now() < (this._lock || 0)) return;
+        const dy = this._ty - e.touches[0].clientY;
+        const dir2 = dy > 0 ? 1 : -1;
+        if ((dir2 > 0 && i >= 5) || (dir2 < 0 && i <= 0)) { this.setState({ p: 0, dir: 0 }); return; }
+        this.setState({ p: Math.min(1, Math.abs(dy) / 160), dir: dir2 });
+      },
+      onTE: () => {
+        this._ty = null;
+        const pp = this.state.p ?? 0, dd = this.state.dir ?? 0;
+        if (pp >= 0.45 && dd) this.go(dd); else this.setState({ p: 0, dir: 0 });
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

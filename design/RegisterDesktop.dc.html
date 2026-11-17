@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>register — desktop, one question at a time</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:"Bootzy";src:url(./fonts/Bootzy.ttf) format("truetype");font-weight:100 900}
+@font-face{font-family:"Helvetica World";src:url(./fonts/HelveticaWorld-Bold.otf) format("opentype");font-weight:700}
+body{margin:0;background:#000}
+a{color:#FFFC00}a:hover{color:#DFF459}
+button{font:inherit;letter-spacing:inherit;text-transform:inherit}
+.w{font-family:"Helvetica World","Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:700;letter-spacing:-.04em;text-transform:lowercase}
+.bz{font-family:"Bootzy","Helvetica World",sans-serif;font-weight:400;letter-spacing:.015em;text-transform:lowercase;color:#FFFC00}
+.ph{position:relative;overflow:hidden;background:#290080}
+.ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(1.5) contrast(1.4) url(#duo-lagoon-c)}
+.ph::after{content:"";position:absolute;inset:0;background-image:radial-gradient(#7B00FF 30%,transparent 32%);background-size:6px 6px;mix-blend-mode:multiply;opacity:.32;box-shadow:inset 0 0 50px 8px rgba(113,28,146,.6);pointer-events:none}
+.in{width:100%;box-sizing:border-box;background:transparent;border:0;border-bottom:3px solid #FFFC00;border-radius:0;color:#FFFC00;font-family:"Helvetica World",Helvetica,Arial,sans-serif;font-weight:700;font-size:32px;letter-spacing:-.02em;padding:12px 0;min-height:76px;outline:none}
+.in::placeholder{color:#9A7BBD}
+.in:focus{border-bottom-color:#DFF459;box-shadow:0 6px 0 -2px #7B00FF}
+.next{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:60px;padding:0 36px;background:#FFFC00;color:#000;border:0;font-size:22px;cursor:pointer;box-shadow:6px 6px 0 #7B00FF;text-decoration:none}
+.next:hover{background:#DFF459;color:#000}
+.opt{display:flex;align-items:center;justify-content:space-between;flex:1;min-height:88px;padding:0 24px;background:#000;border:3px solid #711C92;color:#FFFC00;font-size:32px;cursor:pointer;text-align:left}
+.opt:hover{border-color:#FFFC00}
+.ghost{background:none;border:0;color:#DFF459;font-size:16px;cursor:pointer;min-height:44px;padding:0 12px;text-decoration:underline}
+button:focus-visible,a:focus-visible{outline:2px solid #FFFC00;outline-offset:2px}
+</style>
+</helmet>
+<svg aria-hidden="true" width="0" height="0" style="position: absolute">
+<filter id="duo-lagoon-c" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=".2126 .7152 .0722 0 0 .2126 .7152 .0722 0 0 .2126 .7152 .0722 0 0 0 0 0 1 0"></feColorMatrix><feComponentTransfer><feFuncR type="table" tableValues=".16 .04 .87"></feFuncR><feFuncG type="table" tableValues="0 .85 .96"></feFuncG><feFuncB type="table" tableValues=".5 .63 .35"></feFuncB></feComponentTransfer></filter>
+</svg>
+
+<div class="w" style="width: 100%; height: 100vh; min-height: 640px; display: grid; grid-template-columns: 7fr 5fr; background: #000; color: #DFF459">
+
+<aside style="position: relative; overflow: hidden">
+<div class="ph" style="position: absolute; inset: 0"><img src="/_blob/6feef71871f2ccc0db8429d8b6362546" alt="Wide view of the stage, lights and crowd" style="object-position: 38% 50%"></div>
+<div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.5) 0, rgba(0,0,0,0) 30%, rgba(0,0,0,.9) 90%)"></div>
+<a href="Main.dc.html" aria-label="back to home" style="position: absolute; left: 40px; top: 36px"><img src="/_blob/811fc1c963b48b9e7ede595373d24eef" alt="DITL" style="height: 52px; display: block"></a>
+<div style="position: absolute; left: 40px; right: 40px; bottom: 44px; display: flex; flex-direction: column; gap: 14px">
+<span class="bz" style="font-size: 64px; line-height: .84; text-shadow: 0 0 12px #FF6300, 4px 4px 0 #7B00FF">dwell in the light</span>
+<span style="font-size: 20px; color: #FFFC00">19.12.26 · 4pm · 4th floor</span>
+</div>
+</aside>
+
+<section style="position: relative; padding: 40px 56px 56px; display: flex; flex-direction: column; gap: 40px; overflow: hidden">
+<div aria-hidden="true" style="position: absolute; right: -240px; top: -240px; width: 560px; height: 560px; background: radial-gradient(circle,#FF6300 0,#FE011F 30%,#D400FF 55%,transparent 72%); opacity: .28; filter: blur(30px)"></div>
+
+<header style="position: relative; display: flex; align-items: center; gap: 20px">
+<sc-if value="{{canBack}}" hint-placeholder-val="{{ false }}">
+<button class="ghost" type="button" onClick="{{back}}" style="padding: 0; text-decoration: none; color: #FFFC00; font-size: 18px; display: inline-flex; align-items: center; gap: 8px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>{{backText}}</button>
+</sc-if>
+<sc-if value="{{isFirst}}" hint-placeholder-val="{{ true }}">
+<a href="Main.dc.html" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 18px; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>home</a>
+</sc-if>
+<div role="progressbar" aria-label="registration progress" aria-valuemin="1" aria-valuemax="{{total}}" aria-valuenow="{{pos}}" style="flex: 1; display: flex; gap: 6px">
+<sc-for list="{{segs}}" as="s" hint-placeholder-count="8">
+<span style="flex: 1; height: 3px; background: {{s.bg}}"></span>
+</sc-for>
+</div>
+<span style="font-size: 15px; letter-spacing: 0; color: #A8B84C">{{pos}} / {{total}}</span>
+</header>
+
+<main style="position: relative; flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 20px; max-width: 680px">
+<sc-if value="{{editing}}" hint-placeholder-val="{{ false }}">
+<span style="align-self: flex-start; font-size: 14px; letter-spacing: 0; background: #DFF459; color: #000; padding: 4px 10px">editing one answer, then back to review</span>
+</sc-if>
+
+<sc-if value="{{isInput}}" hint-placeholder-val="{{ true }}">
+<h1 id="qh" class="bz" style="margin: 0; font-size: 62px; line-height: .9; text-shadow: 3px 3px 0 #7B00FF">{{qText}}</h1>
+<p style="margin: 0; font-size: 20px; text-transform: none; letter-spacing: -.005em; color: #C7B3E0">{{hint}}</p>
+<div style="margin-top: 16px; display: flex; flex-direction: column; gap: 8px">
+<input class="in" data-q="1" aria-labelledby="qh" value="{{cur}}" onInput="{{onInput}}" onKeyDown="{{onEnter}}" placeholder="{{ph}}" type="{{type}}" inputmode="{{mode}}" autocomplete="{{ac}}" enterkeyhint="next">
+<span role="alert" style="min-height: 24px; font-size: 17px; letter-spacing: 0; text-transform: none; color: #FF8A4D">{{err}}</span>
+</div>
+<div style="display: flex; align-items: center; gap: 20px">
+<button class="next" type="button" onClick="{{next}}">{{nextLabel}}
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button>
+<span style="font-size: 16px; letter-spacing: 0; color: #A8B84C">or press enter</span>
+</div>
+</sc-if>
+
+<sc-if value="{{isChoice}}" hint-placeholder-val="{{ false }}">
+<h1 id="qc" class="bz" style="margin: 0; font-size: 62px; line-height: .9; text-shadow: 3px 3px 0 #7B00FF">{{qText}}</h1>
+<p style="margin: 0; font-size: 20px; text-transform: none; color: #C7B3E0">{{hint}}</p>
+<div role="group" aria-labelledby="qc" style="margin-top: 16px; display: flex; gap: 12px">
+<button class="opt" type="button" onClick="{{pickYes}}" aria-pressed="{{yesPressed}}" style="border-color: {{yesBorder}}">yes<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button>
+<button class="opt" type="button" onClick="{{pickNo}}" aria-pressed="{{noPressed}}" style="border-color: {{noBorder}}">no<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button>
+</div>
+</sc-if>
+
+<sc-if value="{{isReview}}" hint-placeholder-val="{{ false }}">
+<h1 class="bz" style="margin: 0; font-size: 62px; line-height: .9; text-shadow: 3px 3px 0 #7B00FF">all good?</h1>
+<div style="display: flex; flex-direction: column; margin-top: 8px">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+<div style="display: grid; grid-template-columns: 130px 1fr auto; align-items: center; gap: 12px; border-top: 1px solid #711C92; min-height: 50px">
+<span style="font-size: 15px; letter-spacing: 0; color: #A8B84C">{{r.label}}</span>
+<span style="font-size: 21px; color: #FFFC00; text-transform: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{r.value}}</span>
+<button class="ghost" type="button" onClick="{{r.edit}}" aria-label="edit {{r.label}}">edit</button>
+</div>
+</sc-for>
+<div style="border-top: 1px solid #711C92"></div>
+</div>
+<div style="display: flex; align-items: center; gap: 20px; margin-top: 8px">
+<a class="next" href="PassDesktop.dc.html">register
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
+<span style="font-size: 15px; letter-spacing: 0; text-transform: none; color: #C7B3E0">We only use this to run the event and contact you about it.</span>
+</div>
+</sc-if>
+
+</main>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  steps(v) {
+    v = v ?? this.state.v ?? {};
+    const s = ['name', 'email', 'wa', 'ig', 'member'];
+    if (v.member === 'no') { s.push('attend'); if (v.attend === 'yes') s.push('church'); }
+    s.push('review');
+    return s;
+  }
+  check(id, val) {
+    val = (val || '').trim();
+    if (id === 'name') return val.length < 2 ? 'Tell us your name.' : '';
+    if (id === 'email') return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(val) ? '' : 'Enter an email like you@email.com.';
+    if (id === 'wa') return val.replace(/\D/g, '').length >= 8 ? '' : 'Enter a number with country code.';
+    if (id === 'church') return val.length < 2 ? 'Tell us your church.' : '';
+    return '';
+  }
+  target(i, v, ids) {
+    if (!this.state.ret) return Math.min(i + 1, ids.length - 1);
+    const need = ids.findIndex((s, k) => k > i && s !== 'review' && s !== 'ig' && !v[s]);
+    return need >= 0 ? need : ids.length - 1;
+  }
+  go(t, ids) { this.setState({ i: t, err: '', ret: t === ids.length - 1 ? false : !!this.state.ret }); }
+  next() {
+    const ids = this.steps(), i = this.state.i ?? 0, v = this.state.v ?? {};
+    const err = this.check(ids[i], v[ids[i]]);
+    if (err) { this.setState({ err }); return; }
+    this.go(this.target(i, v, ids), ids);
+  }
+  pick(id, val) {
+    const i = this.state.i ?? 0, old = this.state.v ?? {}, v = { ...old, [id]: val };
+    if (id === 'member' && old.member !== val) { delete v.attend; delete v.church; }
+    if (id === 'attend' && val === 'no') delete v.church;
+    const ids = this.steps(v);
+    this.setState({ v });
+    this.go(this.target(i, v, ids), ids);
+  }
+  componentDidUpdate(prevProps, prevState) {
+    if (prevState && prevState.i !== this.state.i) {
+      try { const el = document.querySelector('input[data-q]'); if (el) el.focus({ preventScroll: true }); } catch (_) {}
+    }
+  }
+  renderVals() {
+    const Q = {
+      name: { q: "what's your name?", h: "As you'd like it on your pass.", ph: 'full name', type: 'text', mode: 'text', ac: 'name' },
+      email: { q: 'where do we send your pass?', h: 'One registration per email.', ph: 'you@email.com', type: 'email', mode: 'email', ac: 'email' },
+      wa: { q: 'your whatsapp number?', h: 'The team reaches you here about the event.', ph: '+62 812 3456 7890', type: 'tel', mode: 'tel', ac: 'tel' },
+      ig: { q: 'your instagram?', h: 'Optional. Skip it if you prefer.', ph: '@yourhandle', type: 'text', mode: 'text', ac: 'off' },
+      member: { q: 'are you an abbalove member?', h: 'Everyone is welcome either way.' },
+      attend: { q: 'do you attend a church?', h: "Totally fine if you don't." },
+      church: { q: 'which church do you attend?', h: 'So we know who is coming.', ph: 'church name', type: 'text', mode: 'text', ac: 'off' }
+    };
+    const ids = this.steps();
+    const i = Math.min(this.state.i ?? 0, ids.length - 1);
+    const id = ids[i], v = this.state.v ?? {}, q = Q[id] || {};
+    const ret = !!this.state.ret;
+    const isChoice = id === 'member' || id === 'attend';
+    const edit = (k) => () => this.setState({ i: ids.indexOf(k), ret: true, err: '' });
+    const rows = [['name', 'name'], ['email', 'email'], ['wa', 'whatsapp'], ['ig', 'instagram'], ['member', 'abbalove member']].map(([k, l]) => ({
+      label: l,
+      value: k === 'member' ? (v.member || 'not answered') : (v[k] || (k === 'ig' ? 'skipped' : '—')),
+      edit: edit(k)
+    }));
+    if (v.member === 'no') rows.push({ label: 'church', value: v.attend === 'yes' ? (v.church || '—') : 'no church', edit: edit('attend') });
+    return {
+      isInput: !isChoice && id !== 'review', isChoice, isReview: id === 'review',
+      qText: q.q || '', hint: q.h || '', ph: q.ph || '', type: q.type || 'text', mode: q.mode || 'text', ac: q.ac || 'off',
+      cur: v[id] || '', err: this.state.err || '',
+      editing: ret, backAria: ret ? 'cancel edit, back to review' : 'previous question', backText: ret ? 'cancel' : 'back',
+      nextLabel: ret ? 'save' : (id === 'ig' && !(v.ig || '').trim() ? 'skip' : 'continue'),
+      segs: ids.map((s, k) => ({ bg: k <= i ? '#FFFC00' : '#711C92' })),
+      pos: i + 1, total: ids.length, canBack: i > 0 || ret, isFirst: i === 0 && !ret,
+      yesPressed: v[id] === 'yes' ? 'true' : 'false', noPressed: v[id] === 'no' ? 'true' : 'false', yesBorder: v[id] === 'yes' ? '#FFFC00' : '#711C92', noBorder: v[id] === 'no' ? '#FFFC00' : '#711C92',
+      rows,
+      back: () => (ret ? this.setState({ i: ids.length - 1, ret: false, err: '' }) : this.setState({ i: Math.max(0, i - 1), err: '' })),
+      next: () => this.next(),
+      pickYes: () => this.pick(id, 'yes'), pickNo: () => this.pick(id, 'no'),
+      onInput: (e) => this.setState({ v: { ...v, [id]: e.target.value }, err: '' }),
+      onEnter: (e) => { if (e.key === 'Enter') { e.preventDefault(); this.next(); } }
+    };
+  }
+}
+</script>
+</body>
+</html>

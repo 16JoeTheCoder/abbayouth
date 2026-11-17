@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>admin — registrations</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:"Bootzy";src:url(./fonts/Bootzy.ttf) format("truetype");font-weight:100 900}
+@font-face{font-family:"Helvetica World";src:url(./fonts/HelveticaWorld-Bold.otf) format("opentype");font-weight:700}
+body{margin:0;background:#000}
+a{color:#FFFC00}a:hover{color:#DFF459}
+button{font:inherit;letter-spacing:inherit;text-transform:inherit}
+.w{font-family:"Helvetica World","Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:700;letter-spacing:-.02em;text-transform:lowercase}
+.bz{font-family:"Bootzy","Helvetica World",sans-serif;font-weight:400;letter-spacing:.015em;text-transform:lowercase;color:#FFFC00}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;background:#FFFC00;color:#000;border:0;font-size:16px;cursor:pointer;text-decoration:none;box-shadow:4px 4px 0 #7B00FF}
+.btn:hover{background:#DFF459;color:#000}
+.line{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;background:#000;color:#FFFC00;border:2px solid #711C92;font-size:16px;cursor:pointer;text-decoration:none}
+.line:hover{border-color:#FFFC00;color:#FFFC00}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;background:#000;color:#DFF459;border:2px solid #711C92;font-size:16px;cursor:pointer}
+.chip:hover{border-color:#FFFC00}
+.srch{min-height:44px;width:320px;box-sizing:border-box;padding:0 14px;background:#000;border:2px solid #711C92;color:#FFFC00;font-family:"Helvetica World",Helvetica,Arial,sans-serif;font-weight:700;font-size:17px;outline:none;border-radius:0}
+.srch::placeholder{color:#9A7BBD}
+.srch:focus{border-color:#FFFC00}
+.row{display:grid;grid-template-columns:2.6fr 1.6fr 1.6fr 1.8fr 1.7fr;gap:16px;align-items:center;padding:12px 20px;border-top:1px solid #711C92;min-width:900px}
+.row:hover{background:#12001A}
+.mini{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;background:#000;color:#FFFC00;border:2px solid #711C92;font-size:15px;cursor:pointer}
+.mini:hover{border-color:#FFFC00}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #FFFC00;outline-offset:2px}
+.t{font-size:16px;color:#FFFC00;text-transform:none;letter-spacing:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.s{font-size:14px;color:#C7B3E0;text-transform:none;letter-spacing:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style>
+</helmet>
+
+<div class="w" style="width: 100%; height: 100vh; min-height: 720px; box-sizing: border-box; background: #000; color: #DFF459; display: flex; flex-direction: column">
+
+<header style="display: flex; align-items: center; gap: 20px; padding: 16px 32px; border-bottom: 1px solid #711C92; flex-wrap: wrap">
+<img src="/_blob/811fc1c963b48b9e7ede595373d24eef" alt="DITL" style="height: 44px">
+<div style="display: flex; flex-direction: column; gap: 2px"><span class="bz" style="font-size: 30px; line-height: .9">registrations</span><span style="font-size: 14px; letter-spacing: 0; color: #C7B3E0">admin · christmas celebration · 19.12.26</span></div>
+<span style="font-size: 14px; letter-spacing: .02em; color: #000; background: #DFF459; padding: 4px 10px">sample data</span>
+<div style="margin-left: auto; display: flex; gap: 10px; align-items: center">
+<a class="line" href="Scanner.dc.html">open door scanner</a>
+<button class="btn" type="button" onClick="{{openCsv}}">export csv</button>
+</div>
+</header>
+
+<section aria-label="totals" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 20px 32px 0">
+<div style="background: #711C92; padding: 16px 20px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 14px; letter-spacing: 0; color: #E9DDF5">registered</span><span class="bz" style="font-size: 52px; line-height: .85">{{nAll}}</span></div>
+<div style="background: #711C92; padding: 16px 20px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 14px; letter-spacing: 0; color: #E9DDF5">checked in</span><span class="bz" style="font-size: 52px; line-height: .85">{{nIn}}</span></div>
+<div style="background: #711C92; padding: 16px 20px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 14px; letter-spacing: 0; color: #E9DDF5">abbalove members</span><span class="bz" style="font-size: 52px; line-height: .85">{{nAbba}}</span></div>
+<div style="background: #711C92; padding: 16px 20px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 14px; letter-spacing: 0; color: #E9DDF5">no church</span><span class="bz" style="font-size: 52px; line-height: .85">{{nNone}}</span></div>
+</section>
+
+<section style="display: flex; align-items: center; gap: 12px; padding: 20px 32px 16px; flex-wrap: wrap">
+<label for="s" style="font-size: 15px; letter-spacing: 0; color: #C7B3E0">search</label>
+<input id="s" class="srch" type="search" placeholder="name, email, church" value="{{q}}" onInput="{{onSearch}}">
+<div role="group" aria-label="filter" style="display: flex; gap: 6px; flex-wrap: wrap">
+<sc-for list="{{filters}}" as="f" hint-placeholder-count="5">
+<button class="chip" type="button" aria-pressed="{{f.on}}" onClick="{{f.pick}}" style="background: {{f.bg}}; color: {{f.fg}}; border-color: {{f.bd}}">{{f.label}}<span style="font-size: 14px; letter-spacing: 0; opacity: .85">{{f.count}}</span></button>
+</sc-for>
+</div>
+</section>
+
+<section style="flex: 1; min-height: 0; margin: 0 32px 24px; border: 1px solid #711C92; display: flex; flex-direction: column; overflow: hidden">
+<div style="flex: 1; min-height: 0; overflow: auto">
+<div class="row" style="position: sticky; top: 0; z-index: 2; background: #000; border-top: 0; border-bottom: 2px solid #711C92; font-size: 14px; letter-spacing: 0; color: #A8B84C">
+<span>name</span><span>whatsapp</span><span>church</span><span>status</span><span></span>
+</div>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="8">
+<div class="row">
+<div style="min-width: 0; display: flex; flex-direction: column; gap: 2px"><span class="t" style="font-size: 18px">{{r.name}}</span><span class="s">{{r.email}}</span></div>
+<span class="t">{{r.wa}}</span>
+<span class="t">{{r.church}}</span>
+<span style="justify-self: start; padding: 5px 10px; font-size: 14px; letter-spacing: 0; background: {{r.bg}}; color: {{r.fg}}; border: 2px solid {{r.bd}}">{{r.status}}</span>
+<div style="display: flex; gap: 6px; justify-content: flex-end"><button class="mini" type="button" onClick="{{r.toggle}}">{{r.action}}</button><button class="mini" type="button" aria-label="edit {{r.name}}">edit</button></div>
+</div>
+</sc-for>
+<sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 48px 20px; text-align: center; font-size: 20px; color: #C7B3E0">no one matches that search</div>
+</sc-if>
+</div>
+<div style="display: flex; justify-content: space-between; padding: 12px 20px; border-top: 1px solid #711C92; font-size: 14px; letter-spacing: 0; color: #C7B3E0"><span>showing {{shown}} of {{nAll}}</span><span>signed in with google</span></div>
+</section>
+
+<sc-if value="{{undo}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 40; display: flex; align-items: center; gap: 14px; background: #DFF459; color: #000; padding: 10px 10px 10px 18px; font-size: 16px; letter-spacing: 0; text-transform: none; box-shadow: 4px 4px 0 #7B00FF"><span>{{undoText}}</span><button class="mini" type="button" onClick="{{doUndo}}" style="background: #000; color: #DFF459">undo</button></div>
+</sc-if>
+<sc-if value="{{showCsv}}" hint-placeholder-val="{{ false }}">
+<div onKeyDown="{{onCsvKey}}" style="position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.82); display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box">
+<div role="dialog" aria-modal="true" aria-labelledby="ct" style="width: 100%; max-width: 780px; background: #0B0012; border: 2px solid #711C92; box-shadow: 10px 10px 0 #711C92; padding: 24px; display: flex; flex-direction: column; gap: 14px; box-sizing: border-box">
+<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 4px"><h2 id="ct" class="bz" style="margin: 0; font-size: 36px; line-height: .9">export csv</h2><span style="font-size: 15px; letter-spacing: 0; color: #C7B3E0; text-transform: none">{{csvMeta}}</span></div>
+<button class="mini" type="button" onClick="{{closeCsv}}">close</button>
+</div>
+<textarea readonly aria-label="csv preview" rows="9" wrap="off" value="{{csv}}" style="width: 100%; box-sizing: border-box; background: #000; color: #DFF459; border: 2px solid #711C92; padding: 12px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; letter-spacing: 0; text-transform: none; line-height: 1.5; resize: none; border-radius: 0"></textarea>
+<div style="display: flex; gap: 10px; flex-wrap: wrap">
+<button class="btn" type="button" onClick="{{copyCsv}}">{{copyLabel}}</button>
+<button class="line" type="button" onClick="{{downloadCsv}}">download .csv</button>
+</div>
+<span style="font-size: 14px; letter-spacing: 0; color: #C7B3E0; text-transform: none">UTF-8 with BOM so Excel reads names correctly. Times are 24-hour, local. Exports exactly what the current filter and search show.</span>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":860}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const R = [
+      ['Alyssa Wong', 'alyssa.w@example.com', '+62 812 0000 0101', '@alyssaw', 'SMA Sample A', 'abbalove', '10 nov, 19:42', '4:12pm'],
+      ['Bryan Santoso', 'bryan.s@example.com', '+62 812 0000 0102', '@bryans', 'SMA Sample B', 'abbalove', '10 nov, 21:05', ''],
+      ['Clara Hartono', 'clara.h@example.com', '+62 812 0000 0103', '', 'Universitas Sample', 'GKI Sample', '11 nov, 07:30', '4:20pm'],
+      ['Daniel Lim', 'daniel.l@example.com', '+62 812 0000 0104', '@daniell', 'SMA Sample A', 'abbalove', '11 nov, 12:18', ''],
+      ['Evelyn Chandra', 'evelyn.c@example.com', '+62 812 0000 0105', '@evelync', 'SMP Sample C', 'no church', '11 nov, 18:44', ''],
+      ['Felix Gunawan', 'felix.g@example.com', '+62 812 0000 0106', '@felixg', 'SMA Sample B', 'abbalove', '12 nov, 08:02', '4:31pm'],
+      ['Grace Kurniawan', 'grace.k@example.com', '+62 812 0000 0107', '', 'Universitas Sample', 'abbalove', '12 nov, 15:56', ''],
+      ['Hans Wijaya', 'hans.w@example.com', '+62 812 0000 0108', '@hansw', 'SMA Sample D', 'HKBP Sample', '12 nov, 20:11', ''],
+      ['Irene Susanto', 'irene.s@example.com', '+62 812 0000 0109', '@irenes', 'SMA Sample A', 'abbalove', '13 nov, 09:27', ''],
+      ['Jonathan Tan', 'jonathan.t@example.com', '+62 812 0000 0110', '@jonathant', 'SMA Sample D', 'GKI Sample', '13 nov, 13:40', '4:05pm'],
+      ['Kezia Halim', 'kezia.h@example.com', '+62 812 0000 0111', '@keziah', 'SMP Sample C', 'abbalove', '14 nov, 06:55', ''],
+      ['Lucas Pranoto', 'lucas.p@example.com', '+62 812 0000 0112', '', 'Universitas Sample', 'no church', '14 nov, 22:09', '']
+    ].map((a, k) => {
+      const M = { nov: '11', dec: '12' };
+      const [d, rest] = a[6].split(' '); const hm = a[6].split(', ')[1];
+      const iso = '2026-' + M[rest.replace(',', '')] + '-' + d.padStart(2, '0') + ' ' + hm;
+      let ciso = '';
+      if (a[7]) { const m = /^(\d+):(\d+)(am|pm)$/.exec(a[7]); let h = +m[1] % 12 + (m[3] === 'pm' ? 12 : 0); ciso = '2026-12-19 ' + String(h).padStart(2, '0') + ':' + m[2]; }
+      return { id: k, name: a[0], email: a[1], wa: a[2], ig: a[3] || 'none', church: a[5], reg: a[6], t: a[7], iso, ciso };
+    });
+    const chk = this.state.chk ?? {};
+    const all = R.map((r) => ({ ...r, in: chk[r.id] !== undefined ? chk[r.id] : !!r.t }));
+    const q = (this.state.q ?? '').toLowerCase().trim();
+    const f = this.state.f ?? 'out';
+    const hit = (r) => !q || (r.name + ' ' + r.email + ' ' + r.church + ' ' + r.wa + ' ' + r.ig).toLowerCase().includes(q);
+    const inF = (r, key) => key === 'all' || (key === 'in' && r.in) || (key === 'out' && !r.in) || (key === 'abba' && r.church === 'abbalove') || (key === 'other' && r.church !== 'abbalove' && r.church !== 'no church') || (key === 'none' && r.church === 'no church');
+    const cnt = (key) => all.filter((r) => inF(r, key)).length;
+    const filters = [['all', 'all'], ['in', 'checked in'], ['out', 'not yet'], ['abba', 'abbalove'], ['other', 'other church'], ['none', 'no church']].map(([key, label]) => ({
+      label, count: cnt(key), on: f === key ? 'true' : 'false',
+      bg: f === key ? '#FFFC00' : '#000', fg: f === key ? '#000' : '#DFF459', bd: f === key ? '#FFFC00' : '#711C92',
+      pick: () => this.setState({ f: key })
+    }));
+    const rows = all.filter((r) => hit(r) && inF(r, f)).map((r) => ({
+      ...r,
+      status: r.in ? 'checked in' + (r.t && chk[r.id] === undefined ? ' ' + r.t : '') : 'not yet',
+      bg: r.in ? '#DFF459' : '#000', fg: r.in ? '#000' : '#C7B3E0', bd: r.in ? '#DFF459' : '#711C92',
+      action: r.in ? 'undo' : 'check in',
+      toggle: () => { clearTimeout(this._ut); this._ut = setTimeout(() => this.setState({ undo: null }), 6000); this.setState({ chk: { ...chk, [r.id]: !r.in }, undo: { id: r.id, prev: chk[r.id], name: r.name, to: !r.in } }); }
+    }));
+    const esc = (x) => { x = String(x ?? ''); if (/^[=@]/.test(x)) x = "'" + x; return /[",\r\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
+    const head = ['name', 'email', 'whatsapp', 'instagram', 'abbalove_member', 'church', 'registered_at', 'checked_in_at'];
+    const nowIso = (() => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return '2026-12-19 ' + p(d.getHours()) + ':' + p(d.getMinutes()); })();
+    const csv = [head.join(',')].concat(rows.map((r) => [r.name, r.email, r.wa, r.ig === 'none' ? '' : r.ig.replace(/^@/, ''), r.church === 'abbalove' ? 'yes' : 'no', r.church === 'abbalove' || r.church === 'no church' ? '' : r.church, r.iso, r.in ? (r.t && chk[r.id] === undefined ? r.ciso : nowIso) : ''].map(esc).join(','))).join('\r\n');
+    const fname = 'ditl-registrations-2026-12-19.csv';
+    const copied = !!this.state.copied;
+    return {
+      nAll: all.length, nIn: cnt('in'), nAbba: cnt('abba'), nNone: cnt('none'),
+      showCsv: !!this.state.csv, csv, csvMeta: rows.length + ' rows · ' + fname,
+      copyLabel: copied ? 'copied' : 'copy csv',
+      openCsv: () => this.setState({ csv: true, copied: false }),
+      closeCsv: () => this.setState({ csv: false }),
+      onCsvKey: (e) => { if (e.key === 'Escape') this.setState({ csv: false }); },
+      copyCsv: () => { try { navigator.clipboard.writeText(csv).then(() => this.setState({ copied: true })); } catch (_) {} },
+      downloadCsv: () => { try { const b = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = fname; a.click(); } catch (_) {} },
+      undo: !!this.state.undo, undoText: this.state.undo ? this.state.undo.name + (this.state.undo.to ? ' checked in' : ' marked not yet') : '',
+      doUndo: () => { const u = this.state.undo; if (!u) return; const c = { ...chk }; if (u.prev === undefined) delete c[u.id]; else c[u.id] = u.prev; this.setState({ chk: c, undo: null }); },
+      q: this.state.q ?? '', filters, rows, shown: rows.length, empty: rows.length === 0,
+      onSearch: (e) => this.setState({ q: e.target.value })
+    };
+  }
+}
+</script>
+</body>
+</html>

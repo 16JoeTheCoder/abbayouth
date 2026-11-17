@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>halo cap — limited, mobile</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,700;125,800;125,900&display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:"Helvetica World";src:url(./fonts/HelveticaWorld-Bold.otf) format("opentype");font-weight:700}
+body{margin:0;background:#000}
+::selection{background:#FFFC00;color:#000}
+a{color:#F2F2F2;text-underline-offset:4px}a:hover{color:#FFFC00}
+button{font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit}
+.t{font-family:"Helvetica World","Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:700;letter-spacing:-.01em;text-transform:lowercase;color:#F2F2F2}
+.h{font-family:"Archivo","Helvetica World",sans-serif;font-stretch:125%;font-weight:900;text-transform:uppercase;letter-spacing:-.02em;line-height:.88;color:#F2F2F2;text-wrap:balance}
+.num{font-variant-numeric:tabular-nums}
+.dim{color:#8C8C8C}
+.body{font-size:15px;text-transform:none;letter-spacing:0;color:#B5B5B5;line-height:1.45}
+.buy{display:flex;align-items:center;justify-content:space-between;min-height:56px;padding:0 20px;background:#FFFC00;color:#000;border:0;font-size:16px;cursor:pointer;width:100%;text-decoration:none;box-sizing:border-box;transition:background .35s cubic-bezier(.16,1,.3,1)}
+.buy:hover{background:#DFF459;color:#000}
+.ghostb{display:flex;align-items:center;justify-content:space-between;min-height:56px;padding:0 20px;background:transparent;color:#F2F2F2;border:1px solid #333;font-size:16px;cursor:pointer;width:100%;box-sizing:border-box;transition:border-color .35s}
+.ghostb:hover{border-color:#F2F2F2}
+.sz{min-width:52px;min-height:44px;background:transparent;color:#8C8C8C;border:1px solid #2E2E2E;font-size:15px;cursor:pointer;transition:border-color .3s,color .3s}
+.sz:hover{color:#F2F2F2}
+.sz[aria-pressed="true"]{border-color:#FFFC00;color:#FFFC00}
+.icon{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:1px solid #2E2E2E;cursor:pointer;color:#F2F2F2;transition:border-color .3s}
+.icon:hover{border-color:#F2F2F2}
+button:focus-visible,a:focus-visible{outline:2px solid #FFFC00;outline-offset:2px}
+.slot{position:absolute;font-size:14px;text-transform:none;letter-spacing:0;color:#9A9A9A;border:1px dashed #3A3A3A;padding:2px 8px;z-index:4;background:rgba(0,0,0,.5)}
+.ex{transition:transform 1.2s cubic-bezier(.16,1,.3,1),filter 1s cubic-bezier(.16,1,.3,1),opacity .7s cubic-bezier(.16,1,.3,1)}
+.studio{background:radial-gradient(ellipse 70% 55% at 50% 45%,#262626 0,#0F0F0F 48%,#000 80%)}
+.burst{position:absolute;pointer-events:none;mix-blend-mode:screen;filter:blur(38px);border-radius:50%;background:radial-gradient(closest-side at 30% 42%,#FF6300,transparent),radial-gradient(closest-side at 70% 48%,#D400FF,transparent),radial-gradient(closest-side at 48% 74%,#FE011F,transparent),radial-gradient(closest-side at 58% 26%,#7B00FF,transparent);animation:drift 16s ease-in-out infinite alternate}
+.leak{position:absolute;pointer-events:none;mix-blend-mode:screen;filter:blur(60px);background:radial-gradient(closest-side,#7B00FF,transparent)}
+@keyframes drift{from{transform:rotate(0) scale(1)}to{transform:rotate(22deg) scale(1.1)}}
+.pip{display:inline-block;width:8px;height:8px;border-radius:50%;background:#DFF459;box-shadow:0 0 0 3px rgba(223,244,89,.18)}
+@media (prefers-reduced-motion:reduce){.ex{transition:opacity .2s}.burst{animation:none}}
+</style>
+</helmet>
+<div class="t" style="position: relative; width: 390px; height: 844px; overflow: hidden; background: #000; display: flex; flex-direction: column"><div style="position: relative; height: 470px; overflow: hidden"><div style="position: absolute; left: 0; right: 0; top: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center; padding: 14px 20px"><img src="/_blob/811fc1c963b48b9e7ede595373d24eef" alt="DITL" style="height: 24px; display: block"><a href="#" aria-label="bag, {{bag}} items" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; text-decoration: none; font-size: 15px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 8h14l-1 13H6L5 8z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></svg>{{bag}}</a></div><div class="ex studio" style="position: absolute; inset: 0; filter: {{imgF}}; transform: {{imgT}}"><div class="burst ex" aria-hidden="true" style="left: 70px; top: 140px; width: 250px; height: 250px; opacity: {{burstO}}"></div><div style="position: absolute; inset: 70px 20px 0"><svg viewBox="0 0 300 300" width="100%" height="100%" aria-hidden="true"><ellipse cx="150" cy="250" rx="90" ry="10" fill="#000" opacity=".8"></ellipse><path d="M90 140 Q90 96 150 94 Q210 96 210 140 L214 176 L86 176 Z" fill="#2A2A2A"></path><path d="M70 176 L230 176 Q236 188 222 192 L78 192 Q64 188 70 176 Z" fill="#1A1A1A"></path><circle cx="150" cy="140" r="12" fill="none" stroke="#FFFC00" stroke-width="2"></circle></svg></div></div><span class="slot" style="left: 20px; top: 72px">slot: limited-hero</span><div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 160px; z-index: 3; background: linear-gradient(to top, #000 8%, transparent)"></div></div><div style="position: relative; z-index: 4; padding: 0 20px; margin-top: -34px"><h1 class="h" style="margin: 0; font-size: 32px">halo cap</h1><div class="dim" style="margin-top: 10px; font-size: 15px">drop 02 · 25 made</div></div><div style="padding: 26px 20px 0"><div style="position: relative; min-height: 150px"><div class="ex" style="position: absolute; inset: 0 0 auto 0; opacity: {{soonO}}; transform: translateY({{soonY}}px)"><div style="font-size: 15px; margin-bottom: 12px">opens in</div><div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; max-width: 350px"><sc-for list="{{clock}}" as="c" hint-placeholder-count="4"><div style="border-top: 1px solid #2E2E2E; padding-top: 10px"><div class="num" style="font-family: Archivo, sans-serif; font-stretch: 125%; font-weight: 700; font-size: 40px; line-height: 1; letter-spacing: -.01em">{{c.v}}</div><div style="margin-top: 6px; font-size: 14px" class="dim">{{c.l}}</div></div></sc-for></div></div><div class="ex" style="position: absolute; inset: 0 0 auto 0; opacity: {{liveO}}; transform: translateY({{liveY}}px)"><div style="display: flex; align-items: flex-end; gap: 14px"><div class="h num" style="font-size: 120px; color: #FFFC00">{{qty}}</div><div style="padding-bottom: 8px"><div style="font-size: 16px">left</div><div style="margin-top: 4px; font-size: 14px" class="dim">of 25</div></div></div></div></div></div><div style="margin-top: auto; padding: 0 20px 22px; display: flex; flex-direction: column; gap: 10px"><div style="position: relative"><div class="ex" style="opacity: {{soonO}}"><button class="ghostb" type="button"><span>notify me by email</span><span class="dim num">19.12 · 16:00</span></button></div><div class="ex" style="position: absolute; inset: 0; opacity: {{liveO}}; pointer-events: none"><div class="buy" style="pointer-events: auto"><span>add to bag</span><span class="num">idr [price]</span></div></div></div><button class="icon" type="button" onClick="{{toggle}}" style="font-size: 14px; color: #8C8C8C; padding: 0 14px">design preview: {{state}}</button></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"qty": {"editor": "int", "default": 7}, "$preview": {"width": 390, "height": 844}}'>
+class Component extends DCLogic {
+constructor(p){super(p);this.state={live:false,t:Date.now(),bag:0};this.end=Date.now()+(2*86400+5*3600+41*60+9)*1000;}
+  componentDidMount(){this.iv=setInterval(()=>this.setState({t:Date.now()}),1000);}
+  componentWillUnmount(){clearInterval(this.iv);}
+  renderVals(){ const s=Math.max(0,Math.floor((this.end-this.state.t)/1000)),p=n=>String(n).padStart(2,"0"),L=this.state.live,q=this.props.qty??7;
+    return {clock:[[Math.floor(s/86400),"days"],[Math.floor(s%86400/3600),"hours"],[Math.floor(s%3600/60),"min"],[s%60,"sec"]].map(x=>({v:p(x[0]),l:x[1]})),
+      qty:q,pct:Math.round(q/25*100),bag:this.state.bag,soonO:L?0:1,soonY:L?-16:0,liveO:L?1:0,liveY:L?0:20,
+      imgF:L?"blur(0) brightness(1)":"blur(16px) brightness(.55)",imgT:L?"scale(1)":"scale(1.06)",burstO:L?.85:.3,
+      add:()=>this.setState({bag:this.state.bag+1}),toggle:()=>this.setState({live:!L}),state:L?"live":"countdown"};
+  }
+}
+</script>
+</body>
+</html>
