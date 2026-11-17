@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Register · Dwell in the Light</title>
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/bootzy.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/helvetica-world-bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/event.css">
+<script type="application/json" id="page-data"></script>
+<script type="module" src="/js/register.js"></script>
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute"><filter id="duo-lagoon-c" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=".2126 .7152 .0722 0 0 .2126 .7152 .0722 0 0 .2126 .7152 .0722 0 0 0 0 0 1 0"/><feComponentTransfer><feFuncR type="table" tableValues=".16 .04 .87"/><feFuncG type="table" tableValues="0 .85 .96"/><feFuncB type="table" tableValues=".5 .63 .35"/></feComponentTransfer></filter></svg>
+<div class="reg">
+<aside class="reg-photo" aria-hidden="true">
+<div class="ph"><img data-m="wide-stage-crowd" alt="" style="object-position:38% 50%" sizes="58vw" loading="eager"></div>
+<div class="shade" style="background:linear-gradient(180deg,rgba(0,0,0,.5) 0,rgba(0,0,0,0) 30%,rgba(0,0,0,.9) 90%)"></div>
+<a href="/" style="position:absolute;left:40px;top:36px" tabindex="-1"><span class="logo-text" data-logo="52">DITL</span></a>
+<div class="ttl"><span class="bz burn burn-s" data-c="event.name">dwell in the light</span><span style="font-size:20px;color:var(--lemon)" data-c="home.final.line">19.12.26 · 4pm · 4th floor</span></div>
+</aside>
+<div class="reg-side">
+<div class="halo" aria-hidden="true"></div>
+<header class="reg-top">
+<a class="ib" id="home" href="/" aria-label="back to home"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+<button class="ib" id="back" type="button" aria-label="previous question" hidden><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+<div class="prog" id="prog" role="progressbar" aria-label="registration progress" aria-valuemin="1"></div>
+<span class="count" id="count"></span>
+</header>
+<main class="reg-main" id="main" aria-live="polite"></main>
+</div>
+</div>
+<template id="copy">
+<span data-k="next" data-c="register.next">continue</span>
+<span data-k="review" data-c="register.review.title">all good?</span>
+<span data-k="submit" data-c="register.submit">register</span>
+<span data-k="closedT" data-c="register.closed.title">registration is closed</span>
+<span data-k="closedB" data-c="register.closed.body">Registration has closed.</span>
+<span data-k="alreadyT" data-c="register.already.title">you’re already registered</span>
+<span data-k="alreadyB" data-c="register.already.body">That email already has a pass.</span>
+<span data-k="intro" data-c="register.intro">A few quick questions, one minute.</span>
+</template>
+</body>
+</html>

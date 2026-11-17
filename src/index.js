@@ -1,0 +1,115 @@
+// abbayouthpluit.com: one Worker serving pages (static assets + injected content) and /api/*.
+import { json, secure, HttpError, sameOrigin } from './lib/http.js';
+import { identify, can } from './lib/auth.js';
+import { page } from './render.js';
+import * as ev from './routes/event.js';
+import * as shop from './routes/shop.js';
+import * as scan from './routes/scan.js';
+import * as studio from './routes/studio.js';
+import { serveImage, serveProof } from './routes/media.js';
+import { scheduled } from './cron.js';
+
+const TOKEN = '([A-Za-z0-9-]{4,40}\\.[A-Za-z0-9_-]{22})';
+const re = (s) => new RegExp('^' + s + '$');
+const R = {
+  pass: re(`/p/${TOKEN}`),
+  ticket: re(`/o/${TOKEN}`),
+  qr: re(`/qr/(p|o)/${TOKEN}\\.png`),
+  img: re('/img/([a-z0-9-]{4,40})/(\\d{3,4})\\.webp'),
+  proof: re('/files/proof/(XYZ-[A-Z0-9]{5})'),
+  order: re(`/shop/order/${TOKEN}`),
+  orderApi: re(`/api/shop/order/${TOKEN}`),
+  proofApi: re(`/api/shop/order/${TOKEN}/proof`),
+  drop: re('/shop/([a-z0-9][a-z0-9-]{0,39})'),
+};
+
+async function route(req, env, ctx) {
+  const url = new URL(req.url);
+  let p = url.pathname;
+  const m = req.method;
+
+  if (url.hostname.startsWith('www.')) {
+    url.hostname = url.hostname.slice(4);
+    return Response.redirect(url.toString(), 301);
+  }
+  if (p.length > 1 && p.endsWith('/')) p = p.slice(0, -1);
+  if (p.startsWith('/_pages')) return new Response('not found', { status: 404 });
+  if (m !== 'GET' && m !== 'HEAD' && !sameOrigin(req)) return json({ error: 'cross-site request blocked' }, 403);
+
+  let x;
+  // ---- images and files
+  if ((x = R.img.exec(p))) return serveImage(req, env, ctx, x[1], x[2]);
+  if ((x = R.qr.exec(p))) return ev.passQr(req, env, x[1], x[2]);
+  if ((x = R.proof.exec(p))) return serveProof(req, env, x[1]);
+
+  // ---- public API
+  if (p.startsWith('/api/')) {
+    if (p === '/api/register' && m === 'POST') return ev.register(req, env, ctx);
+    if (p === '/api/pass/resend' && m === 'POST') return ev.resend(req, env);
+    if (p === '/api/lost' && m === 'POST') return ev.lost(req, env, ctx);
+    if (p === '/api/shop/stock' && m === 'GET') return shop.stock(req, env);
+    if (p === '/api/shop/checkout' && m === 'POST') return shop.checkout(req, env, ctx);
+    if (p === '/api/shop/find' && m === 'POST') return shop.find(req, env, ctx);
+    if ((x = R.proofApi.exec(p)) && m === 'POST') return shop.uploadProof(req, env, ctx, x[1]);
+    if ((x = R.orderApi.exec(p)) && m === 'GET') return shop.orderStatus(req, env, x[1]);
+
+    if (p.startsWith('/api/scan/') || p.startsWith('/api/studio/')) {
+      const user = await identify(req, env);
+      if (!user) return json({ error: 'please sign in again', signin: true }, 401);
+      if (!user.roles.length) return json({ error: 'your account has no access yet' }, 403);
+      if (p === '/api/scan/me') return scan.me(req, env, user);
+      if (p === '/api/scan/door' && m === 'POST') return scan.door(req, env, user);
+      if (p === '/api/scan/collect/lookup' && m === 'POST') return scan.collectLookup(req, env, user);
+      if (p === '/api/scan/collect/mark' && m === 'POST') return scan.collectMark(req, env, user);
+      if (p.startsWith('/api/studio/')) return studio.handle(req, env, ctx, user, p.slice('/api/studio/'.length));
+    }
+    return json({ error: 'not found' }, 404);
+  }
+
+  if (m !== 'GET' && m !== 'HEAD') return new Response('method not allowed', { status: 405 });
+
+  // ---- event pages
+  if (p === '/') return page(env, req, '/_pages/home.html');
+  if (p === '/register') return ev.registerPage(req, env);
+  if (p === '/lost') return ev.lostPage(req, env);
+  if ((x = R.pass.exec(p))) return ev.passPage(req, env, x[1]);
+  if ((x = R.ticket.exec(p))) return shop.ticketPage(req, env, x[1]);
+
+  // ---- shop pages
+  if (p === '/shop') return shop.hubPage(req, env);
+  if (p === '/shop/archive') return shop.archivePage(req, env);
+  if (p === '/shop/bag') return shop.simplePage(req, env, 'bag');
+  if (p === '/shop/find') return shop.simplePage(req, env, 'find');
+  if ((x = R.order.exec(p))) return shop.orderPage(req, env, x[1]);
+  if ((x = R.drop.exec(p))) return shop.dropPage(req, env, x[1]);
+
+  // ---- staff apps (Cloudflare Access in front; roles checked here and on every API call)
+  if (p === '/scan' || p === '/studio' || p.startsWith('/studio/')) {
+    const user = await identify(req, env);
+    const app = p === '/scan' ? 'scan' : 'studio';
+    const ok = user && (app === 'scan' ? can(user, 'door') || can(user, 'collect') : can(user, 'studio'));
+    if (!ok) return page(env, req, '/_pages/no-access.html', { status: user ? 403 : 401, data: { email: user?.email || null } });
+    return page(env, req, `/_pages/${app}.html`, { data: { email: user.email, roles: user.roles } });
+  }
+
+  // ---- static assets (css, js, fonts, vendor)
+  const res = await env.ASSETS.fetch(req);
+  if (res.status === 404) return page(env, req, '/_pages/404.html', { status: 404 });
+  return res;
+}
+
+export default {
+  async fetch(req, env, ctx) {
+    try {
+      const res = await route(req, env, ctx);
+      return secure(res);
+    } catch (err) {
+      if (err instanceof HttpError) return secure(json({ error: err.message, ...(err.extra || {}) }, err.status));
+      console.error('unhandled', err && (err.stack || err.message));
+      return secure(json({ error: 'something went wrong on our side. please try again' }, 500));
+    }
+  },
+  scheduled(event, env, ctx) {
+    ctx.waitUntil(scheduled(event, env));
+  },
+};
