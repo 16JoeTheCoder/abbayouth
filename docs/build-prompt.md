@@ -44,12 +44,24 @@ Use these skills where they apply: `cloudflare:workers-best-practices`, `cloudfl
 - **creator**: everything, plus adding and removing admins. Seed: `josefyang.official@gmail.com`.
 - **admin**: everything, including role assignment for shop_manager and registration (not admin/creator).
 - **shop_manager**: drops, products, variants, stock, prices, orders, payment approval, merch table, shop media and copy. No registration data.
-- **registration**: XYZ Scanner App, door mode only. API responses for this role carry **no personal data**: valid/invalid, member badge and tallies only.
+- **registration**: XYZ Scanner App, door mode only. API responses for this role carry **no personal data**: valid/invalid and tallies only.
 - A user can hold several roles. An Access-authenticated email with no role sees a polite "no access" page. Enforce every rule **server-side on every endpoint**. UI hiding is cosmetic only.
 
 ## Part 1: Event registration (Dwell in the Light, 19.12.26, 4pm)
 - Pages, ported from the boards: home (desktop sideways snap, mobile vertical), register (one question per screen), pass, "lost my QR?".
-- Form fields: name (required), **email (required, unique, lowercased)**, WhatsApp (required, 8+ digits, country code), **Instagram (required, stored without @)**, Abbalove member yes/no → if no, attends a church? → church name. No school field. Consent checkbox on the review step before submit ("data used only for this event by AbbaYouth XYZ"). Branching, edit-from-review and clearing of dependent answers exactly as in the handoff. Persist an in-progress form in sessionStorage.
+- **The form is data, not code.** Questions, order, branching and copy live in D1 and are edited in the studio's Form builder (Part 4). The one-question-per-screen UI from the boards renders whatever the form definition says. This prompt overrides the handoff's field list: no Instagram, no Abbalove/church questions.
+- **Default form** (seeded; all required unless noted):
+  1. "what's your name?" (text, 2+ chars)
+  2. "when's your birthday?" (date: day/month/year)
+  3. "your whatsapp number?" (phone, 8+ digits, include country code)
+  4. "where do we send your pass?" (email, unique, lowercased; hint: one registration per email)
+  5. "what do you do?" (single choice: school / university / work)
+  6. "where?" The label follows the step-5 answer: "which school?" / "which university?" / "where do you work?" (text)
+  7. "how did you hear about XYZ?" (single choice: instagram / friend / church / school / other → if other, a short text box)
+  8. Review → consent checkbox ("data used only for this event by AbbaYouth XYZ; if you're under 18, a parent or guardian knows you're registering") → register.
+- Core fields the system depends on are **locked** in the builder. They can be relabelled but not deleted or made optional: name, email (pass delivery, dedupe, lost-QR) and WhatsApp. Everything else is fully editable.
+- Keep the handoff's interaction rules: edit-from-review (edit one answer, then back to review; ask only newly required steps), clearing dependent answers when a branching answer changes, focus management, Enter to advance, `inputmode`/`autocomplete`, and in-progress persistence in sessionStorage.
+- Answers are stored as fixed columns for the locked core fields plus a JSON `answers` column keyed by stable question ids. Editing or removing a question never breaks old registrations: old answers stay readable and exportable under the question's label at the time.
 - Walk-ins use the same form on site (via a printed QR to `/register`) and get scanned like everyone else.
 - Registration stays open until **19 Dec 2026 23:59 WIB**. After that the form shows a closed state, editable in the studio.
 - Duplicate email: don't create a new record. Show "you're already registered" and offer to resend the pass.
@@ -108,7 +120,21 @@ Layout code is locked. Everything below is editable, and nothing here can break 
 - **Theme**: palette tokens and effect toggles (glow, hard shadow, grain, duotone) feed the CSS custom properties. Include a "reset to default".
 - **Sections**: show, hide and reorder home slides and shop-home sections.
 - **Attendees** (admin, creator):
-  - Search, the filter chips from the handoff (default "not yet"), check-in toggle with a 6s undo, and an edit dialog.
+  - Search, filter chips (all / checked in / not yet, default "not yet", plus automatic chips for each single-choice question, e.g. school/university/work, how they heard), check-in toggle with a 6s undo, and an edit dialog.
+  - CSV columns: the locked core fields, then one column per question (current and retired), then `registered_at,checked_in_at`. Keep the handoff's CSV formatting rules (CRLF, RFC 4180 quoting, formula-injection guard, UTF-8 BOM, local `YYYY-MM-DD HH:mm`). This replaces the handoff's fixed column list.
+- **Form builder** (admin, creator):
+  - **List view**: add, reorder (drag + keyboard), edit and retire questions.
+    - Question types: short text, long text, email, phone, date, single choice, multiple choice, yes/no.
+    - Per question: label, hint, placeholder, required, validation (min length, digits), `enterkeyhint`/`inputmode`.
+    - Choice questions get an "other → text" option.
+    - **Dynamic labels**: a question's label can depend on an earlier answer (e.g. "where?" changes with school/university/work).
+  - **Conditions ("lead")**: show a question only when an earlier answer equals or is one of given values. Rules are AND within a question. Only references to earlier questions are allowed, so cycles are impossible.
+  - **Flow view**: a read-only diagram of the form, drawn as a simple top-down node graph in SVG. Each question is a node, and arrows are labelled with their condition. Clicking a node opens it in the editor.
+  - Safety:
+    - Validate on save, and refuse rules that point at deleted or later questions.
+    - **Preview** walks the real form as a respondent, without saving.
+    - Draft vs **Publish**, with version history and one-click rollback to an earlier version.
+    - Changes never affect existing registrations.
   - Stat tiles; CSV export exactly per the handoff spec, exporting the current filter.
   - **Purge** (creator only): forces an export first, then deletes. This supports the 6-month retention rule; data is kept offline on church drives.
 - **Shop**:
