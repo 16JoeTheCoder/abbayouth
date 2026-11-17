@@ -184,3 +184,7 @@ Layout code is locked. Everything below is editable, and nothing here can break 
 4. `decision.md` and `log.md`, kept current.
 
 When everything is built and tests pass, finish with a short summary in `log.md` and in your reply: what was built, anything not done, and the first command the deployment agent should run.
+
+## Seed media library
+
+`media-library/` at the repo root holds the original event photos (unchanged) and `manifest.json`. It is deliberately outside any static-assets or public directory, so it is never deployed as Worker static assets. The seed script uploads every file in `media-library/` to R2 through the same resize pipeline as studio uploads. The studio Media view lets admins pick any library photo for any slot, as well as upload new ones. The `default_slot` mappings in `manifest.json` set the initial image for each slot. The logo is pending: until the owner supplies it, render a text "DITL" fallback in Bootzy, swappable via its own media slot (`logo`).

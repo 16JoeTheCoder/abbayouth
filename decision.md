@@ -13,4 +13,6 @@ Settled before the build (full detail in docs/):
 - Drops auto-archive 7 days after selling out (editable per drop).
 - Attendee data: exported, then purged within 6 months.
 
+- Event photos: all original photos are kept unchanged in `media-library/` at the repo root, outside any static-assets folder so they never get deployed. A seed script loads them into R2 and the studio lets admins swap any photo into any slot. The photos used by the screens start as the best matches by description (listed in `media-library/manifest.json`); the two-friends photo (close1.jpg) went missing from the source folder and still needs the owner. The logo is not supplied yet, so the site shows the word DITL in the Bootzy font until it is uploaded.
+
 ## During build

@@ -1,0 +1,253 @@
+{
+  "note": "Originals, unchanged. Not a static-assets dir: never deployed. Seed script uploads each to R2 via the studio resize pipeline.",
+  "pending_defaults": [
+    {
+      "default_slot": "two-friends",
+      "board_blob_id": "b77185482ac9b419506f8b8a7baf74f7",
+      "alt": "Two friends posing",
+      "proposed_file": "close1.jpg",
+      "status": "close1.jpg is no longer in the PICS folder; owner to supply or pick another file"
+    }
+  ],
+  "logo": {
+    "slot": "logo",
+    "status": "pending",
+    "fallback": "text \"DITL\" in Bootzy"
+  },
+  "files": [
+    {
+      "name": "close 17.jpg",
+      "bytes": 4284923,
+      "width": 4672,
+      "height": 7008,
+      "default_slot": null
+    },
+    {
+      "name": "close10.jpg",
+      "bytes": 1682237,
+      "width": 4000,
+      "height": 6000,
+      "default_slot": null
+    },
+    {
+      "name": "close11.jpg",
+      "bytes": 3106355,
+      "width": 6000,
+      "height": 4000,
+      "default_slot": null
+    },
+    {
+      "name": "close12.jpg",
+      "bytes": 2836905,
+      "width": 6000,
+      "height": 4000,
+      "default_slot": null
+    },
+    {
+      "name": "close13.jpg",
+      "bytes": 1714604,
+      "width": 4016,
+      "height": 6016,
+      "default_slot": null
+    },
+    {
+      "name": "close14.jpg",
+      "bytes": 2015123,
+      "width": 6016,
+      "height": 4016,
+      "default_slot": null
+    },
+    {
+      "name": "close15.jpg",
+      "bytes": 1812780,
+      "width": 4016,
+      "height": 6016,
+      "default_slot": null
+    },
+    {
+      "name": "close2.jpg",
+      "bytes": 3234848,
+      "width": 6000,
+      "height": 4000,
+      "default_slot": null
+    },
+    {
+      "name": "close3.jpg",
+      "bytes": 2714893,
+      "width": 4000,
+      "height": 6000,
+      "default_slot": null
+    },
+    {
+      "name": "close4.jpg",
+      "bytes": 2397083,
+      "width": 4000,
+      "height": 6000,
+      "default_slot": null
+    },
+    {
+      "name": "close5.jpg",
+      "bytes": 1774100,
+      "width": 6016,
+      "height": 4016,
+      "default_slot": null
+    },
+    {
+      "name": "close6.jpg",
+      "bytes": 1238471,
+      "width": 4016,
+      "height": 6016,
+      "default_slot": null
+    },
+    {
+      "name": "close7.jpg",
+      "bytes": 2047283,
+      "width": 4000,
+      "height": 6000,
+      "default_slot": null
+    },
+    {
+      "name": "close8.jpg",
+      "bytes": 2710114,
+      "width": 4000,
+      "height": 6000,
+      "default_slot": "singer-saints-jersey",
+      "board_blob_id": "b14542d381b730e06b93e6b1ea9e7ac4",
+      "alt": "Singer in a Saints jersey"
+    },
+    {
+      "name": "close9.jpg",
+      "bytes": 3613457,
+      "width": 4000,
+      "height": 6000,
+      "default_slot": null
+    },
+    {
+      "name": "super2.jpg",
+      "bytes": 2488862,
+      "width": 4595,
+      "height": 6702,
+      "default_slot": "hero-smoke-singer",
+      "board_blob_id": "933beb798ff395ef221c789be5098a15",
+      "alt": "Singer in smoke and light"
+    },
+    {
+      "name": "super3.jpg",
+      "bytes": 3446205,
+      "width": 4672,
+      "height": 7008,
+      "default_slot": null
+    },
+    {
+      "name": "super4.jpg",
+      "bytes": 2450852,
+      "width": 4672,
+      "height": 7008,
+      "default_slot": null
+    },
+    {
+      "name": "super5.jpg",
+      "bytes": 4498780,
+      "width": 4672,
+      "height": 7008,
+      "default_slot": null
+    },
+    {
+      "name": "wide 10.jpg",
+      "bytes": 1841481,
+      "width": 5577,
+      "height": 3718,
+      "default_slot": null
+    },
+    {
+      "name": "wide1.jpg",
+      "bytes": 4976292,
+      "width": 7008,
+      "height": 4672,
+      "default_slot": null
+    },
+    {
+      "name": "wide11.jpg",
+      "bytes": 1738959,
+      "width": 6000,
+      "height": 4000,
+      "default_slot": null
+    },
+    {
+      "name": "wide12.jpg",
+      "bytes": 1733564,
+      "width": 6000,
+      "height": 4000,
+      "default_slot": "green-lit-crowd",
+      "board_blob_id": "11c1394dde5ebfa0075b6245abbbc379",
+      "alt": "Green-lit crowd"
+    },
+    {
+      "name": "wide13.jpg",
+      "bytes": 1118387,
+      "width": 6016,
+      "height": 4016,
+      "default_slot": null
+    },
+    {
+      "name": "wide2.jpg",
+      "bytes": 4811974,
+      "width": 7008,
+      "height": 4672,
+      "default_slot": "band-colourful-lights",
+      "board_blob_id": "8f204a311705504ebbe96e303a2deae2",
+      "alt": "Band under colourful stage lights"
+    },
+    {
+      "name": "wide3.jpg",
+      "bytes": 3969891,
+      "width": 6016,
+      "height": 4016,
+      "default_slot": null
+    },
+    {
+      "name": "wide4.jpg",
+      "bytes": 3962688,
+      "width": 7008,
+      "height": 4672,
+      "default_slot": null
+    },
+    {
+      "name": "wide5.jpg",
+      "bytes": 3522570,
+      "width": 6000,
+      "height": 4000,
+      "default_slot": null
+    },
+    {
+      "name": "wide6.jpg",
+      "bytes": 3142820,
+      "width": 6000,
+      "height": 4000,
+      "default_slot": null
+    },
+    {
+      "name": "wide7.jpg",
+      "bytes": 2796075,
+      "width": 6016,
+      "height": 4016,
+      "default_slot": "wide-stage-crowd",
+      "board_blob_id": "6feef71871f2ccc0db8429d8b6362546",
+      "alt": "Wide view of the stage, lights and crowd"
+    },
+    {
+      "name": "wide8.jpg",
+      "bytes": 2620377,
+      "width": 6000,
+      "height": 4000,
+      "default_slot": null
+    },
+    {
+      "name": "wide9.jpg",
+      "bytes": 2531069,
+      "width": 6000,
+      "height": 4000,
+      "default_slot": null
+    }
+  ]
+}
