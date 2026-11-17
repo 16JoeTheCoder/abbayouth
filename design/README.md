@@ -1,0 +1,1 @@
+Put the exported boards here: all `.dc.html` files from the "Dwell in the Light — Web App Screens" canvas (event app + shop drops pages), plus `tokens.json` (from the canvas's `project/ds/dwell-in-the-light/`).
