@@ -139,7 +139,7 @@ export function productPanel(drop, root, { onProduct } = {}) {
         if (p.max_per_order && inBag >= p.max_per_order) return (msg.textContent = `max ${p.max_per_order} per order`);
         const sameV = bag.get().find((l) => l.variant_id === vi)?.qty || 0;
         if (sameV >= v.available) return (msg.textContent = `only ${v.available} left in ${v.label}`);
-        bag.add({ variant_id: vi, qty: 1, product_id: p.id, name: p.name, label: v.label, price: p.price, slug: drop.slug });
+        bag.add({ variant_id: vi, qty: 1, product_id: p.id, name: p.name, label: v.label, price: p.price, slug: drop.slug, max: p.max_per_order || null, avail: v.available });
         msg.className = 'msg ok';
         msg.replaceChildren('added. ', h('a', { href: '/shop/bag' }, 'view bag'));
       });

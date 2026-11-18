@@ -25,6 +25,9 @@ const NAV = [
 ];
 const allowed = (cap) => !cap || cap === 'studio' || S.boot.caps[cap] || (cap === 'shopSettings' && S.boot.caps.settings);
 
+// act() already showed the error as a toast; don't also surface it as an uncaught rejection.
+addEventListener('unhandledrejection', (e) => e.preventDefault());
+
 async function boot() {
   try {
     S.boot = await api('/api/studio/bootstrap');
@@ -110,7 +113,7 @@ async function attendees(v) {
   let filter = 'not';
   let q = '';
   const tiles = h('div.tiles');
-  const chips = h('div.row', { role: 'group', 'aria-label': 'filter' });
+  const chips = h('div.row.chips-scroll', { role: 'group', 'aria-label': 'filter' });
   const tbody = h('tbody');
   const shown = h('span.muted');
   const search = h('input', { type: 'search', placeholder: 'name, email, whatsapp, any answer', 'aria-label': 'search' });

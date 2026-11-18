@@ -47,6 +47,7 @@ body{letter-spacing:-.03em}
 .det .big{font-size:24px}
 .det .small{font-size:17px;letter-spacing:0}
 .nx{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;background:#000;color:#fff;border:0;font-size:21px;cursor:pointer}
+.sheet.order #orderBody{display:flex;flex-direction:column;gap:10px}
 .ord-name{font-size:26px;color:var(--lemon);text-transform:none;letter-spacing:-.01em}
 .ord-items{font-size:18px;color:#F2F2F2;text-transform:none;letter-spacing:0;line-height:1.4}
 .ord-st{display:inline-flex;align-items:center;gap:10px;font-size:18px}

@@ -91,6 +91,7 @@ function start() {
   }
 
   function goto(id) {
+    st.pending = null;
     st.at = id;
     st.err = '';
     persist();
@@ -135,10 +136,17 @@ function start() {
     const r = check(q, value, other);
     if (r.error) {
       st.err = r.error;
+      st.pending = { id: q.id, v: value, o: other }; // keep what they picked visible
       render(true);
       return;
     }
+    st.pending = null;
     const next = { ...st.answers };
+    // A question whose label follows this answer was asked under the old label: ask it again.
+    const prev = st.answers[q.id];
+    if (prev !== undefined && JSON.stringify(prev) !== JSON.stringify(r.value)) {
+      for (const x of def.questions) if (x.labelBy?.q === q.id) { delete next[x.id]; delete next[otherKey(x.id)]; }
+    }
     if (r.value === '' || (Array.isArray(r.value) && !r.value.length)) delete next[q.id];
     else next[q.id] = r.value;
     if (q.other) {
@@ -160,7 +168,7 @@ function start() {
     if (st.editing) nodes.push(h('span.badge', 'editing one answer, then back to review'));
     const ui = renderQuestion(q, {
       label,
-      answers: st.answers,
+      answers: st.pending?.id === q.id ? { ...st.answers, [q.id]: st.pending.v, [otherKey(q.id)]: st.pending.o } : st.answers,
       err: st.err,
       onPick: (v) => commit(q, v, st.answers[otherKey(q.id)]),
       onEnter: () => submitCurrent(),

@@ -155,6 +155,8 @@ button,input,textarea,select{font:inherit;letter-spacing:inherit;text-transform:
   .cells.last{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:1.2fr 1fr 1fr;gap:5px;margin-top:4px}
   .cells.last .c1,.cells.last .c4{grid-column:span 2}
   .cells.steps{display:flex;flex-direction:column;gap:5px}
+  .s-steps.pad,.pad{padding-bottom:92px}
+  .step .n{font-size:52px}
   .step{flex:1;padding:20px;display:grid;grid-template-columns:84px 1fr;gap:12px;align-items:center}
   .step .n{font-size:64px}
   .step .t{font-size:28px;display:block}
@@ -209,7 +211,12 @@ textarea.in{min-height:120px;resize:vertical;font-size:22px;line-height:1.25}
 .prog span.on{background:var(--lemon)}
 .count{font-size:14px;letter-spacing:0;color:var(--olive);min-width:40px;text-align:right}
 
-.reg{display:flex;flex-direction:column;min-height:100dvh}
+.reg{display:flex;flex-direction:column;min-height:100dvh;overflow-x:clip}
+#qh:focus{outline:none}
+.home:focus-visible{outline:2px solid var(--lemon);outline-offset:-4px}
+.logo{display:inline-flex;align-items:center;min-height:44px}
+.has-holdbar .s-hero .hero-copy{bottom:96px}
+.has-holdbar .float-reg{bottom:84px}
 .reg-photo{display:none}
 .reg-top{position:relative;display:flex;align-items:center;gap:8px;padding:12px 12px 0 8px}
 .reg-main{position:relative;padding:36px 24px 24px;display:flex;flex-direction:column;gap:14px;max-width:560px;width:100%}
@@ -226,7 +233,7 @@ textarea.in{min-height:120px;resize:vertical;font-size:22px;line-height:1.25}
   .reg-photo .ttl .bz{font-size:clamp(56px,6vw,96px);line-height:.82}
   .reg-side{position:relative;display:flex;flex-direction:column;overflow:auto}
   .reg-top{padding:20px 32px 0 24px}
-  .reg-main{padding:56px 48px 40px}
+  .reg-main{padding:40px 48px 40px}
   .q{font-size:clamp(46px,4.2vw,60px)}
 }
 

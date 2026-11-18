@@ -41,13 +41,13 @@ button,input,textarea,select{font:inherit;letter-spacing:inherit;text-transform:
 /* header + footer */
 .sh{position:relative;z-index:10;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px 48px;border-bottom:1px solid var(--line)}
 .sh nav{display:flex;gap:32px}
-.sh nav a{font-size:15px;text-decoration:none;color:var(--soft);min-height:44px;display:inline-flex;align-items:center}
+.sh nav a{font-size:15px;text-decoration:none;color:var(--soft);min-height:44px;min-width:44px;justify-content:center;display:inline-flex;align-items:center}
 .sh nav a[aria-current=page]{color:var(--lemon)}
-.sh .bag{display:inline-flex;align-items:center;gap:8px;min-height:44px;text-decoration:none;font-size:15px}
+.sh .bag{min-width:44px;justify-content:center;display:inline-flex;align-items:center;gap:8px;min-height:44px;text-decoration:none;font-size:15px}
 .shop-logo{font-family:"Bootzy",sans-serif;font-size:26px;line-height:1;text-transform:none;text-decoration:none;color:var(--shop-text);display:inline-flex;align-items:center;min-height:44px}
 .shop-logo img{height:24px;width:auto;display:block}
 .sf{border-top:1px solid var(--line);padding:24px 48px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;font-size:14px;color:var(--dim);margin-top:auto}
-.sf a{color:var(--dim)}
+.sf a{color:var(--dim);display:inline-flex;align-items:center;min-height:44px}
 .sample{display:inline-block;background:var(--lime);color:#000;font-size:14px;padding:3px 8px;letter-spacing:0}
 @media (max-width:760px){
   .sh{padding:8px 20px}

@@ -1,6 +1,6 @@
 // Bag + checkout. The server re-prices everything and creates the 60-minute hold.
 import { D, h, bag, idr, ARROW, copy } from './shop-common.js';
-import { api, turnstile, store } from './lib.js';
+import { api, turnstile, store, toast as toastMsg } from './lib.js';
 
 const linesEl = document.getElementById('lines');
 const co = document.getElementById('checkout');
@@ -17,6 +17,11 @@ function renderLines() {
   for (const l of lines) {
     const set = (q) => {
       const all = bag.get();
+      if (q > l.qty) {
+        const forProduct = all.filter((y) => y.product_id === l.product_id).reduce((s, y) => s + y.qty, 0);
+        if (l.max && forProduct >= l.max) return toastMsg(`max ${l.max} of ${l.name} per order`);
+        if (l.avail != null && q > l.avail) return toastMsg(`only ${l.avail} left in ${l.label}`);
+      }
       const x = all.find((y) => y.variant_id === l.variant_id);
       x.qty = q;
       bag.set(all.filter((y) => y.qty > 0));

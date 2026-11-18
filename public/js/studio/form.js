@@ -32,6 +32,7 @@ export async function formView(v) {
     if (check().length) throw new Error('fix the problems listed above first');
     await act(btn, () => api('/api/studio/form/draft', { method: 'PUT', body: { definition: def } }), 'draft saved');
     dirty = false;
+    bDiscard.hidden = false;
     status.textContent = 'draft saved, not live yet';
   };
   const bSave = h('button.btn.line', { type: 'button', onclick: (e) => saveDraft(e.currentTarget).catch(() => {}) }, 'save draft');
@@ -257,7 +258,8 @@ export async function formView(v) {
         svg.append(el('text', { x: off + 6, y: (y(from) + y(k)) / 2 + H / 2, fill: '#FFFC00', 'font-size': 12 }, txt.length > 44 ? txt.slice(0, 43) + '…' : txt));
       });
     });
-    return h('div.flow.col', h('p.muted', 'Read-only map of the form, top to bottom. Yellow dashed arrows are conditions: that question only shows when the rule matches. Click a question to edit it.'), svg);
+    svg.style.minWidth = '720px';
+    return h('div.flow.col', h('p.muted', 'Read-only map of the form, top to bottom. Yellow dashed arrows are conditions: that question only shows when the rule matches. Click a question to edit it.'), h('div', { style: { overflowX: 'auto' } }, svg));
   }
 
   // ---------------- history

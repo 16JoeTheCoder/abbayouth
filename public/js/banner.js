@@ -16,11 +16,13 @@ function mount(order) {
 .holdbar b{color:#FFFC00;font-variant-numeric:tabular-nums}.holdbar:hover{border-color:#F2F2F2;color:#F2F2F2}.holdbar:focus-visible{outline:2px solid #FFFC00;outline-offset:2px}`;
   document.head.append(css);
   document.body.append(bar);
+  document.body.classList.add('has-holdbar');
   const skew = (order.now || Date.now()) - Date.now();
   const tick = () => {
     const left = order.hold_until - (Date.now() + skew);
     if (left <= 0) {
       bar.remove();
+      document.body.classList.remove('has-holdbar');
       store.del(KEY);
       return;
     }

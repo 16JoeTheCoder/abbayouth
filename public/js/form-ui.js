@@ -77,6 +77,7 @@ export function renderQuestion(q, { label, answers, err, onPick, onEnter }) {
     wrap._sel = sel;
     wrap._other = otherIn;
     needsButton = sel.has(OTHER);
+    if (sel.has(OTHER) && err) setTimeout(() => otherIn.focus());
     const refreshButton = () => {
       // Single choice with "other" picked needs a continue button for the typed text.
       if (!multi) wrap.dispatchEvent(new CustomEvent('needbutton', { detail: sel.has(OTHER) }));

@@ -142,7 +142,12 @@ $('#manualForm').addEventListener('submit', (e) => {
   e.preventDefault();
   const v = $('#manual').value.trim();
   if (mode === 'door') {
-    if (!/^\d{5}$/.test(v)) return beep(false);
+    if (!/^\d{5}$/.test(v)) {
+      $('#manualLabel').textContent = 'the code is 5 digits, try again';
+      $('#manual').select();
+      return beep(false);
+    }
+    $('#manualLabel').textContent = 'camera not working? type the code';
     handle({ code: v });
   } else if (v.length >= 5) handle({ order_id: v });
   $('#manual').value = '';
