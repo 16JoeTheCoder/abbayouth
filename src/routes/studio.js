@@ -1,6 +1,6 @@
 // Studio API. Every endpoint checks capabilities server-side. Inputs are validated and
 // only ever stored as plain text / numbers / known JSON shapes. No code or HTML is accepted.
-import { json, body, fail, str, int } from '../lib/http.js';
+import { json, body, fail, str, int, has } from '../lib/http.js';
 import { can } from '../lib/auth.js';
 import { config, putKv, audit, publishedForm, bust } from '../lib/store.js';
 import { CONTENT, SLOTS, THEME, SECTIONS, SETTINGS, TEMPLATES, HEX, IMAGE_WIDTHS } from '../defaults.js';
@@ -47,7 +47,7 @@ export async function handle(req, env, ctx, user, path) {
   if (a === 'content' && m === 'PUT') {
     const v = await body(req);
     const key = str(v.key, 80);
-    const def = CONTENT[key];
+    const def = has(CONTENT, key) ? CONTENT[key] : null;
     if (!def) fail(400, 'unknown field');
     need(user, contentCap(key));
     let value = String(v.value ?? '').replace(/\r\n?/g, '\n');
@@ -68,12 +68,13 @@ export async function handle(req, env, ctx, user, path) {
       await audit(env, user.email, 'theme.reset');
       return json({ ok: true });
     }
+    if (m !== 'PUT') fail(405, 'use PUT');
     const v = await body(req);
     const colors = {};
     const effects = {};
     for (const k of Object.keys(THEME.colors)) {
       const x = v.colors?.[k];
-      if (x != null && !HEX.test(x)) fail(400, `${THEME.colors[k][0]} must be a colour like #FFFC00`);
+      if (x != null && (typeof x !== 'string' || !HEX.test(x))) fail(400, `${THEME.colors[k][0]} must be a colour like #FFFC00`);
       if (x) colors[k] = x.toUpperCase();
     }
     for (const k of Object.keys(THEME.effects)) if (typeof v.effects?.[k] === 'boolean') effects[k] = v.effects[k];
@@ -84,7 +85,7 @@ export async function handle(req, env, ctx, user, path) {
 
   if (a === 'sections' && m === 'PUT') {
     const pageId = str(b, 20);
-    if (!SECTIONS[pageId]) fail(404, 'unknown page');
+    if (!has(SECTIONS, pageId)) fail(404, 'unknown page');
     need(user, pageId === 'shop' ? 'shop' : 'site');
     const v = await body(req);
     const ids = SECTIONS[pageId].map(([id]) => id);
@@ -101,7 +102,7 @@ export async function handle(req, env, ctx, user, path) {
     const v = await body(req);
     const slot = str(v.slot, 120);
     const isDrop = /^drop:[a-z0-9-]{1,40}:[a-z0-9-]{1,30}$/.test(slot);
-    if (!SLOTS[slot] && !isDrop) fail(400, 'unknown image slot');
+    if (!has(SLOTS, slot) && !isDrop) fail(400, 'unknown image slot');
     need(user, slotCap(slot));
     if (v.media === null) {
       await env.DB.prepare('DELETE FROM kv WHERE key = ?').bind('slot:' + slot).run();
@@ -283,12 +284,15 @@ async function form(req, env, user, seg) {
     const src = await env.DB.prepare("SELECT id, definition FROM form_versions WHERE id = ? AND status != 'draft'").bind(int(v.id, { min: 1 })).first();
     if (!src) fail(404, 'version not found');
     const def = JSON.parse(src.definition);
+    // Questions added after that version are kept as retired, so their answers stay readable.
+    const pub = await publishedForm(env);
+    for (const q of pub?.def.questions || []) if (!def.questions.some((x) => x.id === q.id)) def.questions.push(q.core ? q : { ...q, retired: true });
     const errors = await defErrors(env, def);
     if (errors.length) fail(400, 'that version can’t be restored: ' + errors[0]);
     const now = Date.now();
     await env.DB.batch([
       env.DB.prepare("UPDATE form_versions SET status = 'superseded' WHERE status = 'published'"),
-      env.DB.prepare("INSERT INTO form_versions (status, definition, note, created_at, created_by, published_at) VALUES ('published', ?, ?, ?, ?, ?)").bind(src.definition, `restored from version ${src.id}`, now, user.email, now),
+      env.DB.prepare("INSERT INTO form_versions (status, definition, note, created_at, created_by, published_at) VALUES ('published', ?, ?, ?, ?, ?)").bind(JSON.stringify(def), `restored from version ${src.id}`, now, user.email, now),
     ]);
     await audit(env, user.email, 'form.rollback', src.id);
     return json({ ok: true });
@@ -304,6 +308,7 @@ const AUTOCOMPLETE = /^[a-z -]{0,40}$/;
 // Keeps only known keys and types, so stored definitions are always plain data.
 function cleanDef(def) {
   if (!def || !Array.isArray(def.questions)) fail(400, 'the form is broken');
+  if (def.questions.length > 60) fail(400, 'too many questions (60 max)');
   const questions = def.questions.slice(0, 60).map((q) => {
     const o = {};
     for (const k of QKEYS) if (q?.[k] !== undefined) o[k] = q[k];
@@ -384,7 +389,8 @@ async function drops(req, env, user, seg) {
     const v = await body(req);
     const slug = str(v.slug, 40).toLowerCase();
     if (!SLUG.test(slug)) fail(400, 'the link name uses a–z, 0–9 and dashes');
-    if (!TEMPLATES[v.template]) fail(400, 'pick a template');
+    if (['bag', 'archive', 'find', 'order'].includes(slug)) fail(400, `“${slug}” is used by the shop itself, pick another link name`);
+    if (!has(TEMPLATES, v.template)) fail(400, 'pick a template');
     const name = str(v.name, 60);
     if (!name) fail(400, 'give the drop a name');
     try {
@@ -402,8 +408,8 @@ async function drops(req, env, user, seg) {
   if (!d) fail(404, 'drop not found');
   if (!action && m === 'PUT') {
     const v = await body(req, 32 * 1024);
-    const template = TEMPLATES[v.template] ? v.template : d.template;
-    const status = v.status === 'published' ? 'published' : 'draft';
+    const template = has(TEMPLATES, v.template) ? v.template : d.template;
+    const status = v.status === undefined ? d.status : v.status === 'published' ? 'published' : 'draft';
     if (status === 'published' && d.status !== 'published') await checkLiveLimit(env, d.id);
     const days = int(v.archive_after_days, { min: 0, max: 365, def: d.archive_after_days });
     await env.DB.prepare('UPDATE drops SET name = ?, number = ?, template = ?, status = ?, opens_at = ?, archive_after_days = ?, copy = ?, sort = ?, scene = ? WHERE id = ?')
@@ -437,7 +443,7 @@ async function products(req, env, user, seg) {
     if (!name) fail(400, 'give the product a name');
     const price = int(v.price ?? p.price, { min: 0, max: 100_000_000 });
     const maxp = v.max_per_order === '' || v.max_per_order == null ? null : int(v.max_per_order, { min: 1, max: 99 });
-    return [name, str(v.subtitle ?? p.subtitle, 80) || null, str(v.description ?? p.description, 600) || null, price, maxp, str(v.size_guide ?? p.size_guide, 600) || null, int(v.sort ?? p.sort, { min: -999, max: 999, def: 0 }), v.active === false ? 0 : 1];
+    return [name, str(v.subtitle ?? p.subtitle, 80) || null, str(v.description ?? p.description, 600) || null, price, maxp, str(v.size_guide ?? p.size_guide, 600) || null, int(v.sort ?? p.sort, { min: -999, max: 999, def: 0 }), v.active === undefined ? (p.active ?? 1) : v.active ? 1 : 0];
   };
   if (!id && m === 'POST') {
     const drop = await env.DB.prepare('SELECT id FROM drops WHERE id = ?').bind(int(v.drop_id, { min: 1 })).first();
@@ -534,7 +540,7 @@ async function orders(req, env, ctx, user, seg) {
       env.DB.prepare("UPDATE orders SET status = 'paid', decided_at = ?, decided_by = ? WHERE id = ? AND status IN ('proof','pending')").bind(now, user.email, o.id),
       ...settleStatements(env, o.id, items),
     ]);
-    if (!res[0].meta.changes) fail(409, `this order is already ${o.status}`);
+    if (!res[0].meta.changes) fail(409, 'this order was already decided. refresh the list');
     await audit(env, user.email, 'order.approve', o.id);
     ctx.waitUntil(ticketEmail(env, o, items, await signToken(env.PASS_SECRET, 'o', o.id)));
     return json({ ok: true });
@@ -545,7 +551,7 @@ async function orders(req, env, ctx, user, seg) {
       env.DB.prepare("UPDATE orders SET status = 'rejected', decided_at = ?, decided_by = ?, reject_reason = ? WHERE id = ? AND status IN ('proof','pending')").bind(now, user.email, str(v.reason, 200) || null, o.id),
       ...releaseStatements(env, o.id, items),
     ]);
-    if (!res[0].meta.changes) fail(409, `this order is already ${o.status}`);
+    if (!res[0].meta.changes) fail(409, 'this order was already decided. refresh the list');
     await refreshSoldOut(env);
     await audit(env, user.email, 'order.reject', o.id, { reason: v.reason });
     const cfg = await config(env);
@@ -637,6 +643,7 @@ async function importCsv(req, env, user, mode) {
   const drops = await loadDrops(env, { drafts: true });
   const plan = [];
   const problems = [];
+  const seenRows = new Set();
   rows.slice(1, 1001).forEach((r, i) => {
     const line = i + 2;
     const g = (k) => (col[k] >= 0 ? String(r[col[k]] ?? '').trim() : '');
@@ -647,11 +654,14 @@ async function importCsv(req, env, user, mode) {
     const size = g('size');
     if (!size) return problems.push(`row ${line}: size is empty`);
     const price = g('price_idr') === '' ? null : Number(g('price_idr').replace(/[.\s,]/g, ''));
-    if (price != null && (!Number.isInteger(price) || price < 0)) return problems.push(`row ${line}: price “${g('price_idr')}” isn’t a whole number`);
+    if (price != null && (!Number.isInteger(price) || price < 0 || price > 100_000_000)) return problems.push(`row ${line}: price “${g('price_idr')}” must be a whole number up to 100.000.000`);
     const maxp = g('max_per_order') === '' ? null : Number(g('max_per_order'));
     if (maxp != null && (!Number.isInteger(maxp) || maxp < 1 || maxp > 99)) return problems.push(`row ${line}: max per order must be 1–99 or empty`);
     const total = g('total_stock') === '' ? null : Number(g('total_stock'));
-    if (total != null && (!Number.isInteger(total) || total < 0)) return problems.push(`row ${line}: total stock must be a whole number`);
+    if (total != null && (!Number.isInteger(total) || total < 0 || total > 100000)) return problems.push(`row ${line}: total stock must be a whole number up to 100000`);
+    const dupKey = `${d.slug}|${pname.toLowerCase()}|${size.toLowerCase()}`;
+    if (seenRows.has(dupKey)) return problems.push(`row ${line}: ${pname} · ${size} appears twice`);
+    seenRows.add(dupKey);
     const p = d.products.find((x) => x.name.toLowerCase() === pname.toLowerCase());
     const vr = p?.variants.find((x) => x.label.toLowerCase() === size.toLowerCase());
     if (vr && total != null && total < vr.sold_paid + vr.held + vr.sold_onsite) return problems.push(`row ${line}: total ${total} is below the ${vr.sold_paid + vr.held + vr.sold_onsite} already sold or held`);
@@ -668,7 +678,7 @@ async function importCsv(req, env, user, mode) {
       newProducts.set(x.drop_id + ':' + x.product.toLowerCase(), pid);
     } else if (x.product_id) {
       if (x.price != null) await env.DB.prepare('UPDATE products SET price = ? WHERE id = ?').bind(x.price, pid).run();
-      await env.DB.prepare('UPDATE products SET max_per_order = ? WHERE id = ?').bind(x.max_per_order, pid).run();
+      if (x.max_per_order != null) await env.DB.prepare('UPDATE products SET max_per_order = ? WHERE id = ?').bind(x.max_per_order, pid).run();
     }
     if (x.variant_id) {
       if (x.total != null) await env.DB.prepare('UPDATE variants SET total = ? WHERE id = ?').bind(x.total, x.variant_id).run();
@@ -718,7 +728,7 @@ async function settings(req, env, user) {
   if (req.method === 'GET') return json({ settings: cfg.settings });
   const v = await body(req, 16 * 1024);
   for (const [k, x] of Object.entries(v)) {
-    if (!(k in SETTINGS)) continue;
+    if (!has(SETTINGS, k)) continue;
     if (!SHOP_SETTINGS.has(k)) need(user, 'settings');
     let val;
     if (k === 'alert_email') {

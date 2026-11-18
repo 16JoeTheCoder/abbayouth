@@ -5,7 +5,7 @@ export const TYPES = ['text', 'longtext', 'email', 'phone', 'date', 'single', 'm
 export const CORE = ['name', 'email', 'whatsapp'];
 const CORE_TYPE = { name: 'text', email: 'email', whatsapp: 'phone' };
 const ID_RE = /^[a-z][a-z0-9_]{0,31}$/;
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const EMAIL_RE = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]{2,}$/;
 
 export const YESNO = [{ value: 'yes', label: 'yes' }, { value: 'no', label: 'no' }];
 export const isChoice = (q) => q.type === 'single' || q.type === 'multi' || q.type === 'yesno';
@@ -101,7 +101,7 @@ export function check(q, raw, otherRaw) {
     if (v === OTHER && !String(otherRaw ?? '').trim()) return { value: v, error: 'tell us what “other” is' };
     return { value: v, error: '' };
   }
-  let v = String(raw ?? '').trim();
+  let v = typeof raw === 'string' || typeof raw === 'number' ? String(raw).trim() : '';
   if (t === 'email') v = normalizeEmail(v);
   if (!v) return { value: '', error: req ? (t === 'date' ? 'add the full date' : 'this one is needed') : '' };
   if (v.length > (t === 'longtext' ? 2000 : 200)) return { value: v, error: 'that is a bit long' };

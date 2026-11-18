@@ -32,3 +32,8 @@ Settled before the build (full detail in docs/):
 - **Form edits can't break old data.** A published question can't be deleted or change type (retire it and add a new one); old answers export under their last label.
 - **Purge** only works within 15 minutes of downloading the full export, and needs typing "DELETE ALL".
 - **Helvetica World** is a paid font: confirm the church's web licence before launch.
+- **CSV phone numbers** stay as `+62…` in exports. The formula guard still neutralises anything starting with `= + - @` that isn't a plain number.
+- **CSV import**: an empty `price_idr` or `max_per_order` cell leaves the current value unchanged; a size listed twice is refused in the preview.
+- **Form rollback** to an older version keeps questions added since as *retired*, so their answers stay readable and the rollback always works.
+- **Payment proof files** are kept in R2 (not deleted on reject/expiry) as a record; they're private and only reachable through 10-minute signed links.
+- **Reserved drop link names**: `bag`, `archive`, `find`, `order` can't be used (the shop uses them).

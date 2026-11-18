@@ -21,8 +21,10 @@ test('RFC 4180 quoting', () => {
 test('formula injection guard', () => {
   assert.equal(cell('=HYPERLINK("x")'), `"'=HYPERLINK(""x"")"`);
   assert.equal(cell('@SUM(A1)'), "'@SUM(A1)");
-  assert.equal(cell('+62812'), "'+62812");
-  assert.equal(cell('-1'), "'-1");
+  assert.equal(cell('+SUM(1)'), "'+SUM(1)");
+  assert.equal(cell('-2+3'), "'-2+3");
+  assert.equal(cell('+62812 3456'), '+62812 3456', 'plain phone numbers stay intact');
+  assert.equal(cell('-1'), '-1');
   assert.equal(cell('plain'), 'plain');
 });
 
@@ -47,5 +49,5 @@ test('attendee export: core columns, every question (incl. retired), times last'
   const out = attendeeCsv(v2, [v1, v2], regs);
   const [head, row] = out.slice(1).split('\r\n');
   assert.equal(head, 'name,email,whatsapp,when_s_your_birthday,what_do_you_do,where,how_did_you_find_us,shirt_size,registered_at,checked_in_at');
-  assert.equal(row, "Alyssa Wong,a@x.com,'+628123,09/04/2008,school,SMA 1,other: tiktok,m,2026-11-01 10:00,");
+  assert.equal(row, "Alyssa Wong,a@x.com,+628123,09/04/2008,school,SMA 1,other: tiktok,m,2026-11-01 10:00,");
 });

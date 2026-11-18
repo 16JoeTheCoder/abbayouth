@@ -59,7 +59,8 @@ export async function body(req, max = 64 * 1024) {
   }
 }
 
-export const str = (v, max = 200) => String(v ?? '').trim().slice(0, max);
+export const str = (v, max = 200) => (typeof v === 'string' || typeof v === 'number' ? String(v).trim().slice(0, max) : '');
+export const has = (obj, k) => typeof k === 'string' && Object.hasOwn(obj, k);
 export const int = (v, { min = -Infinity, max = Infinity, def } = {}) => {
   if ((v === '' || v == null) && def !== undefined) return def;
   const n = Number(v);

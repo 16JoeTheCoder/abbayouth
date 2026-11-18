@@ -6,7 +6,8 @@ export const BOM = '﻿';
 export function cell(v) {
   let s = v == null ? '' : String(v);
   // Block spreadsheet formula injection. = + - @ and leading tab/CR all start formulas in some apps.
-  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  // Plain numbers like +62812… or -5 are left alone (they can't run as formulas).
+  if (/^[=+\-@\t\r]/.test(s) && !/^[+-]?[\d ]+$/.test(s)) s = "'" + s;
   if (/[",\r\n]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
   return s;
 }

@@ -73,11 +73,11 @@ function orderId() {
   return 'XYZ-' + randomId(5, 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789');
 }
 
+// Counted per identifier: 3 for the same email, or 3 for the same WhatsApp (never the union).
 async function contactBlock(env, email, whatsapp, now) {
-  const { results } = await env.DB.prepare("SELECT expired_at FROM orders WHERE status = 'expired' AND expired_at > ? AND (email = ? OR whatsapp = ?)")
-    .bind(now - DAY, email, whatsapp)
-    .all();
-  return blockedUntil(results.map((r) => r.expired_at), now);
+  const q = (col, v) => env.DB.prepare(`SELECT expired_at FROM orders WHERE status = 'expired' AND expired_at > ? AND ${col} = ?`).bind(now - DAY, v);
+  const [a, b] = await env.DB.batch([q('email', email), q('whatsapp', whatsapp)]);
+  return Math.max(blockedUntil(a.results.map((r) => r.expired_at), now), blockedUntil(b.results.map((r) => r.expired_at), now));
 }
 
 export async function checkout(req, env, ctx) {

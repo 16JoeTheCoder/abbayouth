@@ -12,7 +12,8 @@ const regOpen = (cfg, now = Date.now()) => now <= Number(cfg.settings.reg_close)
 export async function registerPage(req, env) {
   const cfg = await config(env);
   const form = await publishedForm(env);
-  return page(env, req, '/_pages/register.html', { cfg, data: { open: regOpen(cfg) && !!form, form: form?.def || null, version: form?.id || null, sitekey: env.TURNSTILE_SITEKEY || '' } });
+  const open = regOpen(cfg) && !!form;
+  return page(env, req, '/_pages/register.html', { cfg, data: { open, form: open ? form.def : null, version: form?.id || null, sitekey: env.TURNSTILE_SITEKEY || '' } });
 }
 
 export async function lostPage(req, env) {
