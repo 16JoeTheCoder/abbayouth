@@ -45,7 +45,7 @@ button,input,textarea,select{font:inherit;letter-spacing:inherit;text-transform:
 .chip{background:var(--lemon);color:#000;padding:10px 14px;font-size:26px}
 .ghost{background:none;border:0;color:var(--lime);font-size:17px;cursor:pointer;min-height:44px;padding:0 12px;text-decoration:underline}
 .ib{display:flex;align-items:center;justify-content:center;width:44px;height:44px;background:none;border:0;color:var(--lemon);cursor:pointer;text-decoration:none;flex:none}
-.logo-text{font-family:var(--display);color:var(--lemon);font-size:36px;line-height:1;letter-spacing:.02em;text-decoration:none;display:inline-block}
+.logo-text{text-transform:none;font-family:var(--display);color:var(--lemon);font-size:36px;line-height:1;letter-spacing:.02em;text-decoration:none;display:inline-block}
 .logo-img{display:block;width:auto}
 
 /* ---------------------------------------------------------------- home */
@@ -99,6 +99,7 @@ button,input,textarea,select{font:inherit;letter-spacing:inherit;text-transform:
   .seg{padding-top:14px;gap:10px}
   .hd-count,.float-reg{display:none}
   .s-hero{grid-template-columns:1fr 1fr}
+  .s-hero .shade{display:none}
   .s-hero .hero-copy{padding:120px 56px 64px}
   .hero-copy .halo{right:-200px;top:80px;width:640px;height:640px;opacity:.55}
   .s-hero .kick{font-size:19px}
@@ -259,6 +260,7 @@ textarea.in{min-height:120px;resize:vertical;font-size:22px;line-height:1.25}
   .pass-copy{position:relative;display:flex;flex-direction:column;gap:28px;justify-content:center;padding:36px 40px 48px 72px}
   .pass-copy .logo{position:absolute;left:72px;top:32px}
   .desk-only{display:block}
+  .pass-copy>*{order:0}
   .done{font-size:20px;margin-top:40px}
   .pass-title{text-align:left;max-width:none;margin-top:-14px;font-size:clamp(64px,8vw,112px);line-height:.84;--gb:14px;--so:5px}
   .lead{margin:0;font-size:20px;line-height:1.4;max-width:520px;text-transform:none;letter-spacing:-.01em}

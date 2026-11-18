@@ -54,11 +54,11 @@ export async function verifyAccessJwt(token, env) {
   return String(payload.email).trim().toLowerCase();
 }
 
-// Local development only: `DEV_AUTH_EMAIL` in .dev.vars, honoured solely on localhost.
+// Local development only: DEV_MODE=1 + DEV_AUTH_EMAIL in .dev.vars (never deployed).
+// The X-Dev-Email header lets local tests act as other users.
 function devEmail(req, env) {
-  const host = new URL(req.url).hostname;
-  if (env.DEV_AUTH_EMAIL && (host === 'localhost' || host === '127.0.0.1')) return env.DEV_AUTH_EMAIL.toLowerCase();
-  return null;
+  if (env.DEV_MODE !== '1' || !env.DEV_AUTH_EMAIL) return null;
+  return (req.headers.get('X-Dev-Email') || env.DEV_AUTH_EMAIL).toLowerCase();
 }
 
 export async function identify(req, env) {

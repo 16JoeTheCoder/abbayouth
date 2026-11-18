@@ -78,12 +78,18 @@ export const ip = (req) => req.headers.get('CF-Connecting-IP') || '0.0.0.0';
 
 export async function rateLimit(binding, key) {
   if (!binding) return; // local dev without the binding
-  const { success } = await binding.limit({ key });
+  let success = true;
+  try {
+    ({ success } = await binding.limit({ key }));
+  } catch (err) {
+    console.error('rate limiter unavailable', err?.message); // fail open: never block real users on an outage
+  }
   if (!success) fail(429, 'too many tries, wait a minute and try again');
 }
 
 export async function turnstile(env, token, req) {
-  if (env.TURNSTILE_SECRET === 'dev-skip' && new URL(req.url).hostname === 'localhost') return;
+  // Local dev only: DEV_MODE lives in .dev.vars, which is never deployed.
+  if (env.DEV_MODE === '1' && env.TURNSTILE_SECRET === 'dev-skip') return;
   if (!token || typeof token !== 'string') fail(400, 'please complete the check first', { turnstile: true });
   const form = new FormData();
   form.append('secret', env.TURNSTILE_SECRET || '');
