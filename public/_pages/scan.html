@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>XYZ Scanner</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/bootzy.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/event.css">
+<link rel="stylesheet" href="/css/scan.css">
+<script type="application/json" id="page-data"></script>
+<script type="module" src="/js/scan.js"></script>
+</head>
+<body>
+<div class="scan">
+<header class="sc-top">
+<a class="ib sc-ib" href="/studio" aria-label="back to studio" id="toStudio"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+<div class="sc-title"><span class="bz" id="title">door scanner</span><span class="sub" id="sub"><span data-c="event.name">dwell in the light</span> · <span data-c="event.date">19.12.26</span></span></div>
+<div class="tally" aria-live="polite" id="tallyBox"><span class="bz" id="tally">–</span><span>checked in</span></div>
+<button class="ib sc-ib" type="button" id="torch" aria-label="torch" aria-pressed="false" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M8 3h8l-1 6H9zM9 9v4l-1 2v6h8v-6l-1-2V9"/></svg></button>
+</header>
+<div class="modes" role="group" aria-label="mode" id="modes" hidden></div>
+<div class="sc-net" id="net" role="status" hidden></div>
+<div class="cam">
+<video id="video" playsinline muted aria-hidden="true"></video>
+<img data-m="green-lit-crowd" alt="" aria-hidden="true" class="cam-bg" id="camBg">
+<div class="frame" aria-hidden="true"><span></span><span></span><span></span><span></span><i class="beam"></i></div>
+<p class="aim" id="aim">point at the guest’s qr</p>
+<button class="start" type="button" id="start">start camera</button>
+
+<div class="sheet ready" id="ready">
+<label for="manual" id="manualLabel">camera not working? type the code</label>
+<form class="mrow" id="manualForm"><input id="manual" class="code-in" placeholder="5-digit code" type="text" inputmode="numeric" maxlength="5" enterkeyhint="go" autocomplete="off"><button class="go" type="submit">check</button></form>
+</div>
+
+<div class="sheet ok" id="valid" role="status" hidden>
+<div class="res"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="3" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg><span class="bz">registered</span></div>
+<div class="det"><span class="big">enjoy your event</span><span class="small" id="first"></span></div>
+<button class="nx" type="button" data-next>scan next guest</button>
+</div>
+
+<div class="sheet bad" id="invalid" role="alert" hidden>
+<div class="res"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span class="bz">not valid</span></div>
+<div class="det"><span class="big">This code isn’t on the list.</span><span class="small">Send them to the registration team so we can fix it.</span></div>
+<button class="nx" type="button" data-next>scan next guest</button>
+</div>
+
+<div class="sheet queued" id="queued" role="status" hidden>
+<div class="res"><span class="bz">saved offline</span></div>
+<div class="det"><span class="small">No connection. This scan is saved on the phone and checks in automatically when you’re back online. Let them in if the QR looks like a real pass.</span></div>
+<button class="nx" type="button" data-next>scan next guest</button>
+</div>
+
+<div class="sheet order" id="order" hidden>
+<div id="orderBody"></div>
+</div>
+</div>
+</div>
+</body>
+</html>

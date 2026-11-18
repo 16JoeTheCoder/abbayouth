@@ -1,0 +1,10 @@
+// Copies/minifies the runtime dependencies into public/vendor (served as static assets).
+// Run in the repo folder after npm install: node scripts/vendor.mjs
+import { copyFileSync, mkdirSync } from 'node:fs';
+import { buildSync } from 'esbuild';
+mkdirSync('public/vendor', { recursive: true });
+buildSync({ entryPoints: ['node_modules/qrcode-generator/dist/qrcode.mjs'], outfile: 'public/vendor/qrcode.mjs', minify: true, format: 'esm' });
+buildSync({ entryPoints: ['node_modules/jsqr/dist/jsQR.js'], outfile: 'public/vendor/jsqr.js', minify: true, format: 'iife', globalName: 'jsQRModule', footer: { js: 'window.jsQR=jsQRModule.default||jsQRModule;' } });
+copyFileSync('node_modules/gsap/dist/gsap.min.js', 'public/vendor/gsap.min.js');
+copyFileSync('node_modules/gsap/dist/ScrollTrigger.min.js', 'public/vendor/ScrollTrigger.min.js');
+console.log('vendored');

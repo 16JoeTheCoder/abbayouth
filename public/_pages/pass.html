@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Your pass · Dwell in the Light</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/bootzy.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/helvetica-world-bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/event.css">
+<script type="application/json" id="page-data"></script>
+<script type="module" src="/js/pass.js"></script>
+</head>
+<body>
+<div class="pass-grid">
+<div class="halo" aria-hidden="true"></div>
+<section class="pass-copy">
+<a href="/" aria-label="home" class="logo"><span class="logo-text" data-logo="52">DITL</span></a>
+<span class="desk-only done">registration done</span>
+<h1 class="pass-title bz burn"><span data-c="pass.title">you’re in,</span> <span class="data" id="pname"></span></h1>
+<p class="desk-only lead">Your pass is saved, and a copy is on its way to your inbox. The same link always reopens it.</p>
+<ol class="desk-only steps3">
+<li><span>01</span><span>Check your email for the pass link.</span></li>
+<li><span>02</span><span>Save the QR image to your phone.</span></li>
+<li><span>03</span><span>Show it at the door.</span></li>
+</ol>
+<div class="actions">
+<button class="pri" type="button" id="save"><span data-c="pass.save">save image</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg></button>
+<button class="sec" type="button" id="resend" data-c="pass.resend">resend email</button>
+</div>
+<p class="note" data-c="pass.note">Show this at the door. This link always reopens your pass.</p>
+</section>
+<section class="pass-cardwrap">
+<div class="card" id="card">
+<div class="card-top"><span class="bz" style="font-size:26px;line-height:.9" data-c="event.name">dwell in the light</span><span class="lab" style="letter-spacing:.04em" data-c="pass.admit">admit one</span></div>
+<div style="padding:14px 0 0;display:flex;flex-direction:column;align-items:center;gap:10px">
+<div class="qr" id="qr" role="img" aria-label="your pass QR code"></div>
+<span class="code" id="code" aria-label="manual code"></span>
+</div>
+<div class="tear" aria-hidden="true"><span></span><span></span></div>
+<div class="cells2">
+<div><span class="lab">name</span><span class="v data" id="cname"></span></div>
+<div><span class="lab">where</span><span class="v" data-c="event.venue">[venue name], 4th floor</span></div>
+<div style="grid-column:span 2"><span class="lab">date</span><span class="v" data-c="event.when">19.12.26 · 4pm</span></div>
+</div>
+</div>
+</section>
+</div>
+</body>
+</html>

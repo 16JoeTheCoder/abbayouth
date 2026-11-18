@@ -1,0 +1,102 @@
+// Transactional email via the Email Sending binding (env.EMAIL). Every user value is escaped.
+import { escapeHtml as e } from './http.js';
+import { qrPng } from './qr.js';
+import { idr } from '../../public/js/shared/stock.js';
+
+export async function sendMail(env, msg) {
+  const from = { email: env.MAIL_FROM || 'noreply@abbayouthpluit.com', name: 'AbbaYouth XYZ' };
+  if (!env.EMAIL) {
+    console.log('[email:dev]', msg.to, msg.subject);
+    return true;
+  }
+  try {
+    await env.EMAIL.send({ from, ...msg });
+    return true;
+  } catch (err) {
+    console.error('email failed', msg.subject, err && err.message);
+    return false;
+  }
+}
+
+const wrap = (title, inner) => `<!doctype html><html><body style="margin:0;background:#000;color:#DFF459;font-family:Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#000"><tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px">
+<tr><td style="font-size:28px;font-weight:700;color:#FFFC00;padding-bottom:16px">${title}</td></tr>
+${inner}
+<tr><td style="padding-top:28px;font-size:13px;color:#C7B3E0">AbbaYouth XYZ · abbayouthpluit.com</td></tr>
+</table></td></tr></table></body></html>`;
+
+const p = (s, color = '#DFF459') => `<tr><td style="font-size:16px;line-height:1.5;color:${color};padding-bottom:12px">${s}</td></tr>`;
+const btn = (href, label) => `<tr><td style="padding:8px 0 16px"><a href="${e(href)}" style="display:inline-block;background:#FFFC00;color:#000;font-weight:700;font-size:17px;text-decoration:none;padding:14px 24px">${e(label)}</a></td></tr>`;
+
+export async function passEmail(env, cfg, reg, token) {
+  const site = env.SITE_URL || 'https://abbayouthpluit.com';
+  const url = `${site}/p/${token}`;
+  const c = cfg.content;
+  const png = await qrPng(url, { scale: 8 });
+  const html = wrap(`${e(c['pass.title'])} ${e(reg.name)}`, [
+    p(`${e(c['event.name'])} · ${e(c['event.when'])} · ${e(c['event.venue'])}`),
+    `<tr><td style="padding:8px 0 12px"><img src="cid:passqr" width="232" height="232" alt="your QR pass" style="display:block;background:#FFFC00"></td></tr>`,
+    p(`manual code: <strong style="color:#FFFC00;letter-spacing:.14em">${e(reg.code)}</strong>`),
+    btn(url, 'open your pass'),
+    p(e(c['pass.note']), '#C7B3E0'),
+  ].join(''));
+  const text = `${c['pass.title']} ${reg.name}\n\n${c['event.name']} · ${c['event.when']} · ${c['event.venue']}\n\nYour pass: ${url}\nManual code: ${reg.code}\n\n${c['pass.note']}`;
+  return sendMail(env, {
+    to: reg.email,
+    subject: `your pass · ${c['event.name']}`,
+    html,
+    text,
+    attachments: [{ disposition: 'inline', contentId: 'passqr', filename: 'pass-qr.png', type: 'image/png', content: png }],
+  });
+}
+
+const itemsHtml = (items) => items.map((i) => `${e(i.product_name)} · ${e(i.variant_label)} × ${i.qty}`).join('<br>');
+const itemsText = (items) => items.map((i) => `${i.product_name} · ${i.variant_label} x ${i.qty}`).join('\n');
+
+export async function orderPlacedEmail(env, order, items, orderUrl) {
+  const html = wrap('order received', [
+    p(`hi ${e(order.name)}, we’re holding your items for 60 minutes.`),
+    p(itemsHtml(items)),
+    p(`total <strong style="color:#FFFC00">${idr(order.subtotal)}</strong>`),
+    btn(orderUrl, 'pay and upload proof'),
+    p(`order ${e(order.id)} · pickup at church only`, '#C7B3E0'),
+  ].join(''));
+  return sendMail(env, { to: order.email, subject: `order ${order.id}: pay within 60 minutes`, html, text: `Order ${order.id}\n${itemsText(items)}\nTotal ${idr(order.subtotal)}\nPay and upload proof: ${orderUrl}` });
+}
+
+export async function ticketEmail(env, order, items, token) {
+  const site = env.SITE_URL || 'https://abbayouthpluit.com';
+  const url = `${site}/o/${token}`;
+  const png = await qrPng(url, { scale: 8 });
+  const html = wrap('payment approved', [
+    p(`thanks ${e(order.name)}, your order is paid. show this QR at the merch table at church.`),
+    `<tr><td style="padding:8px 0 12px"><img src="cid:ticketqr" width="232" height="232" alt="your order QR" style="display:block;background:#FFFC00"></td></tr>`,
+    p(`<strong style="color:#FFFC00">${e(order.name)}</strong><br>${itemsHtml(items)}`),
+    btn(url, 'open your ticket'),
+    p(`order ${e(order.id)}`, '#C7B3E0'),
+  ].join(''));
+  return sendMail(env, {
+    to: order.email,
+    subject: `your ticket · order ${order.id}`,
+    html,
+    text: `Payment approved. Ticket: ${url}\n${order.name}\n${itemsText(items)}`,
+    attachments: [{ disposition: 'inline', contentId: 'ticketqr', filename: 'ticket-qr.png', type: 'image/png', content: png }],
+  });
+}
+
+export async function rejectedEmail(env, order, reason, managerWa) {
+  const wa = managerWa ? `https://wa.me/${managerWa.replace(/\D/g, '')}` : '';
+  const html = wrap('payment not approved', [
+    p(`hi ${e(order.name)}, we couldn’t approve the payment for order ${e(order.id)}, so the items went back on sale.`),
+    reason ? p(`reason: ${e(reason)}`) : '',
+    wa ? btn(wa, 'message the shop manager') : '',
+  ].join(''));
+  return sendMail(env, { to: order.email, subject: `order ${order.id}: payment not approved`, html, text: `We couldn't approve the payment for order ${order.id}. ${reason || ''} ${wa}` });
+}
+
+export async function alertEmail(env, to, subject, lines) {
+  if (!to) return false;
+  const html = wrap(e(subject), lines.map((l) => p(e(l))).join(''));
+  return sendMail(env, { to, subject: `[abbayouthpluit] ${subject}`, html, text: lines.join('\n') });
+}
