@@ -11,6 +11,17 @@ import { TEMPLATES } from '../defaults.js';
 
 const VISIBLE = ['upcoming', 'live', 'soldout'];
 
+// Attach media ids for each drop's image slots (cards and templates build srcsets from them).
+function withImages(d, cfg) {
+  const out = publicDrop(d);
+  out.images = {};
+  for (const name of out.slots) {
+    const s = cfg.slots[`drop:${d.slug}:${name}`];
+    if (s) out.images[name] = { id: s.media, alt: s.alt || '' };
+  }
+  return out;
+}
+
 async function shopData(env) {
   const drops = await loadDrops(env);
   const visible = drops.filter((d) => VISIBLE.includes(d.state));
@@ -23,25 +34,29 @@ async function shopData(env) {
 
 export async function hubPage(req, env) {
   const { live, upcoming, archived } = await shopData(env);
-  return page(env, req, '/_pages/shop.html', {
-    data: { live: live.map(publicDrop), upcoming: upcoming.map(publicDrop), archived: archived.slice(0, 8).map(publicDrop) },
-  });
+  const cfg = await config(env);
+  const f = (d) => withImages(d, cfg);
+  return page(env, req, '/_pages/shop.html', { cfg, data: { live: live.map(f), upcoming: upcoming.map(f), archived: archived.slice(0, 8).map(f) } });
 }
 
 export async function archivePage(req, env) {
   const { archived } = await shopData(env);
-  return page(env, req, '/_pages/archive.html', { data: { archived: archived.map(publicDrop) } });
+  const cfg = await config(env);
+  return page(env, req, '/_pages/archive.html', { cfg, data: { archived: archived.map((d) => withImages(d, cfg)) } });
 }
 
 export async function dropPage(req, env, slug) {
   const drops = await loadDrops(env);
   const d = drops.find((x) => x.slug === slug);
   if (!d || d.state === 'draft') return page(env, req, '/_pages/404.html', { status: 404 });
-  return page(env, req, `/_pages/drop-${d.template}.html`, { data: { drop: publicDrop(d) }, slotPrefix: `drop:${d.slug}:` });
+  const cfg = await config(env);
+  const s = cfg.settings;
+  return page(env, req, `/_pages/drop-${d.template}.html`, { cfg, data: { drop: withImages(d, cfg), now: Date.now(), manager: (s.manager_whatsapp || '').replace(/\D/g, '') }, slotPrefix: `drop:${d.slug}:` });
 }
 
 export async function simplePage(req, env, name, data = {}) {
-  return page(env, req, `/_pages/${name}.html`, { data: { sitekey: env.TURNSTILE_SITEKEY || '', ...data } });
+  const cfg = await config(env);
+  return page(env, req, `/_pages/${name}.html`, { cfg, data: { sitekey: env.TURNSTILE_SITEKEY || '', manager: (cfg.settings.manager_whatsapp || '').replace(/\D/g, ''), ...data } });
 }
 
 export async function stock(req, env) {
