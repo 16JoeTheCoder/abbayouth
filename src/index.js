@@ -90,6 +90,8 @@ async function route(req, env, ctx) {
     const row = await env.DB.prepare("SELECT id, definition FROM form_versions WHERE status IN ('draft','published') ORDER BY CASE status WHEN 'draft' THEN 0 ELSE 1 END, id DESC LIMIT 1").first();
     return page(env, req, '/_pages/register.html', { data: { open: true, preview: true, form: row ? JSON.parse(row.definition) : null, version: 'p' + (row?.id || 0), sitekey: '' } });
   }
+  // /admin is the name people naturally type; the dashboard itself lives at /studio
+  if (p === '/admin' || p === '/admin/') return Response.redirect(new URL('/studio', req.url).href, 302);
   if (p === '/scan' || p === '/studio' || p.startsWith('/studio/')) {
     const user = await identify(req, env);
     const app = p === '/scan' ? 'scan' : 'studio';
