@@ -69,8 +69,13 @@ async function route(req, env, ctx) {
   if (m !== 'GET' && m !== 'HEAD') return new Response('method not allowed', { status: 405 });
 
   // ---- event pages
-  if (p === '/') return page(env, req, '/_pages/home.html');
-  if (p === '/register') return ev.registerPage(req, env);
+  // TEMPORARY: until the AbbaYouth homepage exists, the bare domain shows the event
+  if (p === '/') return Response.redirect(new URL('/ditl', req.url).href, 302);
+  if (p === '/ditl') return page(env, req, '/_pages/home.html');
+  if (p === '/ditl/register') return ev.registerPage(req, env);
+  // old addresses; /register goes to the form (not the landing page) so every register button still works
+  if (p === '/event') return Response.redirect(new URL('/ditl', req.url).href, 302);
+  if (p === '/register') return Response.redirect(new URL('/ditl/register', req.url).href, 302);
   if (p === '/lost') return ev.lostPage(req, env);
   if ((x = R.pass.exec(p))) return ev.passPage(req, env, x[1]);
   if ((x = R.ticket.exec(p))) return shop.ticketPage(req, env, x[1]);

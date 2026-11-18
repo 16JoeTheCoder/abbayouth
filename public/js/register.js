@@ -46,7 +46,7 @@ function closed() {
   prog.hidden = true;
   count.hidden = true;
   main.replaceChildren(
-    h('div.closed', h('h1.q.bz.burn', T.closedT), h('p.hint', T.closedB), h('a.next', { href: '/' }, 'back to home', arrow())),
+    h('div.closed', h('h1.q.bz.burn', T.closedT), h('p.hint', T.closedB), h('a.next', { href: '/ditl' }, 'back to home', arrow())),
   );
 }
 
@@ -274,7 +274,7 @@ function start() {
     const btn = h('button.next', { type: 'button' }, 'send my pass again', arrow());
     prog.hidden = true;
     count.hidden = true;
-    main.replaceChildren(h('h1.q.bz.burn', { tabindex: '-1', id: 'qh' }, T.alreadyT), h('p.hint', T.alreadyB), h('p.hint.data', email), tsEl, msg, btn, h('a.ghost', { href: '/' }, 'back to home'));
+    main.replaceChildren(h('h1.q.bz.burn', { tabindex: '-1', id: 'qh' }, T.alreadyT), h('p.hint', T.alreadyB), h('p.hint.data', email), tsEl, msg, btn, h('a.ghost', { href: '/ditl' }, 'back to home'));
     const t2 = turnstile(tsEl, D.sitekey);
     $('#qh').focus();
     btn.onclick = async () => {
