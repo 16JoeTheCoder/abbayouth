@@ -18,3 +18,13 @@ Phases
 Schema (D1): kv (settings/content/theme/sections/slots), media, roles, audit, form_versions, registrations, drops, products, variants (CHECK paid+held+onsite<=total), orders, order_items, onsite_sales.
 
 Content injection: Worker runs HTMLRewriter over static HTML: `[data-c]` text, `[data-m]` images, theme CSS vars, hidden sections removed. Page data for JS goes in `<script type="application/json">` blocks (CSP-safe).
+
+## Progress
+
+- 2026-11-17/18 · Phase 1 done: wrangler.jsonc, migrations/0001_init.sql, src/lib (http, auth, sign, qr, email, store, shop), shared engines (form, csv, export, stock), 24 unit tests passing (`npm test`).
+- Phase 2 done: home (sideways desktop / vertical mobile), register (form engine, edit-from-review, sessionStorage, visualViewport), pass (QR level H of signed URL, save image, resend), lost-my-QR, 404, no-access. Screenshots checked at 390 + 1440.
+- Phase 3 done: shop hub, archive, 4 templates (scroll-zoom, lineup, limited, poster) with GSAP expo-out, scene contract stub (public/scenes/README.md), bag + checkout, order page (server-timed hold, proof upload), ticket, find my order, hold banner. Verified locally: 6 parallel checkouts on 4 stock → 4 held / 2 refused; cron expiry released holds; approve moved held→paid once.
+- Phase 4 done: scanner (/scan) door + collect, BarcodeDetector + jsQR fallback, torch, manual entry (rate-limited), offline queue. Role checks verified (registration role: no names, no studio, no collect).
+- Phase 5 done: studio (overview, attendees, form builder with list/flow/versions/preview, photos, text, theme, sections, drops editor, orders, merch table, on-site sales, import/export, settings, roles, activity log). All 16 views load at 390 + 1440 without script errors.
+- Phase 6: seed + library upload scripts, restore script, setup.md, docs/studio-guide.md, decision.md. Nightly backup verified locally (JSON + CSV per table in R2).
+- Impeccable detector: remaining findings are the brief-pinned effects (glow, halos, hard offset shadows, Helvetica World) and `<img>` tags whose src the Worker fills from slots; intentionally kept.
