@@ -84,6 +84,12 @@ async function route(req, env, ctx) {
   if ((x = R.drop.exec(p))) return shop.dropPage(req, env, x[1]);
 
   // ---- staff apps (Cloudflare Access in front; roles checked here and on every API call)
+  if (p === '/studio/preview') {
+    const user = await identify(req, env);
+    if (!can(user, 'form')) return page(env, req, '/_pages/no-access.html', { status: 403, data: { email: user?.email || null } });
+    const row = await env.DB.prepare("SELECT id, definition FROM form_versions WHERE status IN ('draft','published') ORDER BY CASE status WHEN 'draft' THEN 0 ELSE 1 END, id DESC LIMIT 1").first();
+    return page(env, req, '/_pages/register.html', { data: { open: true, preview: true, form: row ? JSON.parse(row.definition) : null, version: 'p' + (row?.id || 0), sitekey: '' } });
+  }
   if (p === '/scan' || p === '/studio' || p.startsWith('/studio/')) {
     const user = await identify(req, env);
     const app = p === '/scan' ? 'scan' : 'studio';
