@@ -169,3 +169,6 @@ button,input,textarea,select{font:inherit;letter-spacing:inherit;text-transform:
 .tqr{background:var(--lemon);padding:14px;line-height:0;align-self:center}
 .tqr svg{width:240px;height:240px}
 .ts{min-height:65px}
+
+/* v2: text the team types in the studio renders exactly as typed (capitals kept). UI chrome stays lowercase. */
+[data-c],[data-ac],[data-faq] summary,[data-faq] p{text-transform:none}

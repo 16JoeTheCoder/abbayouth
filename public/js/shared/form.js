@@ -1,5 +1,7 @@
-// Registration form engine. Pure functions, shared by the Worker (validation on save/submit)
-// and the browser (renderer, builder, preview). No DOM, no I/O.
+// Form engine (registration + serve sign-up). Pure functions, shared by the Worker (validation on
+// save/submit) and the browser (renderer, builder, preview). No DOM, no I/O.
+import { checkPhone, normalizePhone } from './phone.js';
+export { normalizePhone };
 
 export const TYPES = ['text', 'longtext', 'email', 'phone', 'date', 'single', 'multi', 'yesno'];
 export const CORE = ['name', 'email', 'whatsapp'];
@@ -15,15 +17,6 @@ export const otherKey = (id) => id + '.other';
 
 export function normalizeEmail(s) {
   return String(s ?? '').trim().toLowerCase();
-}
-
-// Keeps a leading +, strips everything that isn't a digit. A local 08… number becomes +628….
-export function normalizePhone(s) {
-  const raw = String(s ?? '').trim();
-  let d = raw.replace(/\D/g, '');
-  if (!d) return '';
-  if (!raw.startsWith('+') && d.startsWith('0')) d = '62' + d.slice(1);
-  return '+' + d;
 }
 
 export function live(def) {
@@ -107,11 +100,8 @@ export function check(q, raw, otherRaw) {
   if (v.length > (t === 'longtext' ? 2000 : 200)) return { value: v, error: 'that is a bit long' };
   if (t === 'email' && !EMAIL_RE.test(v)) return { value: v, error: 'that email doesn’t look right' };
   if (t === 'phone') {
-    const n = normalizePhone(v);
-    const digits = n.replace(/\D/g, '').length;
-    const need = Math.max(8, Number(q.minDigits) || 0);
-    if (digits < need || digits > 15) return { value: n, error: `at least ${need} digits, with country code` };
-    return { value: n, error: '' };
+    const r = checkPhone(v, { country: q.default_country || 'ID', allowed: q.allowed_countries || 'any' });
+    return { value: r.e164 || v, error: r.error };
   }
   if (t === 'date' && !validDate(v)) return { value: v, error: 'that date doesn’t look right' };
   if (min && v.length < min) return { value: v, error: `at least ${min} characters` };
@@ -206,6 +196,12 @@ export function validateDefinition(def) {
         else if (r.values.some((v) => !allowed.includes(v))) errs.push(`${name} has a rule with a value “${t.label}” doesn’t offer`);
       }
     }
+    if (q.type === 'phone') {
+      if (q.default_country != null && !/^[A-Z]{2}$/.test(q.default_country)) errs.push(`${name}: pick a default country`);
+      const ac = q.allowed_countries;
+      if (ac != null && ac !== 'any' && !(Array.isArray(ac) && ac.length && ac.every((c) => /^[A-Z]{2}$/.test(c)))) errs.push(`${name}: allowed countries must be “any” or a list`);
+      if (Array.isArray(ac) && q.default_country && !ac.includes(q.default_country)) errs.push(`${name}: the default country must be one of the allowed countries`);
+    }
     if (q.labelBy) {
       const t = earlier(q.labelBy.q);
       if (!t || t.retired) errs.push(`${name} takes its label from a question that is later, missing or removed`);
@@ -225,11 +221,23 @@ export const DEFAULT_FORM = {
   questions: [
     { id: 'name', core: 'name', type: 'text', label: 'what’s your name?', hint: 'First and last, the way your friends know you.', placeholder: 'your name', required: true, minLength: 2, autocomplete: 'name', enterkeyhint: 'next' },
     { id: 'birthday', type: 'date', label: 'when’s your birthday?', hint: 'Day, month, year.', required: true },
-    { id: 'whatsapp', core: 'whatsapp', type: 'phone', label: 'your whatsapp number?', hint: 'Include your country code, like +62.', placeholder: '+62 812 3456 7890', required: true, minDigits: 8, inputmode: 'tel', autocomplete: 'tel', enterkeyhint: 'next' },
+    { id: 'whatsapp', core: 'whatsapp', type: 'phone', label: 'your whatsapp number?', hint: 'We’ll only use it for event updates.', placeholder: '812 3456 7890', required: true, minDigits: 8, inputmode: 'tel', autocomplete: 'tel', enterkeyhint: 'next', default_country: 'ID', allowed_countries: 'any' },
     { id: 'email', core: 'email', type: 'email', label: 'where do we send your pass?', hint: 'One registration per email.', placeholder: 'you@email.com', required: true, inputmode: 'email', autocomplete: 'email', enterkeyhint: 'next' },
     { id: 'occupation', type: 'single', label: 'what do you do?', required: true, options: [{ value: 'school', label: 'school' }, { value: 'university', label: 'university' }, { value: 'work', label: 'work' }] },
     { id: 'place', type: 'text', label: 'where?', labelBy: { q: 'occupation', map: { school: 'which school?', university: 'which university?', work: 'where do you work?' } }, placeholder: 'name of the place', required: true, minLength: 2, autocomplete: 'organization', enterkeyhint: 'next' },
     { id: 'heard', type: 'single', label: 'how did you hear about xyz?', required: true, other: true, options: [{ value: 'instagram', label: 'instagram' }, { value: 'friend', label: 'friend' }, { value: 'church', label: 'church' }, { value: 'school', label: 'school' }] },
   ],
   consent: 'Your data is used only for this event by AbbaYouth XYZ. If you’re under 18, a parent or guardian knows you’re registering.',
+};
+
+// Serve sign-up (home › serve with us). Same engine, same rules; team is a normal choice question.
+export const DEFAULT_SERVE_FORM = {
+  questions: [
+    { id: 'name', core: 'name', type: 'text', label: 'What’s your name?', placeholder: 'Your name', required: true, minLength: 2, autocomplete: 'name', enterkeyhint: 'next' },
+    { id: 'whatsapp', core: 'whatsapp', type: 'phone', label: 'Your WhatsApp number?', hint: 'A team lead will message you here.', placeholder: '812 3456 7890', required: true, minDigits: 8, inputmode: 'tel', autocomplete: 'tel', enterkeyhint: 'next', default_country: 'ID', allowed_countries: 'any' },
+    { id: 'email', core: 'email', type: 'email', label: 'Your email?', placeholder: 'you@email.com', required: true, inputmode: 'email', autocomplete: 'email', enterkeyhint: 'next' },
+    { id: 'team', type: 'single', label: 'Which team?', required: true, options: [{ value: 'prophetic', label: 'Prophetic (worship · sound)' }, { value: 'gem', label: 'GEM (guest experience)' }, { value: 'production', label: 'Production (camera · recording)' }, { value: 'creative', label: 'Creative & design' }] },
+    { id: 'note', type: 'longtext', label: 'Anything we should know?', hint: 'Instruments you play, tools you use, when you’re free. Optional.', required: false },
+  ],
+  consent: 'Your details are used only by AbbaYouth XYZ to contact you about serving.',
 };

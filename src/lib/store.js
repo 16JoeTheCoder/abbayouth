@@ -1,5 +1,5 @@
 // Site config (settings, content, theme, sections, slots) from the kv table, with defaults.
-import { CONTENT, SETTINGS, THEME, SECTIONS } from '../defaults.js';
+import { CONTENT, SETTINGS, THEME, SECTIONS, LISTS } from '../defaults.js';
 
 let cache = { at: 0, data: null };
 const TTL = 3000; // ms; edits are live within seconds on every isolate
@@ -10,8 +10,12 @@ export function bust() {
 
 export async function config(env, fresh = false) {
   if (!fresh && cache.data && Date.now() - cache.at < TTL) return cache.data;
-  const { results } = await env.DB.prepare('SELECT key, value FROM kv').all();
-  const raw = new Map(results.map((r) => [r.key, safe(r.value)]));
+  const [kv, fq, pm] = await env.DB.batch([
+    env.DB.prepare('SELECT key, value FROM kv'),
+    env.DB.prepare('SELECT id, page, position, question, answer, visible FROM faqs ORDER BY page, position, id'),
+    env.DB.prepare('SELECT pm.page, pm.track_id, pm.volume, pm.loop, t.name FROM page_music pm JOIN music_tracks t ON t.id = pm.track_id'),
+  ]);
+  const raw = new Map(kv.results.map((r) => [r.key, safe(r.value)]));
   const content = {};
   for (const [k, d] of Object.entries(CONTENT)) {
     const v = raw.get('c:' + k);
@@ -34,7 +38,16 @@ export async function config(env, fresh = false) {
   }
   const slots = {};
   for (const [k, v] of raw) if (k.startsWith('slot:') && v && v.media) slots[k.slice(5)] = v;
-  const data = { content, settings, theme, sections, slots };
+  const lists = {};
+  for (const [k, d] of Object.entries(LISTS)) {
+    const v = raw.get('list:' + k);
+    lists[k] = Array.isArray(v) ? v : d.def;
+  }
+  const faqs = {};
+  for (const f of fq.results) (faqs[f.page] ||= []).push(f);
+  const music = {};
+  for (const r of pm.results) music[r.page] = { track: r.track_id, name: r.name, volume: r.volume, loop: !!r.loop };
+  const data = { content, settings, theme, sections, slots, lists, faqs, music };
   cache = { at: Date.now(), data };
   return data;
 }
@@ -60,8 +73,8 @@ export async function audit(env, actor, action, target, detail) {
     .run();
 }
 
-export async function publishedForm(env) {
-  const row = await env.DB.prepare("SELECT id, definition FROM form_versions WHERE status = 'published' ORDER BY id DESC LIMIT 1").first();
+export async function publishedForm(env, form = 'register') {
+  const row = await env.DB.prepare("SELECT id, definition FROM form_versions WHERE status = 'published' AND form = ? ORDER BY id DESC LIMIT 1").bind(form).first();
   if (!row) return null;
   return { id: row.id, def: JSON.parse(row.definition) };
 }

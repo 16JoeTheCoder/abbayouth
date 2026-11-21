@@ -5,6 +5,7 @@ import { buildSync } from 'esbuild';
 mkdirSync('public/vendor', { recursive: true });
 buildSync({ entryPoints: ['node_modules/qrcode-generator/dist/qrcode.mjs'], outfile: 'public/vendor/qrcode.mjs', minify: true, format: 'esm' });
 buildSync({ entryPoints: ['node_modules/jsqr/dist/jsQR.js'], outfile: 'public/vendor/jsqr.js', minify: true, format: 'iife', globalName: 'jsQRModule', footer: { js: 'window.jsQR=jsQRModule.default||jsQRModule;' } });
+buildSync({ entryPoints: ['scripts/phone-entry.mjs'], outfile: 'public/vendor/phone.mjs', bundle: true, minify: true, format: 'esm', legalComments: 'none' });
 copyFileSync('node_modules/gsap/dist/gsap.min.js', 'public/vendor/gsap.min.js');
 copyFileSync('node_modules/gsap/dist/ScrollTrigger.min.js', 'public/vendor/ScrollTrigger.min.js');
 console.log('vendored');

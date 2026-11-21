@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 591 591" role="img" aria-label="Abba Youth Pluit logo">
+<title>Abba Youth Pluit</title>
+<defs><path id="arc" d="M 70,421 Q 295,640 520,421"/></defs>
+<circle cx="295.5" cy="254.5" r="217.5" fill="#fff"/>
+<path d="M 77 278 L 193 278 L 254 111 L 264 111 L 355 351 L 399 237 L 514 237 M 355 351 L 355 412" fill="none" stroke="#000" stroke-width="29" stroke-linejoin="miter"/>
+<text fill="#fff" font-family="Arial, Helvetica, sans-serif" font-size="55" text-anchor="middle"><textPath xlink:href="#arc" startOffset="50%" textLength="492" lengthAdjust="spacingAndGlyphs">ABBAYOUTH PLUIT</textPath></text>
+</svg>

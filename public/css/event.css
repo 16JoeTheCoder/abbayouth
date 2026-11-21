@@ -295,3 +295,6 @@ textarea.in{min-height:120px;resize:vertical;font-size:22px;line-height:1.25}
 .pass-wrap{position:relative;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 28px;gap:20px;max-width:480px;margin:0 auto}
 .pass-wrap .pass-title{text-align:center}
 .pass-wrap .halo{position:fixed;left:-120px;top:-160px;width:520px;height:520px;opacity:.32}
+
+/* v2: text the team types in the studio renders exactly as typed (capitals kept). UI chrome stays lowercase. */
+[data-c],[data-ac],[data-faq] summary,[data-faq] p{text-transform:none}

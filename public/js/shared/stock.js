@@ -70,3 +70,30 @@ export function blockedUntil(expiredAts, now) {
 }
 
 export const idr = (n) => 'idr ' + Number(n || 0).toLocaleString('id-ID');
+
+// Sales across both channels. orders: paid/collected online orders with items; onsite: non-voided
+// merch-table sales. Returns totals, a by-product table, the cash/QRIS split and every sale, newest first.
+export function salesSummary(orders, onsite) {
+  const sales = [];
+  for (const o of orders || []) sales.push({ at: o.decided_at || o.created_at, channel: 'online', ref: o.id, name: o.name, items: o.items || [], method: 'QRIS / transfer', total: o.subtotal | 0 });
+  for (const s of onsite || []) sales.push({ at: s.at, channel: 'onsite', ref: 'Sale ' + s.id, name: s.buyer_name || '', items: s.items || [], method: s.method === 'cash' ? 'Cash' : 'QRIS', total: s.total | 0 });
+  sales.sort((a, b) => b.at - a.at);
+  const by = new Map();
+  let items = 0;
+  const split = { cash: 0, qris: 0 };
+  const sum = { all: 0, online: 0, onsite: 0 };
+  for (const x of sales) {
+    sum.all += x.total;
+    sum[x.channel] += x.total;
+    if (x.channel === 'onsite') split[x.method === 'Cash' ? 'cash' : 'qris'] += x.total;
+    for (const i of x.items) {
+      const q = i.qty | 0;
+      items += q;
+      const k = i.product_name;
+      const row = by.get(k) || by.set(k, { name: k, online: 0, onsite: 0, revenue: 0 }).get(k);
+      row[x.channel] += q;
+      row.revenue += q * (i.price | 0);
+    }
+  }
+  return { total: sum.all, online: sum.online, onsite: sum.onsite, items, split, byProduct: [...by.values()].sort((a, b) => b.revenue - a.revenue), sales };
+}

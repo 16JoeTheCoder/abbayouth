@@ -9,11 +9,16 @@ import { qrPng } from '../lib/qr.js';
 
 const regOpen = (cfg, now = Date.now()) => now <= Number(cfg.settings.reg_close);
 
-export async function registerPage(req, env) {
-  const cfg = await config(env);
+export async function registerPage(req, env, { cfg, preview = false } = {}) {
+  cfg = cfg || (await config(env));
   const form = await publishedForm(env);
   const open = regOpen(cfg) && !!form;
-  return page(env, req, '/_pages/register.html', { cfg, data: { open, form: open ? form.def : null, version: form?.id || null, sitekey: env.TURNSTILE_SITEKEY || '' } });
+  return page(env, req, '/_pages/register.html', { cfg, music: 'register', frame: preview, data: { open, form: open ? form.def : null, version: form?.id || null, sitekey: env.TURNSTILE_SITEKEY || '', preview } });
+}
+
+// Studio preview of the pass page with sample data (no real registration is read).
+export async function passPreview(req, env, { cfg }) {
+  return page(env, req, '/_pages/pass.html', { cfg, frame: true, data: { name: 'Sample Person', code: '00000', url: (env.SITE_URL || new URL(req.url).origin) + '/ditl', token: '', preview: true } });
 }
 
 export async function lostPage(req, env) {
@@ -69,7 +74,7 @@ async function regByToken(env, token) {
 export async function passPage(req, env, token) {
   const reg = await regByToken(env, token);
   if (!reg) return page(env, req, '/_pages/404.html', { status: 404 });
-  return page(env, req, '/_pages/pass.html', { data: { name: reg.name, code: reg.code, url: `${env.SITE_URL || new URL(req.url).origin}/p/${token}`, token } });
+  return page(env, req, '/_pages/pass.html', { music: 'pass', data: { name: reg.name, code: reg.code, url: `${env.SITE_URL || new URL(req.url).origin}/p/${token}`, token } });
 }
 
 export async function passQr(req, env, kind, token) {
