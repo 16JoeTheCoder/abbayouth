@@ -33,9 +33,9 @@ export const quiet = (p) => p.catch(() => {});
 export function confirmDlg(title, body, { danger = false, ok = 'yes, do it', typed = null } = {}) {
   return new Promise((resolve) => {
     const input = typed ? h('input', { type: 'text', autocomplete: 'off', 'aria-label': `type ${typed} to confirm` }) : null;
-    const okBtn = h('button.btn' + (danger ? '.danger' : ''), { type: 'button' }, ok);
+    const okBtn = h('button.btn' + (danger ? '.danger' : '.pri'), { type: 'button' }, ok);
     const d = h('dialog', { 'aria-labelledby': 'cdt' }, h('h2', { id: 'cdt' }, title), h('p.lead', body), typed ? h('label.f', `type ${typed} to confirm`, input) : null,
-      h('div.row', okBtn, h('button.btn.line', { type: 'button', onclick: () => d.close() }, 'cancel')));
+      h('div.row', okBtn, h('button.btn', { type: 'button', onclick: () => d.close() }, 'Cancel')));
     okBtn.onclick = () => {
       if (typed && input.value.trim() !== typed) return input.focus();
       d.returnValue = 'ok';
@@ -75,7 +75,7 @@ export function fmtTime(ms) {
 // datetime-local in WIB <-> ms
 export const toLocalInput = (ms) => (ms ? fmtTime(ms).replace(' ', 'T') : '');
 export const fromLocalInput = (s) => (s ? Date.parse(s + ':00+07:00') : null);
-export const idr = (n) => 'idr ' + Number(n || 0).toLocaleString('id-ID');
+export const idr = (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
 
 export function download(name, text, type = 'text/csv;charset=utf-8') {
   const a = h('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name });

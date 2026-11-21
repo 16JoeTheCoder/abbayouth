@@ -2,12 +2,17 @@
 // dynamic labels, a read-only flow diagram, preview, draft → publish, version history + rollback.
 import { h, api, act, toast, confirmDlg, field, fmtTime } from './ui.js';
 import { validateDefinition, TYPES, optionsOf, isChoice, OTHER } from '../shared/form.js';
+import { checkPhone, formatPhone, COMMON, countryName, getCountries, getCountryCallingCode } from '../shared/phone.js';
+
+const COUNTRIES = [...COMMON, ...getCountries().filter((c) => !COMMON.includes(c)).sort((a, b) => countryName(a).localeCompare(countryName(b)))];
+const ccOpt = (c, sel) => h('option', { value: c, selected: c === sel }, `${countryName(c)} (+${getCountryCallingCode(c)})`);
 
 const TYPE_LABEL = { text: 'short text', longtext: 'long text', email: 'email', phone: 'phone', date: 'date', single: 'single choice', multi: 'multiple choice', yesno: 'yes / no' };
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
-export async function formView(v) {
-  const data = await api('/api/studio/form');
+export async function formView(v, form = 'register', head = []) {
+  const Q = '?form=' + form;
+  const data = await api('/api/studio/form' + Q);
   const base = data.draft || data.published;
   let def = clone(base.definition);
   let dirty = false;
@@ -30,7 +35,7 @@ export async function formView(v) {
 
   const saveDraft = async (btn) => {
     if (check().length) throw new Error('fix the problems listed above first');
-    await act(btn, () => api('/api/studio/form/draft', { method: 'PUT', body: { definition: def } }), 'draft saved');
+    await act(btn, () => api('/api/studio/form/draft' + Q, { method: 'PUT', body: { definition: def } }), 'draft saved');
     dirty = false;
     bDiscard.hidden = false;
     status.textContent = 'draft saved, not live yet';
@@ -40,10 +45,10 @@ export async function formView(v) {
   bPreview.onclick = async () => {
     try {
       await saveDraft(bPreview);
-      window.open('/studio/preview', '_blank', 'noopener');
+      window.open(form === 'serve' ? '/serve' : '/studio/preview', '_blank', 'noopener');
     } catch {}
   };
-  const bPublish = h('button.btn', { type: 'button' }, 'publish');
+  const bPublish = h('button.btn.pri', { type: 'button' }, 'publish');
   bPublish.onclick = async () => {
     try {
       await saveDraft(bPublish);
@@ -51,13 +56,13 @@ export async function formView(v) {
       return;
     }
     if (!(await confirmDlg('publish this form?', 'New registrations will use it straight away. Existing registrations keep their answers.'))) return;
-    await act(bPublish, () => api('/api/studio/form/publish', { method: 'POST', body: { note: '' } }), 'published. the live form is updated');
+    await act(bPublish, () => api('/api/studio/form/publish' + Q, { method: 'POST', body: { note: '' } }), 'published. the live form is updated');
     formView(v);
   };
   const bDiscard = h('button.btn.danger', { type: 'button', hidden: !data.draft }, 'discard draft');
   bDiscard.onclick = async () => {
     if (!(await confirmDlg('discard the draft?', 'Your unpublished changes are thrown away. The live form stays as it is.', { danger: true, ok: 'discard' }))) return;
-    await act(bDiscard, () => api('/api/studio/form/draft', { method: 'DELETE' }), 'draft discarded');
+    await act(bDiscard, () => api('/api/studio/form/draft' + Q, { method: 'DELETE' }), 'draft discarded');
     formView(v);
   };
   status.textContent = data.draft ? 'editing a draft (not live yet)' : 'this is the live form';
@@ -137,9 +142,31 @@ export async function formView(v) {
         const minL = h('input', { type: 'number', min: 0, max: 200, value: q.minLength ?? '' });
         minL.oninput = () => (q.minLength = minL.value ? +minL.value : undefined);
         if (q.type === 'phone') {
-          const minD = h('input', { type: 'number', min: 8, max: 15, value: q.minDigits ?? 8 });
-          minD.oninput = () => (q.minDigits = +minD.value || undefined);
-          parts.push(field('minimum digits', minD));
+          q.default_country ||= 'ID';
+          q.allowed_countries ||= 'any';
+          const dc = h('select', ...COUNTRIES.map((c) => ccOpt(c, q.default_country)));
+          dc.onchange = () => { q.default_country = dc.value; render(); };
+          const only = Array.isArray(q.allowed_countries);
+          const rAny = h('input', { type: 'radio', name: 'ac', checked: !only });
+          const rOnly = h('input', { type: 'radio', name: 'ac', checked: only });
+          rAny.onchange = () => { q.allowed_countries = 'any'; render(); };
+          rOnly.onchange = () => { q.allowed_countries = [q.default_country]; render(); };
+          parts.push(field('Default country', dc, 'A number starting with 0 is read as this country. Typing + and a code switches country by itself.'),
+            h('fieldset.box', { style: { padding: '14px' } }, h('legend', { style: { fontSize: '14px', margin: 0 } }, 'Which countries are allowed'), h('label.check', rAny, 'Any country'), h('label.check', rOnly, `Only ${countryName(q.default_country)}`)),
+            h('p.mute.small', 'Saved as an international number, so WhatsApp links always work.'));
+          // Try it like a visitor
+          const tin = h('input', { type: 'tel', inputmode: 'tel', placeholder: '0812 3456 7890', 'aria-label': 'phone number to try' });
+          const out = h('div', { style: { padding: '12px', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '4px' } });
+          const test = () => {
+            const r = checkPhone(tin.value, { country: q.default_country, allowed: q.allowed_countries });
+            const ok = !r.error;
+            out.style.background = ok ? 'var(--okBg)' : 'var(--warnBg)';
+            out.style.color = ok ? 'var(--ok)' : 'var(--warn)';
+            out.replaceChildren(h('b', !tin.value.trim() ? 'Type a number' : ok ? 'Looks good' : 'Visitor sees an error'), h('span.small.num', !tin.value.trim() ? 'Try 0812 3456 7890, +65 9123 4567, or a short number.' : ok ? `Saved as ${r.e164} · ${formatPhone(r.e164)}` : r.error));
+          };
+          tin.oninput = test;
+          test();
+          parts.push(h('div.box', h('h3', 'Try it like a visitor'), tin, out));
         } else parts.push(field('minimum characters', minL));
         const im = h('select', ...['', 'text', 'email', 'tel', 'numeric', 'decimal', 'url'].map((x) => h('option', { value: x, selected: (q.inputmode || '') === x }, x || 'automatic')));
         im.onchange = () => (q.inputmode = im.value || undefined);
@@ -270,7 +297,7 @@ export async function formView(v) {
           const b = h('button.btn.line.sm', { type: 'button', disabled: x.status === 'published' }, x.status === 'published' ? 'live now' : 'roll back to this');
           b.onclick = async () => {
             if (!(await confirmDlg(`roll back to version ${x.id}?`, 'This becomes the live form straight away. Your current draft is kept.'))) return;
-            await act(b, () => api('/api/studio/form/rollback', { method: 'POST', body: { id: x.id } }), 'rolled back. the live form is updated');
+            await act(b, () => api('/api/studio/form/rollback' + Q, { method: 'POST', body: { id: x.id } }), 'rolled back. the live form is updated');
             formView(v);
           };
           return h('tr', h('td', `v${x.id}${x.note ? ' · ' + x.note : ''}`), h('td', fmtTime(x.published_at || x.created_at)), h('td.data', x.created_by || ''), h('td', String(x.definition.questions.filter((q) => !q.retired).length)), h('td', b));
@@ -278,8 +305,8 @@ export async function formView(v) {
   }
 
   addEventListener('beforeunload', (e) => dirty && e.preventDefault());
-  v.replaceChildren(h('h1', 'form builder'), h('p.lead', 'Edit the registration questions. Changes stay in a draft until you publish. Preview walks the real form without saving anything.'),
-    h('div.row', { style: { marginBottom: '12px' } }, bSave, bPreview, bPublish, bDiscard, status), errBox, tabs, h('div', { style: { marginTop: '16px' } }, body));
+  v.replaceChildren(h('div.page', ...head, h('p.lead', form === 'serve' ? 'The sign-up form behind “sign up to serve” on the home page. Changes stay in a draft until you publish.' : 'The Dwell in the Light registration questions. Changes stay in a draft until you publish. Preview walks the real form without saving anything.'),
+    h('div.row', bSave, bPreview, bPublish, bDiscard, status), errBox, tabs, h('div', body)));
   check();
   draw();
   void toast;

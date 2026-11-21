@@ -188,13 +188,6 @@ export const THEME = {
 };
 
 export const SECTIONS = {
-  ay: [
-    ['featured', 'featured'],
-    ['who', 'who we are'],
-    ['sundays', 'sundays'],
-    ['serve', 'serve'],
-    ['merch', 'merch'],
-  ],
   home: [
     ['welcome', 'welcome'],
     ['lastyear', 'last year'],
