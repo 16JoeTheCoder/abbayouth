@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>abbayouth home — v2</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:"Bootzy";src:url(../../../fonts/Bootzy.ttf) format("truetype");font-weight:100 900}
+@font-face{font-family:"Helvetica World";src:url(../../../fonts/HelveticaWorld-Bold.otf) format("opentype");font-weight:700}
+body{margin:0;background:#000}
+a{color:#FFFC00}a:hover{color:#DFF459}
+.w{font-family:"Helvetica World","Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:700;letter-spacing:-.03em}
+.sec{position:relative;height:800px;box-sizing:border-box;overflow:hidden}
+.img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.scan::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 2px,transparent 2px 4px);pointer-events:none}
+.rgb{text-shadow:-4px 0 #FE011F,4px 0 #19E0C8}
+.tk{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;width:72px;min-height:40px;font-size:15px}
+.rb{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:baseline;gap:16px;min-height:52px;padding:10px 28px;font-size:26px;letter-spacing:-.04em}
+.rb:hover{color:#FFFC00}
+.tg,.ctl{all:unset;cursor:pointer;display:grid;place-items:center;width:44px;height:44px}
+.ctl{width:52px;height:52px;border:2px solid #3A2A55;color:#F2F2F2}
+.ctl:hover{border-color:#FFFC00;color:#FFFC00}
+.dot{all:unset;cursor:pointer;width:44px;height:44px;display:grid;place-items:center}
+.tk:focus-visible,.rb:focus-visible,.tg:focus-visible,.sl:focus-visible,.ctl:focus-visible,.dot:focus-visible,.tab:focus-visible{outline:2px solid #FFFC00;outline-offset:2px}
+.pnl{transition:transform .55s cubic-bezier(.16,1,.3,1)}
+.lt{transition:background-color .7s,color .7s,border-color .7s}
+.bar{transition:height .15s linear}
+.btn{display:inline-flex;align-items:center;gap:12px;min-height:56px;padding:0 28px;background:#FFFC00;color:#000;text-decoration:none;font-size:20px}
+.btn:hover{background:#DFF459;color:#000}
+.sl{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:96px 1fr 32px;align-items:baseline;gap:20px;padding:22px 0;border-top:1px solid #3A2A55}
+.sl .t{font-size:46px;letter-spacing:-.05em;transition:color .3s,transform .5s cubic-bezier(.16,1,.3,1)}
+.swap{transition:opacity .5s cubic-bezier(.16,1,.3,1),transform 1.2s cubic-bezier(.16,1,.3,1)}
+.track{display:flex;width:300%;height:100%;transition:transform .9s cubic-bezier(.16,1,.3,1);touch-action:pan-y}
+.slide{width:33.3334%;height:100%;display:grid;grid-template-columns:1.1fr 1fr}
+.tab{all:unset;box-sizing:border-box;cursor:pointer;display:flex;justify-content:space-between;align-items:center;min-height:72px;padding:0 22px;font-size:34px;letter-spacing:-.05em;border-top:2px solid #16120E;transition:background-color .3s,color .3s}
+.dk{display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:0 22px;background:#16120E;color:#F4EDE1;text-decoration:none;font-size:17px}
+.dk:hover{background:#3A2A55;color:#F4EDE1}
+.ol{display:inline-flex;align-items:center;min-height:52px;padding:0 22px;border:2px solid #16120E;color:#16120E;text-decoration:none;font-size:17px}
+.ol:hover{background:#16120E;color:#F4EDE1}
+.day{display:flex;flex-direction:column;justify-content:space-between;height:120px;padding:12px;border:2px solid #DDD2C0;font-size:18px;color:#6E6255}
+.noscroll{scrollbar-width:none}.noscroll::-webkit-scrollbar{display:none}
+.spotlit{-webkit-mask-image:radial-gradient(circle,#000 30%,transparent 70%);mask-image:radial-gradient(circle,#000 30%,transparent 70%);-webkit-mask-size:440px 440px;mask-size:440px 440px;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
+.sweep{animation:sweep 9s ease-in-out infinite alternate}
+@keyframes sweep{0%{-webkit-mask-position:-60px 40px;mask-position:-60px 40px}50%{-webkit-mask-position:45% 10%;mask-position:45% 10%}100%{-webkit-mask-position:110% 90%;mask-position:110% 90%}}
+.lk-track{display:flex;gap:16px;height:100%;width:max-content;padding:0 64px;animation:drift 48s linear infinite}
+.look:hover .lk-track,.look:focus-within .lk-track{animation-play-state:paused}
+@keyframes drift{to{transform:translateX(-50%)}}
+.lk{position:relative;flex:none;width:360px;height:100%;overflow:hidden;color:#F2F2F2;text-decoration:none;background:#0B0012}
+.lk img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .8s cubic-bezier(.16,1,.3,1)}
+.lk:hover img{transform:scale(1.04)}
+.lk:hover{color:#F2F2F2}
+.lk:focus-visible{outline:2px solid #FFFC00;outline-offset:-2px}
+.ft a{color:#F4EDE1;text-decoration:none}.ft a:hover{color:#FFD27A}
+.wm{font-size:168px;line-height:.8;letter-spacing:-.07em;color:#2B241D;white-space:nowrap;text-align:center}
+::selection{background:#FFFC00;color:#000}
+@media (prefers-reduced-motion: reduce){.sweep,.lk-track{animation:none}.look{overflow-x:auto!important}.pnl,.lt,.bar,.swap,.track,.tab,.sl .t{transition:none!important}}
+</style>
+</helmet>
+<div class="w" data-root="1" style="position: relative; width: 1280px; height: 800px; overflow: hidden; background: #000; color: #F2F2F2">
+
+<div class="noscroll" data-sc="1" onScroll="{{onScroll}}" onWheel="{{onWheel}}" style="position: absolute; top: 0; right: 0; bottom: 0; left: 72px; overflow-y: auto; overflow-x: hidden">
+
+<section class="sec scan" style="background: #000">
+<img class="img" src="../photos/dk1.jpg" alt="Full band on stage under amber beams, VICTORY on the LED wall" style="object-position: 50% 45%; opacity: .55">
+<div aria-hidden="true" style="position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 0, rgba(0,0,0,.75) 75%)"></div>
+<div style="position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; text-align: center; padding: 0 64px">
+<span style="font-size: 20px; color: #19E0C8">abbayouth xyz presents</span>
+<h1 class="rgb" style="margin: 0; font-size: 150px; line-height: .8; letter-spacing: -.07em; color: #F2FFFD">dwell in<br>the light</h1>
+<div style="display: flex; gap: 6px" role="timer" aria-label="{{days}} days and {{hrs}} hours to go">
+<div style="display: flex; flex-direction: column; align-items: center; background: rgba(3,26,25,.85); border: 1px solid #19E0C8; padding: 10px 22px"><span style="font-size: 54px; line-height: 1; color: #FFFC00; font-variant-numeric: tabular-nums">{{days}}</span><span style="font-size: 14px">days</span></div>
+<div style="display: flex; flex-direction: column; align-items: center; background: rgba(3,26,25,.85); border: 1px solid #19E0C8; padding: 10px 22px"><span style="font-size: 54px; line-height: 1; color: #FFFC00; font-variant-numeric: tabular-nums">{{hrs}}</span><span style="font-size: 14px">hours</span></div>
+<div style="display: flex; flex-direction: column; justify-content: center; padding: 0 18px; font-size: 18px; text-align: left">19.12 · 4pm<br>4th floor · free</div>
+</div>
+<a class="btn" href="#register">get your pass</a>
+</div>
+</section>
+
+<section class="sec lt" style="background: #F4EDE1; color: #16120E; display: grid; grid-template-rows: auto 1fr">
+<div style="padding: 64px 64px 36px; display: grid; grid-template-columns: 1.4fr 1fr; gap: 40px; align-items: end">
+<h2 style="margin: 0; font-size: 92px; line-height: .86; letter-spacing: -.06em">a crowd,<br>not an audience.</h2>
+<p style="margin: 0; font-size: 20px; line-height: 1.4; text-transform: none; color: #3B332B">We're AbbaYouth XYZ, teens and students in Pluit. [Two sentences on what a normal week looks like and who's welcome.]</p>
+</div>
+<div onMouseMove="{{spotMove}}" onMouseLeave="{{spotLeave}}" style="position: relative; margin: 0 64px 64px; overflow: hidden; background: #16120E; cursor: crosshair">
+<img class="img" src="../photos/dk5.jpg" alt="" aria-hidden="true" style="object-position: 50% 35%; filter: brightness(.3) saturate(.5)">
+<img class="img spotlit" data-spot="1" src="../photos/dk5.jpg" alt="Friends filming the band beside a tall white Christmas tree, warm stage light" style="object-position: 50% 35%">
+<span aria-hidden="true" style="position: absolute; right: 18px; bottom: 16px; font-size: 15px; color: #F4EDE1; opacity: .8">move to light it up</span>
+</div>
+</section>
+
+<section class="sec lt" style="background: #F4EDE1; color: #16120E; padding: 64px; display: grid; grid-template-columns: 1.15fr 1fr; gap: 48px">
+<div style="display: flex; flex-direction: column; gap: 26px">
+<h2 style="margin: 0; font-size: 96px; line-height: .84; letter-spacing: -.06em">church,<br>every sunday.</h2>
+<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px" aria-label="weekly schedule: service every sunday">
+<div class="day"><span>m</span></div><div class="day"><span>t</span></div><div class="day"><span>w</span></div><div class="day"><span>t</span></div><div class="day"><span>f</span></div><div class="day"><span>s</span></div>
+<div class="day" style="background: #16120E; border-color: #16120E; color: #FFD27A"><span>sun</span><span style="font-size: 16px; color: #F4EDE1">[time]</span></div>
+</div>
+<div style="display: flex; align-items: baseline; gap: 14px; border-top: 2px solid #16120E; padding-top: 18px"><span style="font-size: 18px; color: #6E6255">next one</span><span style="font-size: 34px; letter-spacing: -.04em">{{nextSun}} · [time]</span></div>
+<p style="margin: 0; font-size: 19px; line-height: 1.4; text-transform: none; color: #3B332B">Every week, all year. No sign-up, no dress code, just come. [venue name], 4th floor, [street], Pluit.</p>
+<div style="margin-top: auto; display: flex; gap: 10px; flex-wrap: wrap">
+<a class="dk" href="#maps">open in maps</a>
+<a class="ol" href="#wa">first time? message us</a>
+</div>
+</div>
+<div style="position: relative; overflow: hidden; background: #16120E">
+<img class="img" src="../photos/dk2.jpg" alt="Sunday worship team singing under teal light" style="object-position: 50% 50%">
+<div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(22,18,14,0) 45%, rgba(22,18,14,.92) 88%)"></div>
+<div style="position: absolute; left: 28px; right: 28px; bottom: 28px; display: flex; flex-direction: column; gap: 4px; color: #F4EDE1">
+<span style="font-size: 15px; color: #FFD27A">a normal sunday</span>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; font-size: 22px; padding-top: 10px; border-top: 1px solid #6E6255"><span>worship</span><span>a message</span><span>[after]</span></div>
+</div>
+</div>
+</section>
+
+<section class="sec lt" style="background: #F4EDE1; color: #16120E; padding: 64px; display: grid; grid-template-columns: 1fr 1.1fr; gap: 48px">
+<div style="display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-size: 84px; line-height: .86; letter-spacing: -.06em">serve<br>with us</h2>
+<p style="margin: 0; font-size: 19px; line-height: 1.4; text-transform: none; color: #3B332B; max-width: 420px">Every Sunday is run by youth volunteers. Pick a team, sign up, and a team lead will message you.</p>
+</div>
+<div role="tablist" aria-label="serving teams" style="margin-top: auto; display: flex; flex-direction: column; border-bottom: 2px solid #16120E">
+<sc-for list="{{teams}}" as="m" hint-placeholder-count="4">
+<button class="tab" role="tab" aria-selected="{{m.on}}" onClick="{{m.pick}}" style="background: {{m.bg}}; color: {{m.fg}}"><span>{{m.t}}</span><span style="font-size: 15px; letter-spacing: 0">{{m.need}}</span></button>
+</sc-for>
+</div>
+</div>
+<div role="tabpanel" style="display: grid; grid-template-rows: 1fr auto; background: #16120E; color: #F4EDE1">
+<div style="position: relative; overflow: hidden"><img class="img" src="{{team.img}}" alt="{{team.alt}}" style="object-position: {{team.pos}}"></div>
+<div style="padding: 26px 28px; display: grid; grid-template-columns: 1fr auto; gap: 14px 24px; align-items: end">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 15px; color: #FFD27A">you'll</span>
+<span style="font-size: 22px; line-height: 1.25; text-transform: none">{{team.d}}</span>
+<span style="font-size: 15px; color: #CFC4B4">commitment: {{team.c}}</span>
+</div>
+<a class="btn" href="#serve">sign up to serve</a>
+</div>
+</div>
+</section>
+
+<section class="sec" style="background: #000; display: flex; flex-direction: column; padding: 64px 0 48px; gap: 28px">
+<div style="padding: 0 64px; display: flex; justify-content: space-between; align-items: end; gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 12px"><h2 style="margin: 0; font-size: 84px; line-height: .86; letter-spacing: -.06em; color: #F2F2F2">wear the light</h2><p style="margin: 0; font-size: 19px; color: #C7B3E0; text-transform: none">The first AbbaYouth drop. Every piece funds our mission trips.</p></div>
+<a class="btn" href="#shop">shop the drop</a>
+</div>
+<div class="look" aria-label="merch lookbook, pauses when you point at it" style="flex: 1; min-height: 0; overflow: hidden">
+<div class="lk-track">
+<sc-for list="{{look}}" as="m" hint-placeholder-count="8">
+<a class="lk" href="#shop" aria-hidden="{{m.dup}}" tabindex="{{m.tab}}">
+<img src="{{m.img}}" alt="{{m.alt}}" style="object-position: {{m.pos}}">
+<span style="position: absolute; left: 14px; top: 14px; background: rgba(0,0,0,.6); padding: 6px 10px; font-size: 13px; color: #C7B3E0">[model shot]</span>
+<span style="position: absolute; left: 0; right: 0; bottom: 0; padding: 60px 18px 18px; background: linear-gradient(180deg, transparent, rgba(0,0,0,.85)); display: flex; justify-content: space-between; align-items: end; gap: 10px"><span style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 24px; letter-spacing: -.04em">{{m.t}}</span><span style="font-size: 15px; color: #FFFC00">[N] left</span></span><span style="font-size: 18px">[PRICE]</span></span>
+</a>
+</sc-for>
+</div>
+</div>
+</section>
+
+<footer class="ft" style="background: #16120E; color: #F4EDE1; padding: 64px 64px 28px; display: flex; flex-direction: column; gap: 48px">
+<div style="display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 40px">
+<div style="display: flex; flex-direction: column; gap: 16px"><img src="../brand/abbayouth-pluit-logo.svg" alt="AbbaYouth XYZ" style="width: 120px"><p style="margin: 0; font-size: 17px; line-height: 1.4; color: #CFC4B4; max-width: 300px">Teens and students in Pluit, figuring out faith together.</p></div>
+<div style="display: flex; flex-direction: column; gap: 10px; font-size: 17px"><span style="font-size: 14px; color: #FFD27A">visit</span><span>Sundays · [time]</span><span style="text-transform: none">[venue name], 4th floor<br>[street], Pluit</span><a href="#maps">open in maps →</a></div>
+<nav aria-label="footer" style="display: flex; flex-direction: column; gap: 10px; font-size: 17px"><span style="font-size: 14px; color: #FFD27A">explore</span><a href="/ditl">dwell in the light</a><a href="#shop">shop</a><a href="#serve">serve with us</a><a href="#give">give</a></nav>
+<div style="display: flex; flex-direction: column; gap: 10px; font-size: 17px"><span style="font-size: 14px; color: #FFD27A">follow</span><a href="#ig">instagram</a><a href="#yt">youtube</a><a href="https://wa.me/628111388770">whatsapp us</a></div>
+</div>
+<div style="display: flex; justify-content: space-between; padding-top: 20px; border-top: 1px solid #3B332B; font-size: 14px; color: #A89C8C"><span>© 2026 AbbaYouth XYZ</span><span>built by josef</span></div>
+</footer>
+<div aria-hidden="true" style="background: #16120E; height: 220px; overflow: hidden; display: flex; justify-content: center">
+<div class="wm" style="transform: translateY({{wmY}}px); transition: {{wmT}}">abbayouth xyz</div>
+</div>
+
+
+</div>
+
+<sc-if value="{{open}}" hint-placeholder-val="{{ false }}">
+<button onClick="{{toggle}}" aria-label="close menu" style="all: unset; position: absolute; inset: 0 0 0 72px; z-index: 6; background: rgba(0,0,0,.55); cursor: pointer"></button>
+</sc-if>
+
+<div class="pnl" aria-hidden="{{panelHidden}}" style="position: absolute; left: 72px; top: 0; bottom: 0; width: 300px; z-index: 7; background: #0B0012; border-right: 1px solid #711C92; display: flex; flex-direction: column; padding: 28px 0 20px; box-sizing: border-box; transform: translateX({{panelX}})">
+<span style="padding: 0 28px; font-size: 24px; letter-spacing: -.05em">abbayouth xyz</span>
+<nav aria-label="home sections" style="margin-top: 36px; display: flex; flex-direction: column">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+<button class="rb" onClick="{{r.goClose}}" tabindex="{{tab}}" aria-current="{{r.cur}}" style="color: {{r.pcol}}"><span style="font-size: 15px">{{r.n}}</span><span>{{r.l}}</span></button>
+</sc-for>
+</nav>
+<div style="margin: auto 20px 0; padding: 18px; border: 1px solid #711C92; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 15px; color: #C7B3E0">this sunday</span>
+<span style="font-size: 30px; line-height: 1; letter-spacing: -.04em">{{nextSun}} · [time]</span>
+</div>
+</div>
+
+<aside class="lt" style="position: absolute; left: 0; top: 0; bottom: 0; width: 72px; z-index: 8; background: {{sBg}}; color: {{sFg}}; border-right: 1px solid {{sLine}}; display: flex; flex-direction: column; align-items: center; padding: 14px 0; box-sizing: border-box; gap: 6px">
+<button class="tg" onClick="{{toggle}}" aria-expanded="{{expanded}}" aria-label="{{toggleLabel}}" style="color: {{sFg}}">
+<sc-if value="{{closed}}" hint-placeholder-val="{{ true }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"></path></svg></sc-if>
+<sc-if value="{{open}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></sc-if>
+</button>
+<a href="#shop" aria-label="merch shop, new drop" style="position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 56px; height: 60px; background: #FFFC00; color: #000; text-decoration: none; font-size: 13px">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></svg>shop
+<span aria-hidden="true" style="position: absolute; top: -5px; right: -5px; width: 12px; height: 12px; border-radius: 50%; background: #FE011F; border: 2px solid {{sBg}}"></span>
+</a>
+<nav aria-label="section index" style="margin-top: 18px; display: flex; flex-direction: column">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+<button class="tk" onClick="{{r.go}}" aria-label="{{r.l}}" aria-current="{{r.cur}}" style="color: {{r.col}}">
+<span aria-hidden="true" style="position: relative; width: 3px; height: 24px; background: {{trk}}"><span class="bar" style="position: absolute; left: 0; right: 0; top: 0; height: {{r.h}}%; background: {{acc}}"></span></span>
+<span style="width: 22px">{{r.n}}</span>
+</button>
+</sc-for>
+</nav>
+<span aria-hidden="true" style="margin-top: 26px; writing-mode: vertical-rl; transform: rotate(180deg); font-size: 18px; color: {{acc}}; white-space: nowrap">{{label}}</span>
+<a href="{{pillHref}}" style="margin-top: auto; writing-mode: vertical-rl; transform: rotate(180deg); display: flex; align-items: center; justify-content: center; width: 48px; min-height: 150px; background: {{pillBg}}; color: {{pillFg}}; text-decoration: none; font-size: 17px">{{pill}}</a>
+</aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  componentDidMount() {
+    let rm = false; try { rm = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_) {}
+    const p = { x: 300, y: 200 }; let last = 0;
+    const tick = (ts) => {
+      const dt = last ? Math.min(0.05, (ts - last) / 1000) : 0; last = ts;
+      const el = this._el && this._el.isConnected ? this._el : (this._el = document.querySelector('[data-spot]'));
+      if (el) {
+        const W = el.clientWidth, H = el.clientHeight; let tx, ty, sp;
+        if (this._t) { tx = this._t.x; ty = this._t.y; sp = rm ? 1e6 : 520; }
+        else if (rm) { tx = W / 2; ty = H / 2; sp = 1e6; }
+        else { const t = ts / 1000; tx = W * (0.5 + 0.38 * Math.sin(t * 0.3)); ty = H * (0.5 + 0.3 * Math.sin(t * 0.47 + 1)); sp = 120; }
+        const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy);
+        if (d > 0.5) { const st = Math.min(d, sp * dt); p.x += dx / d * st; p.y += dy / d * st; }
+        const v = (p.x - 220).toFixed(1) + 'px ' + (p.y - 220).toFixed(1) + 'px';
+        el.style.webkitMaskPosition = v; el.style.maskPosition = v;
+      }
+      this._raf = requestAnimationFrame(tick);
+    };
+    this._raf = requestAnimationFrame(tick);
+  }
+  componentWillUnmount() { clearTimeout(this._pt); cancelAnimationFrame(this._raf); }
+  renderVals() {
+    const H = 800, N = 5, i = this.state.i ?? 0, p = this.state.p ?? 0, open = !!this.state.open, tm = this.state.tm ?? 0;
+    const light = i >= 1 && i <= 3, ditl = i === 0;
+    const labels = ['featured', 'who we are', 'sundays', 'serve', 'merch'];
+    const now = Date.now(), msLeft = Date.UTC(2026, 11, 19, 9, 0) - now;
+    const days = Math.max(0, Math.floor(msLeft / 864e5)), hrs = Math.max(0, Math.floor((msLeft % 864e5) / 36e5));
+    const wib = new Date(now + 7 * 36e5), add = (7 - wib.getUTCDay()) % 7, ns = new Date(wib.getTime() + add * 864e5);
+    const nextSun = 'sun ' + String(ns.getUTCDate()).padStart(2, '0') + '.' + String(ns.getUTCMonth() + 1).padStart(2, '0');
+    const find = (e) => this._sc || ((e && e.currentTarget && e.currentTarget.closest('[data-root]')) || document).querySelector('[data-sc]');
+    const goTo = (e, k) => { const s = find(e); if (s) s.scrollTo({ top: k * H, behavior: 'smooth' }); };
+    const B = { a: '../photos/dk7.jpg', b: '../photos/dk6.jpg', c: '../photos/dk5.jpg', d: '../photos/dk4.jpg', e: '../photos/dk3.jpg', f: '../photos/dk2.jpg' };
+    const lookItems = [
+      { t: 'light hoodie', img: B.e, pos: '50% 30%', alt: 'Placeholder for a model wearing the light hoodie' },
+      { t: 'dwell tee', img: B.b, pos: '45% 40%', alt: 'Placeholder for a model wearing the dwell tee' },
+      { t: 'light hoodie', img: B.c, pos: '55% 40%', alt: 'Placeholder for a second light hoodie look' },
+      { t: '[third piece]', img: B.a, pos: '50% 35%', alt: 'Placeholder for the third merch piece' }
+    ];
+    const tms = [
+      { t: 'prophetic', need: 'worship · sound', img: B.b, alt: 'Two worship leaders in jerseys singing on stage', pos: '40% 40%', d: 'sing, play an instrument, or run digital sound for worship.', c: '[rehearsal + sunday]' },
+      { t: 'GEM', need: 'guest experience', img: B.a, alt: 'Friends lifting each other up in the crowd', pos: '50% 40%', d: 'usher and welcome, the first faces people meet at the door.', c: '[commitment]' },
+      { t: 'production', need: 'camera · recording', img: B.e, alt: 'Volunteer running a laptop and mixer on stage', pos: '50% 30%', d: 'film and record services and events (Dokum).', c: '[commitment]' },
+      { t: 'creative & design', need: 'social · merch · posters', img: B.c, alt: 'Volunteers filming the band beside the Christmas tree', pos: '30% 40%', d: 'make the social posts, merch and posters.', c: '[commitment]' }
+    ];
+    const pull = this.state.pull ?? 0;
+    return {
+      open, closed: !open, expanded: open ? 'true' : 'false', panelHidden: open ? 'false' : 'true',
+      tab: open ? 0 : -1, toggleLabel: open ? 'close menu' : 'open menu',
+      panelX: open ? '0' : 'calc(-100% - 2px)', label: labels[i], days, hrs, nextSun,
+      sBg: light ? '#F4EDE1' : '#000', sFg: light ? '#16120E' : '#F2F2F2', sLine: light ? '#DDD2C0' : '#290080',
+      trk: light ? '#DDD2C0' : '#290080', acc: light ? '#16120E' : '#FFFC00',
+      pill: ditl ? 'register · ' + days + 'd' : 'this sunday', pillHref: ditl ? '/ditl' : '#sundays',
+      pillBg: ditl ? '#FFFC00' : (light ? '#16120E' : '#F4EDE1'), pillFg: ditl ? '#000' : (light ? '#F4EDE1' : '#16120E'),
+      spotMove: (e) => { const r = e.currentTarget.getBoundingClientRect(); this._t = { x: e.clientX - r.left, y: e.clientY - r.top }; },
+      spotLeave: () => { this._t = null; },
+      look: [...lookItems, ...lookItems].map((m, k) => ({ ...m, dup: k >= lookItems.length ? 'true' : 'false', tab: k >= lookItems.length ? -1 : 0 })),
+      team: tms[tm],
+      teams: tms.map((m, k) => ({ t: m.t, need: m.need, on: k === tm ? 'true' : 'false', bg: k === tm ? '#16120E' : 'transparent', fg: k === tm ? '#FFD27A' : '#16120E', pick: () => this.setState({ tm: k }) })),
+      rows: labels.map((l, k) => ({
+        n: '0' + (k + 1), l, cur: k === i ? 'true' : 'false',
+        col: k === i ? (light ? '#16120E' : '#FFFC00') : (light ? '#6E6255' : '#9A7BBD'),
+        pcol: k === i ? '#FFFC00' : '#C7B3E0',
+        h: k < i ? 100 : (k === i ? (p * 100).toFixed(1) : 0),
+        go: (e) => goTo(e, k),
+        goClose: (e) => { goTo(e, k); this.setState({ open: false }); }
+      })),
+      toggle: () => this.setState({ open: !open }),
+      wmY: 110 - pull, wmT: pull ? 'transform .12s ease-out' : 'transform .7s cubic-bezier(.34,1.56,.64,1)',
+      onWheel: (e) => {
+        const t = e.currentTarget;
+        if (e.deltaY <= 0 || t.scrollTop + t.clientHeight < t.scrollHeight - 2) return;
+        this.setState({ pull: Math.min(110, (this.state.pull ?? 0) + e.deltaY * 0.35) });
+        clearTimeout(this._pt); this._pt = setTimeout(() => this.setState({ pull: 0 }), 380);
+      },
+      onScroll: (e) => {
+        const t = e.currentTarget; this._sc = t;
+        const y = t.scrollTop + H / 2;
+        const ni = Math.max(0, Math.min(N - 1, Math.floor(y / H)));
+        const np = Math.max(0, Math.min(1, (y - ni * H) / H));
+        if (ni !== i || Math.abs(np - p) > 0.01) this.setState({ i: ni, p: np });
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

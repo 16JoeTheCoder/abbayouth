@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AbbaYouth Studio — desktop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:"Helvetica World";src:url(../../../fonts/HelveticaWorld-Bold.otf) format("opentype");font-weight:700}
+body{margin:0}
+a{color:inherit}a:hover{color:inherit}
+.app{--acc:#FFFC00;font-family:var(--f);color:var(--ink);background:var(--bg);font-size:14px;line-height:1.45;transition:background-color .2s,color .2s}
+.light{--bg:#F5F4F1;--panel:#FFFFFF;--side:#ECEAE5;--line:#DCD8D0;--ink:#1A1916;--mute:#5E5A52;--soft:#F0EEE9;--hover:rgba(26,25,22,.06);--sel:rgba(26,25,22,.08);--ring:#1A1916;--priLine:#1A1916;--f:"Archivo",system-ui,sans-serif;--fh:"Archivo",system-ui,sans-serif;--hw:650;--warn:#7A4300;--warnBg:#FCEFD6;--ok:#1C6436;--okBg:#E0F1E5;--bad:#A3241B;--prev:#E2DFD8}
+.dark{--bg:#0E0E10;--panel:#17171A;--side:#121214;--line:#2B2B30;--ink:#F2F2F0;--mute:#A6A6AC;--soft:#1E1E22;--hover:rgba(255,255,255,.06);--sel:rgba(255,255,255,.09);--ring:#FFFC00;--priLine:#FFFC00;--f:"Helvetica Neue",Helvetica,Arial,sans-serif;--fh:"Helvetica World","Helvetica Neue",Helvetica,Arial,sans-serif;--hw:700;--warn:#FFC266;--warnBg:#2B200E;--ok:#86DDA3;--okBg:#11261A;--bad:#FF8A80;--prev:#0A0A0B}
+.h{font-family:var(--fh);font-weight:var(--hw);letter-spacing:-.02em;margin:0}
+.mute{color:var(--mute)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.btn{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-weight:500;white-space:nowrap;transition:background-color .15s,border-color .15s}
+.btn:hover{background:var(--soft)}
+.pri{background:var(--acc);color:#111;border-color:var(--priLine);font-weight:600}
+.pri:hover{background:#F0ED00}
+.ghost{border-color:transparent;background:transparent}
+.ghost:hover{background:var(--hover)}
+.ico{all:unset;box-sizing:border-box;cursor:pointer;display:grid;place-items:center;width:36px;height:36px;border-radius:8px;color:var(--mute)}
+.ico:hover{background:var(--hover);color:var(--ink)}
+.btn:focus-visible,.ico:focus-visible,.nav:focus-visible,.grp:focus-visible,.sw:focus-visible,.in:focus-visible,.seg:focus-visible,.row:focus-visible,.tabb:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.nav{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;height:34px;padding:0 10px 0 38px;border-radius:8px;color:var(--mute);font-weight:500;white-space:nowrap}
+.nav:hover{background:var(--hover);color:var(--ink)}
+.grp{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;border-radius:8px;color:var(--ink);font-weight:600;white-space:nowrap;width:100%}
+.grp:hover{background:var(--hover)}
+.in{box-sizing:border-box;width:100%;height:40px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:inherit}
+textarea.in{height:auto;padding:10px 12px;resize:vertical;line-height:1.5}
+select.in{appearance:auto}
+.lbl{display:flex;flex-direction:column;gap:6px;font-weight:500}
+.lbl > span:first-child{font-size:13px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.warn{background:var(--warnBg);color:var(--warn)}
+.okc{background:var(--okBg);color:var(--ok)}
+.neu{background:var(--soft);color:var(--mute)}
+.sw{all:unset;box-sizing:border-box;cursor:pointer;position:relative;width:44px;height:24px;border-radius:999px;background:var(--line);transition:background-color .2s;flex:none}
+.sw > span{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .2s cubic-bezier(.16,1,.3,1)}
+.seg{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:6px;color:var(--mute);font-weight:500}
+.row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid var(--line)}
+.tabb{all:unset;box-sizing:border-box;cursor:pointer;height:40px;padding:0 4px;margin-right:20px;color:var(--mute);font-weight:600;border-bottom:2px solid transparent}
+.bar .ghost:hover{background:rgba(128,128,128,.22)}
+.scroll{overflow-y:auto;scrollbar-width:none;-ms-overflow-style:none}
+.scroll::-webkit-scrollbar{display:none}
+.prog{transition:width .1s linear}
+.light{--progFill:#1A1916}.dark{--progFill:#FFFC00}
+.tbl{display:grid;align-items:center;gap:12px;padding:0 16px;min-height:52px;border-top:1px solid var(--line)}
+.th{min-height:40px;border-top:0;color:var(--mute);font-size:12px;font-weight:600;background:var(--soft)}
+.trow{all:unset;box-sizing:border-box;cursor:pointer;width:100%}
+.trow:hover{background:var(--hover)}
+.trow:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
+.bad{background:rgba(163,36,27,.12);color:var(--bad)}
+.num{font-variant-numeric:tabular-nums}
+.thumb{width:40px;height:40px;border-radius:8px;object-fit:cover;background:var(--soft);flex:none}
+.kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi > div{padding:14px 18px;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
+.kpi > div:first-child{border-left:0}
+.stock{box-sizing:border-box;width:52px;height:32px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:inherit;text-align:center}
+.danger{border:1px solid var(--bad);border-radius:12px}
+.fade{animation:fd .2s cubic-bezier(.16,1,.3,1)}
+@keyframes fd{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.bar{transition:transform .25s cubic-bezier(.16,1,.3,1),opacity .2s}
+.side{transition:width .2s cubic-bezier(.16,1,.3,1)}
+::selection{background:#FFFC00;color:#111}
+.prev-a{color:#FFFC00;text-decoration:underline;text-underline-offset:3px}
+@media (prefers-reduced-motion: reduce){.fade{animation:none}.bar,.side,.sw > span{transition:none}}
+</style>
+</helmet>
+<div class="app {{theme}}" style="position: relative; width: 1440px; height: 900px; overflow: hidden; display: flex">
+
+<aside class="side" aria-label="studio navigation" style="width: {{sideW}}px; flex: none; background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 14px 10px; box-sizing: border-box; gap: 4px">
+<div style="display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 4px 0 8px; margin-bottom: 10px">
+<sc-if value="{{wide}}" hint-placeholder-val="{{ true }}"><span style="display: flex; align-items: center; gap: 10px"><span style="width: 34px; height: 34px; border-radius: 9px; background: #111; display: grid; place-items: center; flex: none"><img src="../brand/abbayouth-pluit-logo.svg" alt="Abba Youth Pluit" style="width: 30px; height: 30px"></span><span class="h" style="font-size: 16px">studio</span></span></sc-if>
+<button class="ico" onClick="{{toggleSide}}" aria-label="{{sideLabel}}" aria-pressed="{{sideCollapsed}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M9 4v16"></path></svg></button>
+</div>
+<nav class="scroll" style="display: flex; flex-direction: column; gap: 2px; flex: 1">
+<button class="grp" onClick="{{goDash}}" aria-current="{{dashCur}}" style="background: {{dashBg}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"></rect><rect x="14" y="3" width="7" height="5" rx="1"></rect><rect x="14" y="12" width="7" height="9" rx="1"></rect><rect x="3" y="16" width="7" height="5" rx="1"></rect></svg><sc-if value="{{wide}}" hint-placeholder-val="{{ true }}"><span>Dashboard</span></sc-if></button>
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="4">
+<div style="display: flex; flex-direction: column; gap: 2px; margin-top: 6px">
+<button class="grp" onClick="{{g.toggle}}" aria-expanded="{{g.exp}}" aria-label="{{g.name}}">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="{{g.icon}}"></path></svg>
+<sc-if value="{{g.wide}}" hint-placeholder-val="{{ true }}"><span style="flex: 1">{{g.name}}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true" style="transform: rotate({{g.rot}}deg); transition: transform .2s; color: var(--mute)"><path d="M9 6l6 6-6 6"></path></svg></sc-if>
+</button>
+<sc-if value="{{g.show}}" hint-placeholder-val="{{ true }}">
+<sc-for list="{{g.items}}" as="it" hint-placeholder-count="3">
+<button class="nav" onClick="{{it.go}}" aria-current="{{it.cur}}" style="background: {{it.bg}}; color: {{it.fg}}"><span aria-hidden="true" style="position: absolute; margin-left: -22px; width: 6px; height: 6px; border-radius: 50%; background: {{it.dot}}"></span>{{it.t}}<sc-if value="{{it.badge}}" hint-placeholder-val="{{ false }}"><span class="chip warn" style="margin-left: auto; height: 20px">{{it.badgeT}}</span></sc-if></button>
+</sc-for>
+</sc-if>
+</div>
+</sc-for>
+</nav>
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px 8px 2px; border-top: 1px solid var(--line)">
+<span aria-hidden="true" style="width: 30px; height: 30px; border-radius: 50%; background: var(--acc); color: #111; display: grid; place-items: center; font-weight: 700; font-size: 12px; flex: none">JY</span>
+<sc-if value="{{wide}}" hint-placeholder-val="{{ true }}"><div style="display: flex; flex-direction: column; line-height: 1.2; min-width: 0"><span style="font-weight: 600">Josef Yang</span><span class="mute" style="font-size: 12px">creator</span></div><a class="ico" href="#signout" aria-label="sign out" style="margin-left: auto"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"></path></svg></a></sc-if>
+</div>
+</aside>
+
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<header style="height: 60px; flex: none; display: flex; align-items: center; gap: 16px; padding: 0 24px; border-bottom: 1px solid var(--line); background: var(--panel)">
+<nav aria-label="breadcrumb" class="mute" style="display: flex; gap: 8px; align-items: center; font-weight: 500"><span>{{crumb1}}</span><sc-if value="{{hasCrumb2}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true">/</span><span style="color: var(--ink)">{{crumb2}}</span></sc-if></nav>
+<div style="margin-left: auto; position: relative; width: 420px">
+<label style="position: relative; display: block"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden">search everything you can open</span>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="position: absolute; left: 12px; top: 12px; color: var(--mute)"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+<input class="in" type="search" role="combobox" aria-expanded="{{qOpenA}}" aria-controls="qres" aria-autocomplete="list" value="{{q}}" onChange="{{setQ}}" onFocus="{{qFocus}}" onBlur="{{qBlur}}" onKeyDown="{{qKey}}" placeholder="Search tabs, people, orders, drops…" style="padding-left: 36px; background: var(--bg)">
+<span class="chip neu" aria-hidden="true" style="position: absolute; right: 8px; top: 8px">Ctrl K</span></label>
+<sc-if value="{{qOpen}}" hint-placeholder-val="{{ false }}">
+<div id="qres" role="listbox" class="panel scroll fade" style="position: absolute; top: 46px; left: 0; right: 0; z-index: 30; max-height: 460px; padding: 6px; box-shadow: 0 16px 40px rgba(0,0,0,.18)">
+<sc-for list="{{qGroups}}" as="g" hint-placeholder-count="3">
+<div style="padding: 8px 10px 4px; font-size: 12px; font-weight: 600" class="mute">{{g.t}}</div>
+<sc-for list="{{g.items}}" as="r" hint-placeholder-count="3"><button class="nav" role="option" aria-selected="{{r.selA}}" onMouseDown="{{r.go}}" style="width: 100%; padding: 0 10px; height: 40px; background: {{r.bg}}; color: var(--ink)"><span style="flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis">{{r.l}}</span><span class="mute" style="font-size: 12px">{{r.sub}}</span></button></sc-for>
+</sc-for>
+<sc-if value="{{qNone}}" hint-placeholder-val="{{ false }}"><div class="mute" style="padding: 18px 12px">Nothing you can open matches "{{q}}".</div></sc-if>
+<div class="mute" style="display: flex; justify-content: space-between; padding: 8px 10px 4px; border-top: 1px solid var(--line); margin-top: 6px; font-size: 12px"><span>↑ ↓ to move · Enter to open · Esc to close</span><span>Only shows what your role can open</span></div>
+</div>
+</sc-if>
+</div>
+<a class="btn ghost" href="#site"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"></path></svg>Open site</a>
+<div style="display: flex; align-items: center; gap: 8px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="color: var(--mute)"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
+<button class="sw" role="switch" aria-checked="{{isDark}}" aria-label="dark mode" onClick="{{toggleTheme}}" style="background: {{swBg}}"><span style="transform: translateX({{swX}}px)"></span></button>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="color: var(--mute)"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg>
+</div>
+</header>
+<div aria-hidden="true" style="flex: none; height: 3px; background: var(--line)"><div class="prog" style="height: 100%; width: {{prog}}%; background: var(--progFill)"></div></div>
+
+<main class="scroll" onScroll="{{onMainScroll}}" style="flex: 1; min-height: 0; position: relative">
+
+<sc-if value="{{sDash}}" hint-placeholder-val="{{ true }}">
+<div class="fade" style="padding: 28px 32px 120px; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 20px; max-width: 1180px">
+<div style="grid-column: span 2; display: flex; justify-content: space-between; align-items: end; margin-bottom: 4px">
+<div><h1 class="h" style="font-size: 26px">Good afternoon, Josef</h1><p class="mute" style="margin: 4px 0 0">5 things need you. Everything else is running.</p></div>
+<button class="btn pri" onClick="{{goPage}}">Edit home page</button>
+</div>
+<section class="panel" aria-labelledby="att" style="overflow: hidden">
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 16px 18px"><h2 id="att" class="h" style="font-size: 16px">Needs attention</h2><span class="chip warn">5</span></div>
+<sc-for list="{{todo}}" as="t" hint-placeholder-count="4">
+<div class="row" style="padding: 14px 18px">
+<span aria-hidden="true" style="width: 32px; height: 32px; border-radius: 8px; background: var(--soft); display: grid; place-items: center; flex: none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="{{t.icon}}"></path></svg></span>
+<div style="flex: 1; min-width: 0"><div style="font-weight: 600">{{t.t}}</div><div class="mute" style="font-size: 13px">{{t.d}}</div></div>
+<button class="btn" onClick="{{t.go}}">{{t.cta}}</button>
+</div>
+</sc-for>
+</section>
+<div style="display: flex; flex-direction: column; gap: 20px">
+<section class="panel" aria-labelledby="ev" style="padding: 18px">
+<div style="display: flex; justify-content: space-between; align-items: center"><h2 id="ev" class="h" style="font-size: 16px">Dwell in the Light</h2><span class="chip okc"><span aria-hidden="true" style="width: 6px; height: 6px; border-radius: 50%; background: currentColor"></span>Live</span></div>
+<div style="display: flex; align-items: baseline; gap: 8px; margin: 14px 0 16px"><span class="h" style="font-size: 44px; line-height: 1; font-variant-numeric: tabular-nums">{{days}}</span><span class="mute">days to 19 Dec, 4pm</span></div>
+<dl style="margin: 0; display: grid; grid-template-columns: 1fr auto; row-gap: 10px; font-variant-numeric: tabular-nums">
+<dt class="mute">Registered</dt><dd style="margin: 0; font-weight: 600">6</dd>
+<dt class="mute">Checked in</dt><dd style="margin: 0; font-weight: 600">0</dd>
+<dt class="mute">Registration closes</dt><dd style="margin: 0; font-weight: 600">19 Dec, 23:59</dd>
+</dl>
+</section>
+<section class="panel" aria-labelledby="sh" style="padding: 18px">
+<h2 id="sh" class="h" style="font-size: 16px">Shop</h2>
+<dl style="margin: 14px 0 0; display: grid; grid-template-columns: 1fr auto; row-gap: 10px; font-variant-numeric: tabular-nums">
+<dt class="mute">Payment proofs to check</dt><dd style="margin: 0; font-weight: 600">3</dd>
+<dt class="mute">Ready for pickup</dt><dd style="margin: 0; font-weight: 600">5</dd>
+<dt class="mute">Sales this drop</dt><dd style="margin: 0; font-weight: 600">Rp 6.240.000</dd>
+<dt class="mute">Drops live</dt><dd style="margin: 0; font-weight: 600">1 of 5</dd>
+</dl>
+</section>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{sPage}}" hint-placeholder-val="{{ false }}">
+<div class="fade" style="display: grid; grid-template-columns: 460px minmax(0, 1fr); height: 100%">
+<div class="scroll" onScroll="{{onMainScroll}}" style="border-right: 1px solid var(--line); background: var(--panel); padding: 22px 22px 120px; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; justify-content: space-between; align-items: center"><h1 class="h" style="font-size: 22px">Home page</h1><span class="chip neu">Draft saved</span></div>
+<fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px">
+<legend class="h" style="font-size: 15px; margin-bottom: 12px">Featured</legend>
+<label class="lbl"><span>Title</span><input class="in" value="{{title}}" onChange="{{setTitle}}"></label>
+<label class="lbl"><span>Line under the title</span><textarea class="in" rows="2" onChange="{{setSub}}" value="{{sub}}"></textarea><span class="mute" style="font-size: 12px; font-weight: 400">Shows exactly as typed, capitals included.</span></label>
+</fieldset>
+<fieldset style="border: 0; margin: 0; padding: 0">
+<legend style="display: flex; width: 100%"><span class="h" style="font-size: 15px">Questions</span></legend>
+<div style="display: flex; justify-content: space-between; align-items: center; margin: 4px 0 10px"><span class="mute" style="font-size: 13px">{{faqCount}} questions · drag to reorder</span><button class="btn" onClick="{{addFaq}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Add question</button></div>
+<div style="border: 1px solid var(--line); border-radius: 10px; overflow: hidden">
+<sc-for list="{{faqs}}" as="f" hint-placeholder-count="4">
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 12px; border-top: {{f.top}}; background: {{f.bg}}">
+<div style="display: flex; align-items: center; gap: 6px">
+<span aria-hidden="true" style="color: var(--mute); cursor: grab; display: grid; place-items: center; width: 20px"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"></circle><circle cx="15" cy="6" r="1.6"></circle><circle cx="9" cy="12" r="1.6"></circle><circle cx="15" cy="12" r="1.6"></circle><circle cx="9" cy="18" r="1.6"></circle><circle cx="15" cy="18" r="1.6"></circle></svg></span>
+<input class="in" value="{{f.q}}" onChange="{{f.setQ}}" aria-label="question {{f.n}}" style="height: 36px; font-weight: 600; opacity: {{f.op}}">
+<button class="ico" onClick="{{f.up}}" aria-label="move question {{f.n}} up"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 15l6-6 6 6"></path></svg></button>
+<button class="ico" onClick="{{f.vis}}" aria-label="{{f.visLabel}}" aria-pressed="{{f.hidden}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="{{f.eye}}"></path></svg></button>
+<button class="ico" onClick="{{f.del}}" aria-label="delete question {{f.n}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg></button>
+</div>
+<textarea class="in" rows="2" value="{{f.a}}" onChange="{{f.setA}}" aria-label="answer {{f.n}}" style="margin-left: 26px; width: calc(100% - 26px); opacity: {{f.op}}"></textarea>
+<sc-if value="{{f.hasWa}}" hint-placeholder-val="{{ false }}"><span class="chip okc" style="margin-left: 26px; align-self: flex-start"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7L12 6.3M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg>Phone number links to WhatsApp</span></sc-if>
+</div>
+</sc-for>
+</div>
+</fieldset>
+</div>
+<div style="background: var(--prev); display: flex; flex-direction: column; min-width: 0">
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 20px">
+<span class="mute" style="font-weight: 600">Live preview</span>
+<div role="group" aria-label="preview size" style="display: flex; gap: 2px; padding: 3px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line)">
+<button class="seg" onClick="{{pvDesk}}" aria-pressed="{{isDesk}}" style="background: {{deskBg}}; color: {{deskFg}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1"></rect><path d="M8 20h8M12 16v4"></path></svg>Desktop</button>
+<button class="seg" onClick="{{pvPhone}}" aria-pressed="{{isPhone}}" style="background: {{phBg}}; color: {{phFg}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"></rect><path d="M11 18h2"></path></svg>Phone</button>
+</div>
+</div>
+<div class="scroll" style="flex: 1; min-height: 0; display: flex; justify-content: center; padding: 4px 20px 120px">
+<div style="width: {{pvW}}; flex: none; background: #000; color: #F2F2F2; border-radius: 10px; overflow: hidden; box-shadow: 0 12px 32px rgba(0,0,0,.22); font-family: 'Helvetica World', 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; transition: width .25s cubic-bezier(.16,1,.3,1)">
+<div style="position: relative; height: 330px"><img src="../photos/dk1.jpg" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .55"><div style="position: relative; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 12px; padding: 0 20px"><span style="font-size: {{pvT}}px; line-height: .9; letter-spacing: -.05em; text-shadow: -3px 0 #FE011F, 3px 0 #19E0C8">{{title}}</span><span style="font-size: 14px; max-width: 360px">{{sub}}</span><span style="background: #FFFC00; color: #000; padding: 10px 18px; font-size: 14px">get your pass</span></div></div>
+<div style="padding: 24px 22px 28px; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 22px; letter-spacing: -.03em; margin-bottom: 8px">Questions</span>
+<sc-for list="{{faqLive}}" as="f" hint-placeholder-count="4">
+<div style="border-top: 1px solid #711C92; padding: 12px 0"><div style="color: #FFFC00; font-size: 15px">{{f.q}}</div><p style="margin: 6px 0 0; font-size: 13px; line-height: 1.45; color: #E9DDF5"><sc-for list="{{f.parts}}" as="p" hint-placeholder-count="1"><sc-if value="{{p.link}}" hint-placeholder-val="{{ false }}"><a class="prev-a" href="{{p.href}}">{{p.t}}</a></sc-if><sc-if value="{{p.plain}}" hint-placeholder-val="{{ true }}"><span>{{p.t}}</span></sc-if></sc-for></p></div>
+</sc-for>
+</div>
+</div>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{sMedia}}" hint-placeholder-val="{{ false }}">
+<div class="fade" style="padding: 24px 32px 120px; max-width: 1180px">
+<div style="display: flex; justify-content: space-between; align-items: end"><h1 class="h" style="font-size: 24px">Photos &amp; music</h1><button class="btn pri"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"></path></svg>{{uploadLabel}}</button></div>
+<div role="tablist" aria-label="media type" style="display: flex; border-bottom: 1px solid var(--line); margin: 14px 0 20px">
+<button class="tabb" role="tab" aria-selected="{{isPhotos}}" onClick="{{tabPhotos}}" style="color: {{phTabFg}}; border-bottom-color: {{phTabLine}}">Photos</button>
+<button class="tabb" role="tab" aria-selected="{{isMusic}}" onClick="{{tabMusic}}" style="color: {{muTabFg}}; border-bottom-color: {{muTabLine}}">Music</button>
+</div>
+<sc-if value="{{isPhotosB}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; gap: 8px; margin-bottom: 16px"><span class="chip warn">3 photos need a description</span><span class="chip warn">Logo slot is empty</span></div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px">
+<sc-for list="{{photos}}" as="p" hint-placeholder-count="8">
+<figure class="panel" style="margin: 0; overflow: hidden; display: flex; flex-direction: column">
+<div style="position: relative; aspect-ratio: 4 / 3; background: var(--soft)"><sc-if value="{{p.has}}" hint-placeholder-val="{{ true }}"><img src="{{p.src}}" alt="{{p.alt}}" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover"></sc-if><sc-if value="{{p.empty}}" hint-placeholder-val="{{ false }}"><button class="btn" style="position: absolute; inset: 12px; height: auto; border-style: dashed; flex-direction: column">Add logo<span class="mute" style="font-size: 12px; font-weight: 400">PNG or SVG</span></button></sc-if></div>
+<figcaption style="padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px"><span style="font-weight: 600">{{p.slot}}</span><sc-if value="{{p.miss}}" hint-placeholder-val="{{ false }}"><span class="chip warn" style="align-self: flex-start">Add description</span></sc-if><sc-if value="{{p.ok}}" hint-placeholder-val="{{ true }}"><span class="mute" style="font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{p.alt}}</span></sc-if></figcaption>
+</figure>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{isMusicB}}" hint-placeholder-val="{{ false }}">
+<div style="display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px">
+<section class="panel" aria-labelledby="lib" style="overflow: hidden">
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 16px 18px"><h2 id="lib" class="h" style="font-size: 16px">Track library</h2><span class="mute" style="font-size: 13px">Keep each track under 5 MB so phones load fast</span></div>
+<sc-for list="{{tracks}}" as="t" hint-placeholder-count="3">
+<div class="row" style="padding: 12px 18px">
+<button class="ico" onClick="{{t.play}}" aria-label="{{t.playLabel}}" style="background: var(--soft); color: var(--ink)"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="{{t.icon}}"></path></svg></button>
+<div style="flex: 1; min-width: 0"><div style="font-weight: 600">{{t.name}}</div><div class="mute" style="font-size: 13px; font-variant-numeric: tabular-nums">{{t.meta}}</div></div>
+<sc-if value="{{t.big}}" hint-placeholder-val="{{ false }}"><span class="chip warn">Over 5 MB</span></sc-if>
+<button class="ico" aria-label="delete {{t.name}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg></button>
+</div>
+</sc-for>
+</section>
+<section class="panel" aria-labelledby="pm" style="padding: 18px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; justify-content: space-between; align-items: center"><h2 id="pm" class="h" style="font-size: 16px">Music on the site</h2><button class="sw" role="switch" aria-checked="{{musicOnA}}" aria-label="music on the site" onClick="{{toggleMusic}}" style="background: {{muSwBg}}"><span style="transform: translateX({{muSwX}}px)"></span></button></div>
+<p class="mute" style="margin: 0; font-size: 13px">Visitors always start muted and tap the sound button to listen. Browsers block music that plays by itself.</p>
+<sc-for list="{{pageTracks}}" as="pg" hint-placeholder-count="4">
+<label class="lbl" style="flex-direction: row; align-items: center; justify-content: space-between; gap: 12px"><span style="font-size: 14px; width: 90px">{{pg.page}}</span><select class="in" style="flex: 1"><option>{{pg.track}}</option><option>No music</option><option>[track 1]</option><option>[track 2]</option></select></label>
+</sc-for>
+<label class="lbl"><span>Volume · {{vol}}%</span><input type="range" min="0" max="100" value="{{vol}}" onChange="{{setVol}}" style="accent-color: var(--ink)"></label>
+<label style="display: flex; align-items: center; gap: 10px; font-weight: 500"><input type="checkbox" checked style="width: 18px; height: 18px; accent-color: var(--ink)">Loop the track</label>
+</section>
+</div>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{sForm}}" hint-placeholder-val="{{ false }}">
+<div class="fade" style="display: grid; grid-template-columns: 380px minmax(0, 1fr); height: 100%">
+<div class="scroll" style="border-right: 1px solid var(--line); background: var(--panel); padding: 22px 16px 120px">
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 0 6px 14px"><h1 class="h" style="font-size: 22px">Registration form</h1><span class="chip neu">8 questions</span></div>
+<ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px">
+<sc-for list="{{qs}}" as="q" hint-placeholder-count="8">
+<li><button class="nav" style="padding: 0 10px; height: 44px; width: 100%; background: {{q.bg}}; color: {{q.fg}}; gap: 12px" aria-current="{{q.cur}}"><span class="mute" style="width: 18px; font-variant-numeric: tabular-nums">{{q.n}}</span><span style="flex: 1; overflow: hidden; text-overflow: ellipsis; text-align: left">{{q.t}}</span><sc-if value="{{q.lock}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-label="core field"><rect x="5" y="11" width="14" height="9" rx="1"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg></sc-if></button></li>
+</sc-for>
+</ol>
+</div>
+<div class="scroll" style="padding: 24px 32px 120px; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 28px; align-content: start">
+<section style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: center; gap: 10px"><h2 class="h" style="font-size: 18px">Question 3 · Phone</h2><span class="chip neu">Core field, can't be deleted</span></div>
+<label class="lbl"><span>Question</span><input class="in" value="Your WhatsApp number?"></label>
+<label class="lbl"><span>Help text</span><input class="in" value="We'll only use it for event updates."></label>
+<label class="lbl"><span>Default country</span><select class="in"><option>Indonesia (+62)</option><option>Singapore (+65)</option><option>Malaysia (+60)</option><option>Australia (+61)</option></select><span class="mute" style="font-size: 12px; font-weight: 400">A number starting with 0 is read as this country. Typing + and a code switches country by itself.</span></label>
+<fieldset style="border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin: 0; display: flex; flex-direction: column; gap: 10px"><legend style="padding: 0 6px; font-weight: 600">Which countries are allowed</legend>
+<label style="display: flex; gap: 10px; align-items: center"><input type="radio" name="ac" checked style="accent-color: var(--ink); width: 18px; height: 18px">Any country</label>
+<label style="display: flex; gap: 10px; align-items: center"><input type="radio" name="ac" style="accent-color: var(--ink); width: 18px; height: 18px">Only Indonesia</label>
+</fieldset>
+<p class="mute" style="margin: 0; font-size: 13px">Saved as an international number, so WhatsApp links always work.</p>
+</section>
+<aside class="panel" aria-labelledby="tp" style="padding: 18px; display: flex; flex-direction: column; gap: 14px; align-self: start">
+<h2 id="tp" class="h" style="font-size: 15px">Try it like a visitor</h2>
+<div style="display: flex; gap: 8px">
+<select class="in" aria-label="country" style="width: 110px; flex: none" onChange="{{setCc}}"><option value="62">ID +62</option><option value="65">SG +65</option><option value="60">MY +60</option></select>
+<input class="in" type="tel" inputmode="tel" autocomplete="tel" aria-label="phone number" value="{{ph}}" onChange="{{setPh}}">
+</div>
+<div style="padding: 12px; border-radius: 8px; background: {{phBgc}}; color: {{phFgc}}; display: flex; flex-direction: column; gap: 4px">
+<span style="font-weight: 600">{{phHead}}</span>
+<span style="font-size: 13px; font-variant-numeric: tabular-nums">{{phMsg}}</span>
+</div>
+<span class="mute" style="font-size: 12px">Try 0812 3456 7890, +65 9123 4567, or a short number.</span>
+</aside>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{sOrders}}" hint-placeholder-val="{{ false }}">
+<div class="fade" style="display: flex; height: 100%">
+<div class="scroll" onScroll="{{onMainScroll}}" style="flex: 1; min-width: 0; padding: 24px 28px 120px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: center; gap: 10px"><h1 class="h" style="font-size: 24px">Orders</h1><span class="chip neu">Sample data</span><div style="margin-left: auto; display: flex; gap: 8px"><button class="btn">Export</button><button class="btn pri">Create order</button></div></div>
+<div class="panel kpi"><div><span class="mute" style="font-size: 13px">Orders this drop</span><span class="h num" style="font-size: 22px">24</span></div><div><span class="mute" style="font-size: 13px">Sales this drop</span><span class="h num" style="font-size: 22px">Rp 6.240.000</span></div><div><span class="mute" style="font-size: 13px">Proofs to check</span><span class="h num" style="font-size: 22px">3</span></div><div><span class="mute" style="font-size: 13px">Ready for pickup</span><span class="h num" style="font-size: 22px">5</span></div></div>
+<div class="panel" style="overflow: hidden">
+<div role="tablist" aria-label="order status" style="display: flex; gap: 2px; padding: 8px 10px 0; border-bottom: 1px solid var(--line); overflow-x: auto">
+<sc-for list="{{otabs}}" as="t" hint-placeholder-count="6"><button class="tabb" role="tab" aria-selected="{{t.on}}" onClick="{{t.go}}" style="margin-right: 14px; color: {{t.fg}}; border-bottom-color: {{t.line}}">{{t.t}} <span class="mute num" style="font-weight: 500">{{t.n}}</span></button></sc-for>
+</div>
+<div style="display: flex; gap: 8px; padding: 10px 12px"><label style="position: relative; flex: 1"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden">search orders</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="position: absolute; left: 12px; top: 12px; color: var(--mute)"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg><input class="in" type="search" placeholder="Order number, name or WhatsApp" style="padding-left: 36px"></label><button class="btn">Drop: Dwell in the Light</button><button class="btn">Sort: newest</button></div>
+<div class="tbl th" style="grid-template-columns: 72px minmax(0, 1.4fr) 110px 150px 140px 56px 120px"><span>Order</span><span>Customer</span><span>Placed</span><span>Payment</span><span>Pickup</span><span>Items</span><span style="text-align: right">Total</span></div>
+<sc-for list="{{orders}}" as="o" hint-placeholder-count="8">
+<button class="trow" onClick="{{o.open}}" aria-pressed="{{o.selA}}" style="background: {{o.bg}}"><div class="tbl" style="grid-template-columns: 72px minmax(0, 1.4fr) 110px 150px 140px 56px 120px"><span class="num" style="font-weight: 600">{{o.id}}</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{o.name}}</span><span class="mute">{{o.when}}</span><span><span class="chip {{o.payC}}">{{o.pay}}</span></span><span><span class="chip {{o.fulC}}">{{o.ful}}</span></span><span class="num mute">{{o.items}}</span><span class="num" style="text-align: right; font-weight: 600">{{o.total}}</span></div></button>
+</sc-for>
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-top: 1px solid var(--line)" class="mute"><span>Showing 8 of 24</span><div style="display: flex; gap: 6px"><button class="btn">Previous</button><button class="btn">Next</button></div></div>
+</div>
+</div>
+<sc-if value="{{hasOrd}}" hint-placeholder-val="{{ false }}">
+<aside class="scroll fade" aria-label="order {{od.id}}" style="width: 420px; flex: none; border-left: 1px solid var(--line); background: var(--panel); padding: 20px 20px 120px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; align-items: center; gap: 8px"><h2 class="h num" style="font-size: 20px">Order {{od.id}}</h2><span class="chip {{od.payC}}">{{od.pay}}</span><button class="ico" onClick="{{closeOrd}}" aria-label="close order" style="margin-left: auto"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+<sc-if value="{{od.review}}" hint-placeholder-val="{{ true }}">
+<section style="border: 1px solid var(--line); border-radius: 12px; overflow: hidden">
+<div style="padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; background: var(--warnBg); color: var(--warn); font-weight: 600"><span>Payment proof to check</span><span class="num" style="font-size: 13px">Stock held, timer paused</span></div>
+<div style="aspect-ratio: 4 / 3; background: var(--soft); display: grid; place-items: center" class="mute">[QRIS screenshot from buyer]</div>
+<div style="display: flex; gap: 8px; padding: 12px"><button class="btn pri" style="flex: 1">Approve payment</button><button class="btn" style="flex: 1; color: var(--bad)">Reject</button></div>
+<p class="mute" style="margin: 0; padding: 0 14px 12px; font-size: 13px">Approving emails the buyer a pickup ticket with a QR. Rejecting frees the stock and tells them why.</p>
+</section>
+</sc-if>
+<section><h3 style="margin: 0 0 8px; font-size: 14px">Items</h3>
+<sc-for list="{{od.lines}}" as="l" hint-placeholder-count="2"><div style="display: flex; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line)"><img class="thumb" src="{{l.img}}" alt=""><div style="flex: 1"><div style="font-weight: 600">{{l.t}}</div><div class="mute" style="font-size: 13px">Size {{l.size}} · × {{l.q}}</div></div><span class="num">{{l.p}}</span></div></sc-for>
+<div style="display: flex; justify-content: space-between; padding-top: 10px; border-top: 1px solid var(--line); font-weight: 700" class="num"><span>Total</span><span>{{od.total}}</span></div>
+</section>
+<section class="panel" style="padding: 14px; display: flex; flex-direction: column; gap: 6px"><h3 style="margin: 0; font-size: 14px">Customer</h3><span style="font-weight: 600">{{od.name}}</span><a href="{{od.wa}}" style="color: var(--ink); text-decoration: underline; text-underline-offset: 3px" class="num">{{od.phone}}</a><span class="mute">[email]</span><a class="btn" href="{{od.wa}}" style="margin-top: 6px">Message on WhatsApp</a></section>
+<section><h3 style="margin: 0 0 8px; font-size: 14px">Timeline</h3>
+<ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+<sc-for list="{{od.tl}}" as="e" hint-placeholder-count="3"><li style="display: flex; gap: 12px; padding: 8px 0"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; background: {{e.c}}; flex: none"></span><div><div>{{e.t}}</div><div class="mute num" style="font-size: 12px">{{e.w}}</div></div></li></sc-for>
+</ol></section>
+</aside>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{sDrops}}" hint-placeholder-val="{{ false }}">
+<div class="fade" style="padding: 24px 28px 120px; display: flex; flex-direction: column; gap: 16px; max-width: 1200px">
+<div style="display: flex; align-items: center; gap: 10px"><h1 class="h" style="font-size: 24px">Drops &amp; stock</h1><span class="chip neu">1 of 5 live</span><div style="margin-left: auto; display: flex; gap: 8px"><button class="btn">Import CSV</button><button class="btn pri">New drop</button></div></div>
+<sc-for list="{{drops}}" as="d" hint-placeholder-count="2">
+<section class="panel" style="overflow: hidden">
+<div style="display: flex; align-items: center; gap: 12px; padding: 14px 16px"><img class="thumb" src="{{d.img}}" alt="" style="width: 48px; height: 48px"><div style="flex: 1"><div style="display: flex; gap: 8px; align-items: center"><h2 class="h" style="font-size: 17px">{{d.t}}</h2><span class="chip {{d.c}}">{{d.s}}</span></div><div class="mute" style="font-size: 13px">{{d.meta}}</div></div><a class="btn ghost" href="#preview">Preview</a><button class="btn">Edit drop</button></div>
+<div class="tbl th" style="grid-template-columns: minmax(0, 1.3fr) 110px minmax(0, 2fr) 70px 70px"><span>Product</span><span>Price</span><span>Stock by size · type to change</span><span class="num">Left</span><span class="num">Sold</span></div>
+<sc-for list="{{d.prods}}" as="p" hint-placeholder-count="2">
+<div class="tbl" style="grid-template-columns: minmax(0, 1.3fr) 110px minmax(0, 2fr) 70px 70px; padding-top: 8px; padding-bottom: 8px">
+<span style="display: flex; gap: 10px; align-items: center; min-width: 0"><img class="thumb" src="{{p.img}}" alt=""><span style="font-weight: 600">{{p.t}}</span></span>
+<span class="num">{{p.price}}</span>
+<span style="display: flex; gap: 8px; flex-wrap: wrap"><sc-for list="{{p.sizes}}" as="z" hint-placeholder-count="4"><label style="display: flex; align-items: center; gap: 4px"><span class="mute" style="font-size: 12px; width: 22px; text-align: right">{{z.s}}</span><input class="stock num" type="number" min="0" value="{{z.n}}" aria-label="{{p.t}} size {{z.s}} stock" style="border-color: {{z.bd}}; color: {{z.fg}}"></label></sc-for></span>
+<span class="num" style="font-weight: 600">{{p.left}}</span>
+<span class="num mute">{{p.sold}}</span>
+</div>
+</sc-for>
+</section>
+</sc-for>
+<p class="mute" style="margin: 0; font-size: 13px">Orange outline: 3 or fewer left. Red: sold out. A drop archives itself 7 days after it sells out.</p>
+</div>
+</sc-if>
+
+<sc-if value="{{sSales}}" hint-placeholder-val="{{ false }}">
+<div class="fade" style="padding: 24px 28px 120px; display: flex; flex-direction: column; gap: 16px; max-width: 1200px">
+<div style="display: flex; align-items: center; gap: 10px"><h1 class="h" style="font-size: 24px">Sales</h1><span class="chip neu">Sample data</span><div style="margin-left: auto; display: flex; gap: 8px"><button class="btn">This drop</button><button class="btn">Export CSV</button><a class="btn pri" href="#merch-table">Open merch table</a></div></div>
+<div role="group" aria-label="channel" style="display: flex; gap: 2px; padding: 3px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); align-self: flex-start">
+<sc-for list="{{chans}}" as="c" hint-placeholder-count="3"><button class="seg" onClick="{{c.go}}" aria-pressed="{{c.on}}" style="background: {{c.bg}}; color: {{c.fg}}">{{c.t}}</button></sc-for>
+</div>
+<div class="panel kpi"><div><span class="mute" style="font-size: 13px">Total</span><span class="h num" style="font-size: 22px">{{sk.total}}</span></div><div><span class="mute" style="font-size: 13px">Online</span><span class="h num" style="font-size: 22px">{{sk.on}}</span></div><div><span class="mute" style="font-size: 13px">On-site</span><span class="h num" style="font-size: 22px">{{sk.off}}</span></div><div><span class="mute" style="font-size: 13px">Items sold</span><span class="h num" style="font-size: 22px">{{sk.items}}</span></div></div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 16px; align-items: start">
+<section class="panel" style="overflow: hidden"><div style="padding: 14px 16px"><h2 class="h" style="font-size: 16px">By product</h2></div><div class="tbl th" style="grid-template-columns: minmax(0, 1fr) 60px 70px 120px"><span>Product</span><span class="num">Online</span><span class="num">On-site</span><span style="text-align: right">Revenue</span></div>
+<sc-for list="{{byProd}}" as="p" hint-placeholder-count="2"><div class="tbl" style="grid-template-columns: minmax(0, 1fr) 60px 70px 120px"><span style="display: flex; gap: 10px; align-items: center"><img class="thumb" src="{{p.img}}" alt="">{{p.t}}</span><span class="num">{{p.on}}</span><span class="num">{{p.off}}</span><span class="num" style="text-align: right; font-weight: 600">{{p.rev}}</span></div></sc-for>
+<div style="padding: 12px 16px; border-top: 1px solid var(--line)" class="mute"><span style="font-size: 13px">On-site split: cash Rp 500.000 · QRIS Rp 1.250.000</span></div></section>
+<section class="panel" style="overflow: hidden"><div style="padding: 14px 16px"><h2 class="h" style="font-size: 16px">Every sale</h2></div><div class="tbl th" style="grid-template-columns: 90px 86px minmax(0, 1fr) 80px 120px"><span>When</span><span>Channel</span><span>Items</span><span>Paid by</span><span style="text-align: right">Amount</span></div>
+<sc-for list="{{salesAll}}" as="x" hint-placeholder-count="6"><div class="tbl" style="grid-template-columns: 90px 86px minmax(0, 1fr) 80px 120px"><span class="mute">{{x.w}}</span><span><span class="chip {{x.cc}}">{{x.ch}}</span></span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{x.i}}</span><span class="mute">{{x.m}}</span><span class="num" style="text-align: right; font-weight: 600">{{x.a}}</span></div></sc-for></section>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{sImp}}" hint-placeholder-val="{{ false }}">
+<div class="fade" style="padding: 24px 28px 120px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; max-width: 1100px">
+<h1 class="h" style="font-size: 24px; grid-column: span 3">Import / export</h1>
+<section class="panel" style="padding: 18px; display: flex; flex-direction: column; gap: 10px; grid-column: span 3"><h2 class="h" style="font-size: 16px">Import products and stock</h2><button class="btn" style="height: 120px; border-style: dashed; flex-direction: column">Drop a CSV here or choose a file<span class="mute" style="font-weight: 400; font-size: 13px">Columns: drop, product, size, stock, price. You'll see a preview before anything changes.</span></button><a href="#template" class="mute" style="font-size: 13px">Download the CSV template</a></section>
+<sc-for list="{{exports}}" as="x" hint-placeholder-count="3"><section class="panel" style="padding: 18px; display: flex; flex-direction: column; gap: 8px"><h2 class="h" style="font-size: 16px">{{x.t}}</h2><p class="mute" style="margin: 0; font-size: 13px; flex: 1">{{x.d}}</p><button class="btn" style="align-self: flex-start">Download CSV</button></section></sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{sReg}}" hint-placeholder-val="{{ false }}">
+<div class="fade" style="padding: 24px 28px 120px; display: flex; flex-direction: column; gap: 16px; max-width: 1200px">
+<div style="display: flex; align-items: center; gap: 10px"><h1 class="h" style="font-size: 24px">Registrations</h1><span class="chip neu num">6 registered · 0 checked in</span><div style="margin-left: auto; display: flex; gap: 8px"><button class="btn">Export CSV</button><button class="btn pri" onClick="{{goDoor}}">Door scanner</button></div></div>
+<div class="panel" style="overflow: hidden">
+<div style="display: flex; gap: 8px; padding: 10px 12px"><label style="position: relative; flex: 1"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden">search registrations</span><input class="in" type="search" placeholder="Name, school or number"></label><button class="btn">What they do: all</button><button class="btn">Heard from: all</button></div>
+<div class="tbl th" style="grid-template-columns: minmax(0, 1.3fr) 190px minmax(0, 1fr) 120px 130px"><span>Name</span><span>WhatsApp</span><span>School / work</span><span>Registered</span><span>Door</span></div>
+<sc-for list="{{regs}}" as="r" hint-placeholder-count="5"><div class="tbl" style="grid-template-columns: minmax(0, 1.3fr) 190px minmax(0, 1fr) 120px 130px"><span style="font-weight: 600">{{r.n}}</span><a class="num" href="{{r.wa}}" style="text-decoration: underline; text-underline-offset: 3px">{{r.p}}</a><span class="mute">{{r.w}}</span><span class="mute">{{r.d}}</span><span><button class="btn" style="height: 32px">Check in</button></span></div></sc-for>
+</div>
+<p class="mute" style="margin: 0; font-size: 13px">Sample rows. Deleting everyone's data lives in Settings › Data.</p>
+</div>
+</sc-if>
+
+<sc-if value="{{sDoor}}" hint-placeholder-val="{{ false }}">
+<div class="fade" style="padding: 24px 28px 120px; display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 20px; max-width: 1000px">
+<h1 class="h" style="font-size: 24px; grid-column: span 2">Door scanner</h1>
+<section class="panel" style="padding: 20px; display: flex; flex-direction: column; gap: 12px; align-items: center; text-align: center"><img src="../brand/qr-p01.svg" alt="QR code that opens the door scanner" style="width: 220px; height: 220px"><span style="font-weight: 600">Scan with a team phone to open the scanner</span><span class="mute" style="font-size: 13px">Only people with the door role can use it.</span></section>
+<section class="panel" style="overflow: hidden"><div style="padding: 14px 16px; display: flex; justify-content: space-between"><h2 class="h" style="font-size: 16px">Recent scans</h2><span class="mute">Today: 0</span></div><div class="row mute" style="padding: 28px 16px; justify-content: center">No one scanned in yet. Scans show here live on the 19th.</div></section>
+</div>
+</sc-if>
+
+<sc-if value="{{sLook}}" hint-placeholder-val="{{ false }}">
+<div class="fade" style="padding: 24px 28px 120px; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; max-width: 1100px">
+<div style="grid-column: span 2; display: flex; align-items: center"><h1 class="h" style="font-size: 24px">Look of the public site</h1><button class="btn ghost" style="margin-left: auto">Reset to DITL defaults</button></div>
+<section class="panel" style="padding: 18px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px">
+<sc-for list="{{swatches}}" as="w" hint-placeholder-count="9"><label style="display: flex; align-items: center; gap: 10px"><input type="color" value="{{w.v}}" aria-label="{{w.t}}" style="width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 8px; padding: 2px; background: var(--panel)"><span style="display: flex; flex-direction: column; line-height: 1.25"><span style="font-weight: 600">{{w.t}}</span><span class="mute num" style="font-size: 12px">{{w.v}}</span></span></label></sc-for>
+</section>
+<section class="panel" style="padding: 18px; display: flex; flex-direction: column; gap: 14px"><h2 class="h" style="font-size: 16px">Effects</h2>
+<sc-for list="{{effects}}" as="f" hint-placeholder-count="4"><div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><span>{{f.t}}</span><button class="sw" role="switch" aria-checked="{{f.onA}}" aria-label="{{f.t}}" onClick="{{f.tg}}" style="background: {{f.bg}}"><span style="transform: translateX({{f.x}}px)"></span></button></div></sc-for>
+</section>
+</div>
+</sc-if>
+
+<sc-if value="{{sQr}}" hint-placeholder-val="{{ false }}">
+<div class="fade" style="padding: 24px 28px 120px; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; max-width: 1200px">
+<div style="grid-column: span 2; display: flex; align-items: center; gap: 10px"><h1 class="h" style="font-size: 24px">QR codes</h1><span class="mute">Print once, change where it points any time.</span><button class="btn pri" style="margin-left: auto">New QR code</button></div>
+<div class="panel" style="overflow: hidden; align-self: start">
+<div class="tbl th" style="grid-template-columns: minmax(0, 1.2fr) 150px minmax(0, 1fr) 70px 110px"><span>Label</span><span>Short link</span><span>Goes to</span><span class="num">Scans</span><span>Last scan</span></div>
+<sc-for list="{{qrs}}" as="q" hint-placeholder-count="4"><button class="trow" onClick="{{q.pick}}" aria-pressed="{{q.selA}}" style="background: {{q.bg}}"><div class="tbl" style="grid-template-columns: minmax(0, 1.2fr) 150px minmax(0, 1fr) 70px 110px"><span style="font-weight: 600">{{q.l}}</span><span class="num mute">/q/{{q.s}}</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{q.to}}</span><span class="num" style="font-weight: 600">{{q.n}}</span><span class="mute">{{q.last}}</span></div></button></sc-for>
+</div>
+<aside class="panel" style="padding: 18px; display: flex; flex-direction: column; gap: 12px; align-self: start">
+<div style="background: #fff; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; align-items: center; gap: 6px"><img src="../brand/qr-p01.svg" alt="QR code for {{qr.l}}" style="width: 220px; height: 220px"><span class="num" style="color: #111; font-size: 12px; font-weight: 600; letter-spacing: .08em">abbayouthpluit.com/q/{{qr.s}}</span></div>
+<label class="lbl"><span>Label (only the team sees this)</span><input class="in" value="{{qr.l}}"></label>
+<label class="lbl"><span>Goes to</span><select class="in"><option>{{qr.to}}</option><option>/ditl</option><option>/register</option><option>/shop</option><option>/ (home)</option><option>Other link…</option></select></label>
+<div style="display: flex; gap: 8px"><button class="btn" style="flex: 1">Download SVG</button><button class="btn" style="flex: 1">Download PNG</button></div>
+<p class="mute" style="margin: 0; font-size: 12px">Each printed code has its own short link, so scans count per poster. Changing "Goes to" doesn't need a reprint.</p>
+</aside>
+</div>
+</sc-if>
+
+<sc-if value="{{sPeople}}" hint-placeholder-val="{{ false }}">
+<div class="fade" style="padding: 24px 28px 120px; display: flex; flex-direction: column; gap: 16px; max-width: 1000px">
+<h1 class="h" style="font-size: 24px">People &amp; roles</h1>
+<form class="panel" style="padding: 14px; display: flex; gap: 8px; align-items: end"><label class="lbl" style="flex: 1"><span>Google account email</span><input class="in" type="email" placeholder="name@gmail.com"></label><label class="lbl" style="width: 180px"><span>Role</span><select class="in"><option>Admin</option><option>Shop manager</option><option>Door scanner</option></select></label><button class="btn pri" type="button" style="height: 40px">Give access</button></form>
+<div class="panel" style="overflow: hidden"><div class="tbl th" style="grid-template-columns: minmax(0, 1fr) 170px 140px 90px"><span>Person</span><span>Role</span><span>Last signed in</span><span></span></div>
+<sc-for list="{{people}}" as="p" hint-placeholder-count="4"><div class="tbl" style="grid-template-columns: minmax(0, 1fr) 170px 140px 90px"><span style="font-weight: 600">{{p.e}}</span><span><sc-if value="{{p.lock}}" hint-placeholder-val="{{ false }}"><span class="chip neu">Creator</span></sc-if><sc-if value="{{p.edit}}" hint-placeholder-val="{{ true }}"><select class="in" style="height: 34px"><option>{{p.r}}</option><option>Admin</option><option>Shop manager</option><option>Door scanner</option></select></sc-if></span><span class="mute">{{p.l}}</span><span><sc-if value="{{p.edit}}" hint-placeholder-val="{{ true }}"><button class="btn ghost" style="color: var(--bad)">Remove</button></sc-if></span></div></sc-for></div>
+<div class="panel" style="padding: 14px 16px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; font-size: 13px"><div><b>Admin</b><div class="mute">Everything except roles and data.</div></div><div><b>Shop manager</b><div class="mute">Drops, stock, orders, on-site sales.</div></div><div><b>Door scanner</b><div class="mute">Only the door scanner.</div></div></div>
+</div>
+</sc-if>
+
+<sc-if value="{{sAct}}" hint-placeholder-val="{{ false }}">
+<div class="fade" style="padding: 24px 28px 120px; display: flex; flex-direction: column; gap: 16px; max-width: 900px">
+<div style="display: flex; align-items: center"><h1 class="h" style="font-size: 24px">Activity</h1><button class="btn" style="margin-left: auto">Everyone · all areas</button></div>
+<div class="panel" style="overflow: hidden"><sc-for list="{{acts}}" as="a" hint-placeholder-count="6"><div class="row" style="padding: 12px 16px"><span aria-hidden="true" style="width: 28px; height: 28px; border-radius: 50%; background: var(--soft); display: grid; place-items: center; font-size: 11px; font-weight: 700; flex: none">{{a.i}}</span><span style="flex: 1"><b>{{a.who}}</b> {{a.what}}</span><sc-if value="{{a.undo}}" hint-placeholder-val="{{ false }}"><button class="btn ghost" style="height: 30px">Restore</button></sc-if><span class="mute" style="font-size: 13px; width: 90px; text-align: right">{{a.w}}</span></div></sc-for></div>
+</div>
+</sc-if>
+
+<sc-if value="{{sSet}}" hint-placeholder-val="{{ false }}">
+<div class="fade" style="padding: 24px 28px 120px; display: flex; flex-direction: column; gap: 16px; max-width: 760px">
+<h1 class="h" style="font-size: 24px">Settings</h1>
+<section class="panel" style="padding: 18px; display: flex; flex-direction: column; gap: 14px"><h2 class="h" style="font-size: 16px">Alerts and contact</h2><label class="lbl"><span>Send new payment proofs to</span><input class="in" type="email" value="[alert email]"></label><label class="lbl"><span>Shop manager WhatsApp</span><input class="in" type="tel" value="+62 811-1388-770"></label></section>
+<section class="panel" style="padding: 18px; display: flex; flex-direction: column; gap: 14px"><h2 class="h" style="font-size: 16px">Payments</h2><label class="lbl"><span>Bank transfer details</span><textarea class="in" rows="2" value="[bank] · [account name] · [account number]"></textarea></label><div style="display: flex; gap: 12px; align-items: center"><span class="thumb" style="width: 64px; height: 64px; display: grid; place-items: center; font-size: 11px" aria-hidden="true">QRIS</span><button class="btn">Replace QRIS image</button></div></section>
+<section class="panel" style="padding: 18px; display: flex; flex-direction: column; gap: 14px"><h2 class="h" style="font-size: 16px">Registration</h2><label class="lbl"><span>Closes</span><input class="in" type="datetime-local" value="2026-12-19T23:59"></label></section>
+<section class="danger" style="padding: 18px; display: flex; flex-direction: column; gap: 10px"><h2 class="h" style="font-size: 16px; color: var(--bad)">Data</h2><p style="margin: 0">Delete every registration older than 6 months. This can't be undone. Export a CSV first.</p><label class="lbl"><span>Type DELETE to confirm</span><input class="in" value="{{purgeTxt}}" onChange="{{setPurge}}" style="max-width: 240px"></label><button class="btn" aria-disabled="{{purgeDisA}}" style="align-self: flex-start; background: {{purgeBg}}; color: {{purgeFg}}; border-color: var(--bad); cursor: {{purgeCur}}">Delete old registrations</button></section>
+</div>
+</sc-if>
+
+</main>
+
+<div class="bar" role="status" aria-live="polite" style="position: absolute; left: {{barL}}px; right: 0; bottom: 20px; display: flex; justify-content: center; pointer-events: none; transform: translateY({{barY}}px); opacity: {{barO}}">
+<div style="pointer-events: auto; display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 18px; border-radius: 12px; background: var(--ink); color: var(--bg); box-shadow: 0 10px 30px rgba(0,0,0,.25)">
+<span style="font-weight: 600">{{barText}}</span>
+<sc-if value="{{showPub}}" hint-placeholder-val="{{ true }}"><button class="btn ghost" onClick="{{discard}}" style="color: var(--bg)">Discard</button><button class="btn pri" onClick="{{publish}}">{{pubLabel}}</button></sc-if>
+<sc-if value="{{showUndo}}" hint-placeholder-val="{{ false }}"><button class="btn ghost" onClick="{{undo}}" style="color: var(--bg)">Undo</button></sc-if>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"startDark":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const S = this.state;
+    const dark = S.dark ?? (this.props.startDark ?? false);
+    const scr = S.scr ?? 'dash', wide = !S.col, pv = S.pv ?? 'desk', tab = S.tab ?? 'photos';
+    const open = S.open ?? { event: true, website: true, shop: false, team: false };
+    const dirty = S.dirty ?? {}, nDirty = Object.keys(dirty).length, phase = S.phase ?? 'idle';
+    const mark = (k, patch) => this.setState({ ...patch, dirty: { ...(this.state.dirty ?? {}), [k]: 1 }, phase: 'idle' });
+    const title = S.title ?? 'Dwell in the Light';
+    const sub = S.sub ?? 'Last year the whole room lifted. On the 19th, it’s your turn.';
+    const faqs = S.faqs ?? [
+      { q: 'Lost my QR?', a: 'Open your email, or resend it from the pass page.', on: true },
+      { q: 'Not from Abbalove?', a: 'Everyone’s welcome. Tell us your church.', on: true },
+      { q: 'What do I bring?', a: 'Just your QR pass on your phone.', on: true },
+      { q: 'How do I get there?', a: 'We got you covered! Contact WhatsApp +62 811-1388-770 and we’ll help you get the coziest transport here!', on: true }
+    ];
+    const setF = (arr, k) => mark(k, { faqs: arr });
+    const re = /(\+62[\d\s-]{8,16}\d|\b08[\d\s-]{7,14}\d)/g;
+    const split = (txt) => {
+      const out = []; let last = 0; let m; re.lastIndex = 0;
+      while ((m = re.exec(txt))) {
+        if (m.index > last) out.push({ t: txt.slice(last, m.index), plain: true });
+        let d = m[0].replace(/\D/g, ''); if (d.startsWith('0')) d = '62' + d.slice(1);
+        out.push({ t: m[0], link: true, href: 'https://wa.me/' + d });
+        last = m.index + m[0].length;
+      }
+      if (last < txt.length) out.push({ t: txt.slice(last), plain: true });
+      return out;
+    };
+    const days = Math.max(0, Math.ceil((Date.UTC(2026, 11, 19, 9, 0) - Date.now()) / 864e5));
+    const go = (s) => () => this.setState({ scr: s, prog: 0 });
+    const G = [
+      { k: 'event', name: 'Event', icon: 'M4 6h16v14H4zM4 10h16M9 3v4M15 3v4', items: [['Registrations', 'reg'], ['Form', 'form'], ['Door scanner', 'door']] },
+      { k: 'website', name: 'Website', icon: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18', items: [['Pages', 'page'], ['Photos & music', 'media'], ['QR codes', 'qr'], ['Look', 'look']] },
+      { k: 'shop', name: 'Shop', icon: 'M5 8h14l-1 12H6L5 8zM9 8V6a3 3 0 0 1 6 0v2', items: [['Orders', 'orders'], ['Drops & stock', 'drops'], ['Sales', 'sales'], ['Import / export', 'imp']] },
+      { k: 'team', name: 'Team', icon: 'M9 11a4 4 0 1 0 0-8a4 4 0 0 0 0 8M3 21v-1a6 6 0 0 1 12 0v1M16 3.5a4 4 0 0 1 0 7M21 21v-1a6 6 0 0 0-4-5.6', items: [['People & roles', 'people'], ['Activity', 'act'], ['Settings', 'set']] }
+    ];
+    const curG = G.find(g => g.items.some(i => i[1] === scr));
+    const curKey = curG ? curG.items.find(i => i[1] === scr)[0] : '';
+    const crumb2 = scr === 'dash' ? '' : curKey;
+    const crumb1 = scr === 'dash' ? 'Dashboard' : (curG ? curG.name : '');
+    const P = { a: '../photos/dk7.jpg', b: '../photos/dk6.jpg', c: '../photos/dk4.jpg', d: '../photos/dk3.jpg' };
+    const pill = (on) => ({ fg: on ? 'var(--ink)' : 'var(--mute)', line: on ? 'var(--ink)' : 'transparent', on: on ? 'true' : 'false' });
+    const OT = [['all', 'All', 24], ['review', 'Proof to check', 3], ['await', 'Awaiting payment', 2], ['paid', 'Paid', 14], ['ready', 'Ready for pickup', 5], ['done', 'Collected', 9]];
+    const ot = S.ot ?? 'all';
+    const ORD = [
+      ['#1024', 'Sample buyer A', '10 min ago', 'review', 'Proof to check', 'warn', 'Unfulfilled', 'neu', 2, 'Rp 500.000', '+62 812-3456-7801'],
+      ['#1023', 'Sample buyer B', '42 min ago', 'await', 'Awaiting payment', 'neu', 'Unfulfilled', 'neu', 1, 'Rp 250.000', '+62 813-2200-1144'],
+      ['#1022', 'Sample buyer C', '1 h ago', 'review', 'Proof to check', 'warn', 'Unfulfilled', 'neu', 1, 'Rp 300.000', '+62 878-9001-2233'],
+      ['#1021', 'Sample buyer D', '3 h ago', 'paid', 'Paid', 'okc', 'Ready for pickup', 'okc', 3, 'Rp 800.000', '+62 821-7788-6655'],
+      ['#1020', 'Sample buyer E', 'Yesterday', 'paid', 'Paid', 'okc', 'Collected', 'neu', 1, 'Rp 250.000', '+65 9123 4567'],
+      ['#1019', 'Sample buyer F', 'Yesterday', 'review', 'Proof to check', 'warn', 'Unfulfilled', 'neu', 2, 'Rp 550.000', '+62 857-1234-0000'],
+      ['#1018', 'Sample buyer G', '2 days ago', 'paid', 'Rejected, stock freed', 'bad', 'Cancelled', 'neu', 1, 'Rp 300.000', '+62 819-4455-6677'],
+      ['#1017', 'Sample buyer H', '2 days ago', 'paid', 'Paid', 'okc', 'Ready for pickup', 'okc', 2, 'Rp 550.000', '+62 811-9090-1212']
+    ];
+    const vis = ORD.map((o, k) => ({ o, k })).filter(({ o }) => ot === 'all' || o[3] === ot || (ot === 'ready' && o[6] === 'Ready for pickup') || (ot === 'done' && o[6] === 'Collected'));
+    const sel = S.ord;
+    const so = sel != null ? ORD[sel] : null;
+    const wa = (p) => 'https://wa.me/' + p.replace(/\D/g, '');
+    const sz = (arr) => ['S', 'M', 'L', 'XL'].map((s, i) => ({ s, n: arr[i], bd: arr[i] === 0 ? 'var(--bad)' : arr[i] <= 3 ? '#E08A00' : 'var(--line)', fg: arr[i] === 0 ? 'var(--bad)' : 'var(--ink)' }));
+    const prod = (t, img, price, st, sold) => ({ t, img, price, sizes: sz(st), left: st.reduce((a, b) => a + b, 0), sold });
+    const fx = S.fx ?? { glow: true, grain: true, duo: true, shadow: true };
+    const purge = S.purge ?? '';
+    const ch = S.ch ?? 'all';
+    const SALES = [['Today 18:42', 'off', 'Light hoodie L', 'QRIS', 'Rp 250.000'], ['Today 18:30', 'off', 'Dwell tee M ×2', 'Cash', 'Rp 250.000'], ['Today 14:10', 'on', 'Order #1021 · 3 items', 'Transfer', 'Rp 800.000'], ['Today 11:02', 'on', 'Order #1020 · Light hoodie M', 'QRIS', 'Rp 250.000'], ['Yesterday', 'off', 'Light hoodie XL ×2', 'QRIS', 'Rp 500.000'], ['Yesterday', 'on', 'Order #1017 · 2 items', 'QRIS', 'Rp 550.000']];
+    const q = S.q ?? '', qa = S.qa ?? 0;
+    const IDX = [
+      ...G.flatMap(g => g.items.map(([t, k]) => ({ g: 'Go to', l: t, sub: g.name, go: () => this.setState({ scr: k }) }))),
+      { g: 'Go to', l: 'Dashboard', sub: 'Studio', go: () => this.setState({ scr: 'dash' }) },
+      ...ORD.map((o, k) => ({ g: 'Orders', l: o[0] + ' · ' + o[1], sub: o[4], go: () => this.setState({ scr: 'orders', ot: 'all', ord: k }) })),
+      ...['Sample Person A', 'Sample Person B', 'Sample Person C', 'Sample Person D', 'Sample Person E'].map(n => ({ g: 'People', l: n, sub: 'Registration', go: () => this.setState({ scr: 'reg' }) })),
+      ...[['Light hoodie', 'Dwell in the Light'], ['Dwell tee', 'Dwell in the Light'], ['Dwell in the Light', 'Drop · live']].map(([l, sub]) => ({ g: 'Drops & products', l, sub, go: () => this.setState({ scr: 'drops' }) })),
+      ...['Sample poster, school', 'Sample poster, church lobby', 'Merch table sign', 'Door scanner'].map((l, k) => ({ g: 'QR codes', l, sub: 'QR code', go: () => this.setState({ scr: 'qr', qr: k }) })),
+      ...(S.faqs ?? [{ q: 'Lost my QR?' }, { q: 'Not from Abbalove?' }, { q: 'What do I bring?' }, { q: 'How do I get there?' }]).map(f => ({ g: 'FAQ', l: f.q, sub: 'Home page', go: () => this.setState({ scr: 'page' }) }))
+    ];
+    const ql = q.trim().toLowerCase();
+    const hits = ql ? IDX.filter(r => (r.l + ' ' + r.sub).toLowerCase().includes(ql)) : IDX.filter(r => r.g === 'Go to').slice(0, 6);
+    const grouped = []; hits.forEach(r => { let g = grouped.find(x => x.t === r.g); if (!g) grouped.push(g = { t: r.g, items: [] }); if (g.items.length < 5) g.items.push(r); });
+    const flat = grouped.flatMap(g => g.items);
+    const pick = (r) => { r.go(); this.setState({ q: '', qOpen: false, qa: 0, prog: 0 }); };
+    const ph = S.ph ?? '0812 3456 7890', cc = S.cc ?? '62';
+    const C = { '62': ['Indonesia', 9, 12], '65': ['Singapore', 8, 8], '60': ['Malaysia', 9, 10], '61': ['Australia', 9, 9] };
+    let digits = ph.replace(/\D/g, ''), code = cc, nat = digits;
+    if (ph.trim().startsWith('+')) { code = Object.keys(C).find(c => digits.startsWith(c)) || ''; nat = code ? digits.slice(code.length) : digits; }
+    else if (digits.startsWith('0')) nat = digits.slice(1);
+    const cInfo = C[code];
+    const valid = !!cInfo && nat.length >= cInfo[1] && nat.length <= cInfo[2];
+    const phHead = !cInfo ? 'We don’t recognise that country code' : valid ? cInfo[0] + ' · looks good' : cInfo[0] + ' · check the number';
+    const phMsg = !cInfo ? 'Pick your country, or start with + and the code, like +62.' : valid ? 'Saved as +' + code + nat : 'That’s ' + nat.length + ' digits. ' + cInfo[0] + ' numbers have ' + (cInfo[1] === cInfo[2] ? cInfo[1] : cInfo[1] + '–' + cInfo[2]) + ' after the code.';
+    const tracks = [['[track 1]', '3:24 · 4.1 MB', false], ['[track 2]', '2:58 · 3.6 MB', false], ['[track 3]', '6:10 · 9.8 MB', true]];
+    const playing = S.play;
+    const barShow = nDirty > 0 || phase !== 'idle';
+    const barText = phase === 'publishing' ? 'Publishing…' : phase === 'done' ? 'Published. Live on the site now.' : nDirty + (nDirty === 1 ? ' unpublished change' : ' unpublished changes');
+    const qsT = ['What’s your name?', 'When’s your birthday?', 'Your WhatsApp number?', 'Where do we send your pass?', 'What do you do?', 'Where?', 'How did you hear about XYZ?', 'Review and consent'];
+    return {
+      theme: dark ? 'dark' : 'light', isDark: dark ? 'true' : 'false',
+      swBg: dark ? '#FFFC00' : 'var(--line)', swX: dark ? 20 : 0,
+      toggleTheme: () => this.setState({ dark: !dark }),
+      wide, sideW: wide ? 248 : 64, sideCollapsed: wide ? 'false' : 'true', sideLabel: wide ? 'collapse menu' : 'expand menu',
+      toggleSide: () => this.setState({ col: wide }),
+      goDash: go('dash'), goPage: go('page'),
+      dashCur: scr === 'dash' ? 'page' : 'false', dashBg: scr === 'dash' ? 'var(--sel)' : 'transparent',
+      groups: G.map(g => ({
+        name: g.name, icon: g.icon, wide, exp: open[g.k] ? 'true' : 'false', rot: open[g.k] ? 90 : 0, show: wide && !!open[g.k],
+        toggle: () => wide ? this.setState({ open: { ...open, [g.k]: !open[g.k] } }) : this.setState({ col: false, open: { ...open, [g.k]: true } }),
+        items: g.items.map(([t, s]) => {
+          const cur = curKey === t;
+          return { t, cur: cur ? 'page' : 'false', bg: cur ? 'var(--sel)' : 'transparent', fg: cur ? 'var(--ink)' : 'var(--mute)', dot: cur ? 'var(--acc)' : 'transparent', badge: t === 'Form' || t === 'Orders', badgeT: t === 'Orders' ? '3' : 'Draft', go: go(s) };
+        })
+      })),
+      crumb1, crumb2, hasCrumb2: !!crumb2,
+      sDash: scr === 'dash', sPage: scr === 'page', sMedia: scr === 'media', sForm: scr === 'form',
+      sOrders: scr === 'orders', sDrops: scr === 'drops', sSales: scr === 'sales', sImp: scr === 'imp', sReg: scr === 'reg', sDoor: scr === 'door', sLook: scr === 'look', sQr: scr === 'qr', sPeople: scr === 'people', sAct: scr === 'act', sSet: scr === 'set',
+      prog: (S.prog ?? 0).toFixed(1),
+      onMainScroll: (e) => { const t = e.currentTarget; const p = t.scrollTop / Math.max(1, t.scrollHeight - t.clientHeight) * 100; if (Math.abs(p - (this.state.prog ?? 0)) > 0.5) this.setState({ prog: p }); },
+      goDoor: go('door'),
+      otabs: OT.map(([k, t, n]) => ({ t, n, ...pill(ot === k), go: () => this.setState({ ot: k, ord: null }) })),
+      orders: vis.map(({ o, k }) => ({ id: o[0], name: o[1], when: o[2], pay: o[4], payC: o[5], ful: o[6], fulC: o[7], items: o[8], total: o[9], selA: sel === k ? 'true' : 'false', bg: sel === k ? 'var(--sel)' : 'transparent', open: () => this.setState({ ord: k }) })),
+      hasOrd: !!so, closeOrd: () => this.setState({ ord: null }),
+      od: so ? { id: so[0], name: so[1], pay: so[4], payC: so[5], total: so[9], phone: so[10], wa: wa(so[10]), review: so[3] === 'review',
+        lines: so[8] > 1 ? [{ t: 'Light hoodie', size: 'L', q: 1, p: 'Rp 250.000', img: P.a }, { t: 'Dwell tee', size: 'M', q: so[8] - 1, p: 'Rp ' + ((so[8] - 1) * 125) + '.000', img: P.b }] : [{ t: 'Light hoodie', size: 'M', q: 1, p: so[9], img: P.a }],
+        tl: so[3] === 'review' ? [{ t: 'Payment proof uploaded', w: so[2], c: '#E08A00' }, { t: 'Stock held for 60 min', w: so[2], c: 'var(--mute)' }, { t: 'Order placed', w: so[2], c: 'var(--mute)' }] : [{ t: so[6] === 'Collected' ? 'Collected at the merch table' : 'Pickup ticket emailed', w: so[2], c: '#1C6436' }, { t: 'Payment approved', w: so[2], c: '#1C6436' }, { t: 'Order placed', w: so[2], c: 'var(--mute)' }] } : {},
+      drops: [
+        { t: 'Dwell in the Light', s: 'Live', c: 'okc', img: P.c, meta: 'Lineup template · ends 19 Dec, 23:59 · max 2 per order', prods: [prod('Light hoodie', P.a, 'Rp 250.000', [4, 2, 0, 6], 18), prod('Dwell tee', P.b, 'Rp 125.000', [8, 3, 5, 1], 11)] },
+        { t: '[next drop]', s: 'Draft', c: 'neu', img: P.d, meta: 'Scroll-zoom template · not scheduled', prods: [prod('[product]', P.d, 'Rp [price]', [0, 0, 0, 0], 0)] }
+      ],
+      sales: [{ t: '18:42', i: 'Light hoodie L', m: 'QRIS', by: 'Shop manager', a: 'Rp 250.000' }, { t: '18:30', i: 'Dwell tee M ×2', m: 'Cash', by: 'Shop manager', a: 'Rp 250.000' }, { t: '18:05', i: 'Light hoodie M, Dwell tee S', m: 'QRIS', by: 'Admin', a: 'Rp 375.000' }, { t: '17:51', i: 'Light hoodie XL ×2', m: 'QRIS', by: 'Admin', a: 'Rp 500.000' }],
+      chans: [['all', 'All channels'], ['on', 'Online'], ['off', 'On-site']].map(([k, t]) => ({ t, on: ch === k ? 'true' : 'false', bg: ch === k ? 'var(--sel)' : 'transparent', fg: ch === k ? 'var(--ink)' : 'var(--mute)', go: () => this.setState({ ch: k }) })),
+      sk: ch === 'on' ? { total: 'Rp 6.240.000', on: 'Rp 6.240.000', off: '—', items: 31 } : ch === 'off' ? { total: 'Rp 1.750.000', on: '—', off: 'Rp 1.750.000', items: 7 } : { total: 'Rp 7.990.000', on: 'Rp 6.240.000', off: 'Rp 1.750.000', items: 38 },
+      byProd: [{ t: 'Light hoodie', img: P.a, on: 18, off: 5, rev: 'Rp 5.750.000' }, { t: 'Dwell tee', img: P.b, on: 13, off: 2, rev: 'Rp 1.875.000' }],
+      salesAll: SALES.filter(x => ch === 'all' || x[1] === ch).map(x => ({ w: x[0], ch: x[1] === 'on' ? 'Online' : 'On-site', cc: x[1] === 'on' ? 'okc' : 'neu', i: x[2], m: x[3], a: x[4] })),
+      q, qOpen: !!S.qOpen, qOpenA: S.qOpen ? 'true' : 'false', qNone: !!S.qOpen && !flat.length,
+      qGroups: grouped.map(g => ({ t: g.t, items: g.items.map(r => { const k = flat.indexOf(r); return { l: r.l, sub: r.sub, selA: k === qa ? 'true' : 'false', bg: k === qa ? 'var(--sel)' : 'transparent', go: (e) => { e.preventDefault(); pick(r); } }; }) })),
+      setQ: (e) => this.setState({ q: e.target.value, qa: 0, qOpen: true }),
+      qFocus: () => this.setState({ qOpen: true }), qBlur: () => this.setState({ qOpen: false }),
+      qKey: (e) => { if (e.key === 'ArrowDown') { e.preventDefault(); this.setState({ qa: Math.min(flat.length - 1, qa + 1) }); } else if (e.key === 'ArrowUp') { e.preventDefault(); this.setState({ qa: Math.max(0, qa - 1) }); } else if (e.key === 'Enter' && flat[qa]) { e.preventDefault(); pick(flat[qa]); e.currentTarget.blur(); } else if (e.key === 'Escape') { this.setState({ q: '', qOpen: false }); e.currentTarget.blur(); } },
+      exports: [{ t: 'Orders', d: 'Every online order with payment and pickup status.' }, { t: 'Registrations', d: 'Everyone who registered, with their answers and check-in time.' }, { t: 'On-site sales', d: 'Merch table sales by time, method and staff.' }],
+      regs: [['Sample Person A', '+62 812-3456-7801', 'School · [school]', '2 h ago'], ['Sample Person B', '+62 813-2200-1144', 'University · [campus]', 'Yesterday'], ['Sample Person C', '+65 9123 4567', 'Work · [workplace]', '2 days ago'], ['Sample Person D', '+62 878-9001-2233', 'School · [school]', '3 days ago'], ['Sample Person E', '+62 821-7788-6655', 'School · [school]', '4 days ago']].map(r => ({ n: r[0], p: r[1], wa: wa(r[1]), w: r[2], d: r[3] })),
+      swatches: [['Background', '#000000'], ['Text', '#DFF459'], ['Primary button', '#FFFC00'], ['Purple', '#711C92'], ['Shadow purple', '#7B00FF'], ['Glow', '#FF6300'], ['Red', '#FE011F'], ['Magenta', '#D400FF'], ['Lavender text', '#C7B3E0']].map(([t, v]) => ({ t, v })),
+      effects: [['glow', 'Text glow'], ['grain', 'Grain texture'], ['duo', 'Duotone photos'], ['shadow', 'Hard purple shadows']].map(([k, t]) => ({ t, onA: fx[k] ? 'true' : 'false', bg: fx[k] ? '#1C6436' : 'var(--line)', x: fx[k] ? 20 : 0, tg: () => mark('fx', { fx: { ...fx, [k]: !fx[k] } }) })),
+      qrs: [['Sample poster, school', 'p01', '/ditl', 41, '2 h ago'], ['Sample poster, church lobby', 'p02', '/ditl', 17, 'Yesterday'], ['Merch table sign', 'shop', '/shop', 0, 'Never'], ['Door scanner', 'door', '/studio#/door', 0, 'Never']].map((q, k) => ({ l: q[0], s: q[1], to: q[2], n: q[3], last: q[4], selA: (S.qr ?? 0) === k ? 'true' : 'false', bg: (S.qr ?? 0) === k ? 'var(--sel)' : 'transparent', pick: () => this.setState({ qr: k }) })),
+      qr: (() => { const q = [['Sample poster, school', 'p01', '/ditl'], ['Sample poster, church lobby', 'p02', '/ditl'], ['Merch table sign', 'shop', '/shop'], ['Door scanner', 'door', '/studio#/door']][S.qr ?? 0]; return { l: q[0], s: q[1], to: q[2] }; })(),
+      people: [['josefyang.official@gmail.com', 'Creator', 'Now', true], ['[teammate]@gmail.com', 'Admin', 'Yesterday'], ['[teammate]@gmail.com', 'Shop manager', '3 days ago'], ['[teammate]@gmail.com', 'Door scanner', 'Never']].map(p => ({ e: p[0], r: p[1], l: p[2], lock: !!p[3], edit: !p[3] })),
+      acts: [['JY', 'You', 'changed Home › Questions', '2 min ago', true], ['A', 'Admin', 'approved payment for order #1021', '3 h ago'], ['JY', 'You', 'saved a draft of the registration form', 'Yesterday', true], ['S', 'Shop manager', 'changed stock for Light hoodie L', 'Yesterday', true], ['A', 'Admin', 'replaced the Home · featured photo', '2 days ago', true], ['JY', 'You', 'gave Door scanner access to [teammate]', '3 days ago']].map(a => ({ i: a[0], who: a[1], what: a[2], w: a[3], undo: !!a[4] })),
+      purgeTxt: purge, setPurge: (e) => this.setState({ purge: e.target.value }),
+      purgeDisA: purge === 'DELETE' ? 'false' : 'true', purgeBg: purge === 'DELETE' ? 'var(--bad)' : 'transparent', purgeFg: purge === 'DELETE' ? '#fff' : 'var(--bad)', purgeCur: purge === 'DELETE' ? 'pointer' : 'not-allowed',
+      days,
+      todo: [
+        { t: '3 payment proofs to check', d: 'Their stock is held until you approve or reject.', cta: 'Review', icon: 'M5 8h14l-1 12H6L5 8zM9 8V6a3 3 0 0 1 6 0v2', go: () => this.setState({ scr: 'orders', ot: 'review', ord: 0 }) },
+        { t: 'Form has an unpublished draft', d: 'You changed question 7 yesterday. Visitors still see the old version.', cta: 'Review', icon: 'M4 4h16v16H4zM8 9h8M8 13h5', go: go('form') },
+        { t: 'Logo slot is empty', d: 'The site header and emails fall back to text.', cta: 'Add logo', icon: 'M4 5h16v14H4zM4 15l5-5 5 5 3-3 3 3', go: go('media') },
+        { t: '3 photos need a description', d: 'Screen readers and slow connections show this text.', cta: 'Fix', icon: 'M4 6h16M4 12h10M4 18h7', go: go('media') },
+        { t: 'Choose music for the home page', d: 'Music is set up but no page uses it yet.', cta: 'Choose', icon: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0a3 3 0 0 1 6 0M20 16a3 3 0 1 1-6 0a3 3 0 0 1 6 0', go: () => this.setState({ scr: 'media', tab: 'music' }) }
+      ],
+      title, sub,
+      setTitle: (e) => mark('title', { title: e.target.value }),
+      setSub: (e) => mark('sub', { sub: e.target.value }),
+      faqCount: faqs.length,
+      addFaq: () => setF([...faqs, { q: 'New question', a: '', on: true }], 'faq-add-' + faqs.length),
+      faqs: faqs.map((f, k) => ({
+        ...f, n: k + 1, top: k ? '1px solid var(--line)' : '0', bg: f.on ? 'transparent' : 'var(--soft)', op: f.on ? 1 : .55,
+        hidden: f.on ? 'false' : 'true', visLabel: f.on ? 'hide question ' + (k + 1) : 'show question ' + (k + 1),
+        eye: f.on ? 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6' : 'M3 3l18 18M10.6 6.1A10 10 0 0 1 12 6c6 0 10 6 10 6a17 17 0 0 1-3.2 3.8M6.6 6.6C3.8 8.4 2 12 2 12s4 6 10 6a9.6 9.6 0 0 0 4.4-1',
+        hasWa: re.test(f.a) && !(re.lastIndex = 0),
+        setQ: (e) => setF(faqs.map((x, j) => j === k ? { ...x, q: e.target.value } : x), 'faq' + k),
+        setA: (e) => setF(faqs.map((x, j) => j === k ? { ...x, a: e.target.value } : x), 'faq' + k),
+        vis: () => setF(faqs.map((x, j) => j === k ? { ...x, on: !x.on } : x), 'faq' + k),
+        del: () => setF(faqs.filter((_, j) => j !== k), 'faq-del-' + k),
+        up: () => { if (!k) return; const a = faqs.slice(); [a[k - 1], a[k]] = [a[k], a[k - 1]]; setF(a, 'faq-order'); }
+      })),
+      faqLive: faqs.filter(f => f.on).map(f => ({ q: f.q, parts: split(f.a) })),
+      pvDesk: () => this.setState({ pv: 'desk' }), pvPhone: () => this.setState({ pv: 'phone' }),
+      isDesk: pv === 'desk' ? 'true' : 'false', isPhone: pv === 'phone' ? 'true' : 'false',
+      deskBg: pv === 'desk' ? 'var(--sel)' : 'transparent', deskFg: pv === 'desk' ? 'var(--ink)' : 'var(--mute)',
+      phBg: pv === 'phone' ? 'var(--sel)' : 'transparent', phFg: pv === 'phone' ? 'var(--ink)' : 'var(--mute)',
+      pvW: pv === 'desk' ? '100%' : '360px', pvT: pv === 'desk' ? 72 : 44,
+      uploadLabel: tab === 'music' ? 'Upload track' : 'Upload photos',
+      isPhotos: tab === 'photos' ? 'true' : 'false', isMusic: tab === 'music' ? 'true' : 'false',
+      isPhotosB: tab === 'photos', isMusicB: tab === 'music',
+      phTabFg: tab === 'photos' ? 'var(--ink)' : 'var(--mute)', phTabLine: tab === 'photos' ? 'var(--ink)' : 'transparent',
+      muTabFg: tab === 'music' ? 'var(--ink)' : 'var(--mute)', muTabLine: tab === 'music' ? 'var(--ink)' : 'transparent',
+      tabPhotos: () => this.setState({ tab: 'photos' }), tabMusic: () => this.setState({ tab: 'music' }),
+      photos: [
+        { slot: 'Logo', empty: true },
+        { slot: 'Home · featured', src: '../photos/dk1.jpg', alt: 'Full band on stage, VICTORY on the LED wall' },
+        { slot: 'Home · who we are', src: '../photos/dk5.jpg', alt: 'Friends filming the band beside the Christmas tree' },
+        { slot: 'Home · Sundays', src: '../photos/dk2.jpg', alt: '' },
+        { slot: 'Serve · Prophetic', src: '../photos/dk6.jpg', alt: 'Two worship leaders in jerseys singing' },
+        { slot: 'Serve · Production', src: '../photos/dk3.jpg', alt: '' },
+        { slot: 'Serve · GEM', src: '../photos/dk7.jpg', alt: 'A friend lifted on shoulders in the crowd' },
+        { slot: 'Serve · Creative & Design', src: '../photos/dk4.jpg', alt: '' }
+      ].map(p => ({ ...p, has: !p.empty, miss: !p.empty && !p.alt, ok: !p.empty && !!p.alt })),
+      musicOnA: (S.music ?? true) ? 'true' : 'false', muSwBg: (S.music ?? true) ? '#1C6436' : 'var(--line)', muSwX: (S.music ?? true) ? 20 : 0,
+      toggleMusic: () => mark('music', { music: !(S.music ?? true) }),
+      tracks: tracks.map(([name, meta, big], k) => ({ name, meta, big, playLabel: (playing === k ? 'pause ' : 'play ') + name, icon: playing === k ? 'M7 5h4v14H7zM13 5h4v14h-4z' : 'M8 5l11 7-11 7z', play: () => this.setState({ play: playing === k ? null : k }) })),
+      pageTracks: [{ page: 'Home', track: 'No music yet' }, { page: 'Register', track: 'No music' }, { page: 'Pass', track: 'No music' }, { page: 'Shop', track: 'No music' }],
+      vol: S.vol ?? 60, setVol: (e) => mark('vol', { vol: +e.target.value }),
+      qs: qsT.map((t, k) => ({ t, n: k + 1, cur: k === 2 ? 'true' : 'false', bg: k === 2 ? 'var(--sel)' : 'transparent', fg: k === 2 ? 'var(--ink)' : 'var(--mute)', lock: k === 0 || k === 2 || k === 3 })),
+      ph, setPh: (e) => this.setState({ ph: e.target.value }), setCc: (e) => this.setState({ cc: e.target.value }),
+      phHead, phMsg, phBgc: valid ? 'var(--okBg)' : 'var(--warnBg)', phFgc: valid ? 'var(--ok)' : 'var(--warn)',
+      barL: wide ? 248 : 64, barY: barShow ? 0 : 90, barO: barShow ? 1 : 0, barText,
+      showPub: phase === 'idle' || phase === 'publishing', showUndo: phase === 'done',
+      pubLabel: phase === 'publishing' ? 'Publishing…' : 'Publish',
+      discard: () => this.setState({ dirty: {}, title: undefined, sub: undefined, faqs: undefined, phase: 'idle' }),
+      publish: () => { if (phase === 'publishing') return; this.setState({ phase: 'publishing' }); clearTimeout(this._t); this._t = setTimeout(() => { this.setState({ phase: 'done', dirty: {} }); this._t = setTimeout(() => this.setState({ phase: 'idle' }), 5000); }, 900); },
+      undo: () => { clearTimeout(this._t); this.setState({ phase: 'idle', dirty: { undo: 1 } }); }
+    };
+  }
+}
+</script>
+</body>
+</html>
