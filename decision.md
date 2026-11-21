@@ -59,3 +59,5 @@ Settled before the build (full detail in docs/):
 - **Images** stay WebP from the existing resize pipeline (no AVIF): every browser your visitors use reads WebP, and AVIF would double the resize work.
 - **Music** only plays after a tap. If a visitor turned sound on before, it resumes on their first tap or key on the next page (never by itself).
 - **Animation library.** GSAP stays the project's one library (shop drops). The home needs none: CSS plus one small rAF loop for the spotlight.
+
+- **Access (owner's call, 21 Nov):** Google + one-time PIN only, changed in this release. Sessions last 1 month. No email list in Access: the creator adds people in People & roles (D1) and that's the only gate, so nothing is synced to Cloudflare. A sync can be added later if you want strangers stopped at the Google screen too.

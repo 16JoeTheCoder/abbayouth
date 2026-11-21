@@ -147,13 +147,13 @@ Dashboard → Zero Trust (first time: choose a team name, e.g. `abbayouth`, Free
 
 8b. Application: Zero Trust → Access → Applications → Add → **Self-hosted**:
 - Name: `abbayouthpluit staff`
-- Session duration: 24 hours
+- Session duration: **1 month** (the longest Access offers; people stay signed in on their own device and only sign in again monthly or after Remove)
 - Public hostnames (one row per path, domain `abbayouthpluit.com`): `studio`, `studio/*`, `scan`, `api/studio/*`, `api/scan/*`
 - Login methods: **Google** and **One-time PIN**.
 
 8c. Policy on that application: name `signed-in people`, Action **Allow**, Include **Login Methods: Google** and **Login Methods: One-time PIN**. Anyone can sign in, but the app decides access: an email without a role in D1 sees "not on the team list yet" and every API call returns 403. People & roles in the studio writes only to D1, so adding or removing someone never needs the Access dashboard, and removal takes effect on their next request.
 
-8d. **Seats:** Zero Trust → Settings → Account → Seat expiration: 1 month of inactivity (the free plan has 50 seats; stray sign-ins would otherwise use them up). Optional later hardening: sync the role emails into the policy with the Cloudflare API.
+8d. **Seats:** Zero Trust → Settings → Account → Seat expiration: 1 month of inactivity (the free plan has 50 seats; the team is under 20). Also set Zero Trust → Settings → Authentication → **Global session timeout** to 1 month so it doesn't cut the app session short. No email list is kept in Access: the D1 role check is the only gate, so adding someone in People & roles is all it takes.
 
 8e. Copy the application's **Application Audience (AUD) Tag** into `wrangler.jsonc` → `vars.ACCESS_AUD`, and the team domain into `vars.ACCESS_TEAM_DOMAIN` (no https).
 

@@ -45,8 +45,9 @@ No code change: the Worker already verifies the Access JWT and maps the email to
    - Authorised redirect URI: `https://<team-name>.cloudflareaccess.com/cdn-cgi/access/callback`
    - OAuth consent screen: External, app name "AbbaYouth Studio", scopes `openid`, `email`, `profile`. Publish the app (testing mode limits sign-ins to listed test users).
 2. **Zero Trust → Settings → Authentication → Login methods → Add new → Google.** Paste the client ID and secret. Test it. Keep **One-time PIN** as a fallback.
-3. **Zero Trust → Access → Applications → `abbayouthpluit staff` → Policies.** The policy is Allow with Include = **Login Methods: Google** and **Login Methods: One-time PIN** (replacing "Everyone"). Under the application's Login methods, tick Google and One-time PIN. Keep these paths on the application: `studio`, `studio/*`, `scan`, `api/studio/*`, `api/scan/*`. (`studio/preview/*` is covered by `studio/*`.)
-4. **Seats:** Zero Trust → Settings → Account → **Seat expiration**: inactive after 1 month (free plan: 50 seats).
+3. **Zero Trust → Access → Applications → `abbayouthpluit staff` → Policies.** The policy is Allow with Include = **Login Methods: Google** and **Login Methods: One-time PIN** (replacing "Everyone"). Under the application's Login methods, tick Google and One-time PIN. Set the application's **Session duration to 1 month** and Settings → Authentication → **Global session timeout to 1 month**, so the team isn't asked to sign in again every day. Keep these paths on the application: `studio`, `studio/*`, `scan`, `api/studio/*`, `api/scan/*`. (`studio/preview/*` is covered by `studio/*`.)
+4. **Seats:** Zero Trust → Settings → Account → **Seat expiration**: inactive after 1 month (free plan: 50 seats; team is under 20).
+   No emails are listed in Access. Anyone can pass the Google screen, but only emails with a role in D1 get past "not on the team list yet"; the creator adds people in Studio › Team › People & roles and nothing has to be pushed to Cloudflare.
 5. Only emails with a role in D1 get past the "no access" page. People & roles writes only to D1, so removing someone takes effect on their next request.
 
 API token scopes the agent needs for this (if done by API): Account → **Access: Apps and Policies: Edit**, **Access: Organizations, Identity Providers, and Groups: Edit**.
