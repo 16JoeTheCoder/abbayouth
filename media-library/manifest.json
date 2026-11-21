@@ -248,6 +248,69 @@
       "width": 6000,
       "height": 4000,
       "default_slot": null
+    },
+    {
+      "name": "dk1.jpg",
+      "bytes": 82151,
+      "width": 1280,
+      "height": 854,
+      "default_slot": "ay-featured",
+      "alt": "Full band on stage under amber beams, VICTORY on the LED wall",
+      "source": "design/v2/photos (v2 boards)"
+    },
+    {
+      "name": "dk2.jpg",
+      "bytes": 82443,
+      "width": 1280,
+      "height": 854,
+      "default_slot": "ay-sunday",
+      "alt": "Sunday worship team singing under teal light",
+      "source": "design/v2/photos (v2 boards)"
+    },
+    {
+      "name": "dk3.jpg",
+      "bytes": 121458,
+      "width": 854,
+      "height": 1280,
+      "default_slot": null,
+      "alt": "Volunteer running a laptop and mixer on stage",
+      "source": "design/v2/photos (v2 boards)"
+    },
+    {
+      "name": "dk4.jpg",
+      "bytes": 91126,
+      "width": 1280,
+      "height": 854,
+      "default_slot": null,
+      "alt": "Wide view of the stage under pink beams, the crowd in front",
+      "source": "design/v2/photos (v2 boards)"
+    },
+    {
+      "name": "dk5.jpg",
+      "bytes": 93928,
+      "width": 1280,
+      "height": 854,
+      "default_slot": "ay-who",
+      "alt": "Friends filming the band beside a tall white Christmas tree, warm stage light",
+      "source": "design/v2/photos (v2 boards)"
+    },
+    {
+      "name": "dk6.jpg",
+      "bytes": 126609,
+      "width": 1280,
+      "height": 854,
+      "default_slot": null,
+      "alt": "Two worship leaders in jerseys singing on stage",
+      "source": "design/v2/photos (v2 boards)"
+    },
+    {
+      "name": "dk7.jpg",
+      "bytes": 98683,
+      "width": 1280,
+      "height": 854,
+      "default_slot": null,
+      "alt": "Friends lifting each other up in the crowd",
+      "source": "design/v2/photos (v2 boards)"
     }
   ]
 }

@@ -35,3 +35,21 @@ Content injection: Worker runs HTMLRewriter over static HTML: `[data-c]` text, `
 Built: everything in docs/build-prompt.md. Tests: `npm test` 24/24. Not done / needs the owner: real logo (DITL text fallback in place), real two-friends photo, venue name in studio → text, Helvetica World web licence, production resources + secrets (setup.md). Known limits: custom drop scenes are a documented contract only (by design); door scans made offline can't be verified until back online.
 
 Next step for the deployment agent: open setup.md and run, in Windows PowerShell in the repo folder: `npm install`.
+
+## v2 (2026-11-21): community home + studio rework, branch `v2-community-studio`
+
+Done
+- Migration `0002_v2.sql` (faqs + faq1–4 moved, music, qr + scans, drafts + versions, form column + serve_signups, staff_seen). Seed: dk1–dk7 photos, home slots, serve form.
+- Routes: `/` home, `/ditl`, `/register` (+301 from `/ditl/register`), `/serve`, `/q/:slug` (302 + waitUntil log), `/music/:id` (range), sitemap/robots, `/studio/preview/:page`.
+- Home (`ay.html`, `home.css`, `ay.js`, `music.js`): board-exact desktop with spine + menu panel; designed phone layout with bottom bar; spotlight rAF (520 / 120 px/s); lookbook drift with live stock; elastic wordmark; reduced motion everywhere.
+- Studio rebuilt (`app.js`, `v-*.js`, `studio.css`): both themes, search, dashboard, pages editor (drafts/publish/undo/versions/live preview), photos & music, QR, orders, drops & stock, sales, people, activity, settings. v1 drop editor, merch table, import and form builder kept and restyled.
+- Phone field + server validation (E.164), autolink (phone/email/URL), case kept.
+- Tests: 48 passing (`npm test`), incl. QR redirects/counting, role-filtered search, phone, drafts/undo, migration, sales/stock.
+- Docs: `docs/newsetup.md` (delta), `setup.md` (full, incl. Firebase §16), `docs/studio-guide.md`, `decision.md`, `PRODUCT.md`, `DESIGN.md`.
+
+Known limits / for the owner
+- Replace `[bracketed]` placeholders in Studio › Pages › Home (service time, venue, street, commitments, third merch piece) and add real model shots for the lookbook.
+- Logo slot for the DITL wordmark is still empty (v1 text fallback).
+- Helvetica World web licence to confirm.
+
+Next step (deployment agent): follow `docs/newsetup.md` from §1, in Windows PowerShell in the repo folder.

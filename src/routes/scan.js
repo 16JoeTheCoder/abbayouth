@@ -14,6 +14,7 @@ export async function me(req, env, user) {
   const modes = [];
   if (can(user, 'door')) modes.push('door');
   if (can(user, 'collect')) modes.push('collect');
+  await env.DB.prepare('INSERT INTO staff_seen (email, at) VALUES (?, ?) ON CONFLICT(email) DO UPDATE SET at = excluded.at').bind(user.email, Date.now()).run().catch(() => {});
   return json({ email: user.email, modes, tally: can(user, 'door') ? await tally(env) : null });
 }
 

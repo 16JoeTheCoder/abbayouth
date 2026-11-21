@@ -6,7 +6,7 @@ import { config, audit } from './lib/store.js';
 import { toCsv, localDate } from '../public/js/shared/csv.js';
 import { blockedUntil, DAY } from '../public/js/shared/stock.js';
 
-const TABLES = ['kv', 'media', 'roles', 'audit', 'form_versions', 'registrations', 'drops', 'products', 'variants', 'orders', 'order_items', 'onsite_sales'];
+const TABLES = ['kv', 'media', 'roles', 'audit', 'form_versions', 'registrations', 'drops', 'products', 'variants', 'orders', 'order_items', 'onsite_sales', 'faqs', 'music_tracks', 'page_music', 'qr_codes', 'qr_scans', 'drafts', 'versions', 'serve_signups', 'staff_seen'];
 
 export async function backup(env, prefix) {
   const out = [];

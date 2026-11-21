@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "test": "node --test test/*.test.js",
+    "test": "node --no-warnings --test test/*.test.js",
     "deploy": "wrangler deploy",
     "db:migrate:local": "wrangler d1 migrations apply ditl --local",
     "db:migrate:remote": "wrangler d1 migrations apply ditl --remote",
@@ -12,12 +12,14 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261117.1",
+    "@fontsource/archivo": "^5.3.0",
     "esbuild": "^0.28.2",
     "wrangler": "^4.164.0"
   },
   "dependencies": {
     "gsap": "^3.15.1",
     "jsqr": "^1.4.0",
+    "libphonenumber-js": "^1.13.17",
     "qrcode-generator": "^2.0.4"
   }
 }

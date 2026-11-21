@@ -10,7 +10,7 @@ if (drop.state === 'soldout' || drop.state === 'archived') view.append(stamp());
 trySceneThen(drop, view, () => {
   document.getElementById('poster').append(picture(drop.images.poster, { sizes: '(min-width:760px) 60vw, 100vw', max: 2400, eager: true }));
   const ttl = document.getElementById('ttl');
-  ttl.append(h('div.h', drop.copy.tagline ? drop.name : drop.name), drop.copy.tagline ? h('p.body', { style: { marginTop: '12px', maxWidth: '40ch' } }, drop.copy.tagline) : null);
+  ttl.append(h('div.h', { 'data-ac': '' }, drop.copy.tagline ? drop.name : drop.name), drop.copy.tagline ? h('p.body', { 'data-ac': '', style: { marginTop: '12px', maxWidth: '40ch' } }, drop.copy.tagline) : null);
   if (drop.images.detail) view.append(h('div', { style: { position: 'absolute', right: '24px', top: '24px', width: '28%', aspectRatio: '3/4', zIndex: 4, overflow: 'hidden' } }, picture(drop.images.detail, { sizes: '20vw', max: 960 })));
   const run = () => {
     const g = window.gsap;

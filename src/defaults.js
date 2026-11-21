@@ -1,7 +1,9 @@
 // Everything the studio can edit, with its default. Layout code reads only these keys,
 // so nothing an admin types can break a page. Defaults live in code; D1 holds overrides.
 
-const C = (group, label, def, max = 120, multiline = false) => ({ group, label, def, max, multiline });
+// group → which studio Pages-editor page the field lives on.
+const PAGE_OF = { event: 'ditl', home: 'ditl', register: 'register', pass: 'pass', shop: 'shop', ay: 'home', sun: 'home', serve: 'home', merch: 'home', foot: 'home', who: 'home', feat: 'home' };
+const C = (group, label, def, max = 120, multiline = false, extra = {}) => ({ group, page: PAGE_OF[group], label, def, max, multiline, ...extra });
 
 export const CONTENT = {
   // Event details
@@ -33,17 +35,44 @@ export const CONTENT = {
   'home.verse.text': C('home', 'verse', '“If we walk in the light, as he is in the light, we have fellowship with one another.”', 200, true),
   'home.verse.ref': C('home', 'verse reference', '1 john 1:7', 30),
   'home.faq.title': C('home', 'questions title', 'questions', 20),
-  'home.faq1.q': C('faq', 'question 1', 'lost my qr?', 50),
-  'home.faq1.a': C('faq', 'answer 1', 'Open your email, or use “lost my qr?” and we’ll send it again.', 200, true),
-  'home.faq2.q': C('faq', 'question 2', 'not from our church?', 50),
-  'home.faq2.a': C('faq', 'answer 2', 'Everyone’s welcome. Bring a friend too.', 200, true),
-  'home.faq3.q': C('faq', 'question 3', 'what do i bring?', 50),
-  'home.faq3.a': C('faq', 'answer 3', 'Just your QR pass on your phone.', 200, true),
-  'home.faq4.q': C('faq', 'question 4 (leave empty to hide)', '', 50),
-  'home.faq4.a': C('faq', 'answer 4', '', 200, true),
   'home.final.title': C('home', 'last slide title', 'you’re invited', 30),
   'home.final.cta': C('home', 'last slide button', 'register free', 24),
   'home.final.line': C('home', 'last slide small line', 'dwell in the light · 19.12.26 · 4pm · 4th floor', 70),
+  // Community home (/). Bracketed text is a placeholder for the team to replace in the studio.
+  'ay.featured.mode': C('feat', 'What the first screen shows', 'auto', 10, false, { choices: [['auto', 'The event until it’s over, then the message below'], ['event', 'The event (Dwell in the Light)'], ['message', 'The message below']] }),
+  'ay.featured.kicker': C('feat', 'Small line above the title', 'abbayouth xyz presents', 60),
+  'ay.featured.title': C('feat', 'Title', 'dwell in\nthe light', 60, true),
+  'ay.featured.meta': C('feat', 'Details next to the countdown', '19.12 · 4pm\n4th floor · free', 60, true),
+  'ay.featured.cta': C('feat', 'Button text', 'get your pass', 24),
+  'ay.featured.href': C('feat', 'Button link', '/ditl', 200, false, { link: true }),
+  'ay.featured.msg.title': C('feat', 'Message: title', 'see you\nthis sunday', 60, true),
+  'ay.featured.msg.line': C('feat', 'Message: line under the title', 'Teens and students in Pluit. Every week, all year.', 140, true),
+  'ay.featured.msg.cta': C('feat', 'Message: button text', 'plan your visit', 24),
+  'ay.featured.msg.href': C('feat', 'Message: button link', '#sundays', 200, false, { link: true }),
+  'ay.who.title': C('who', 'Who we are: title', 'a crowd,\nnot an audience.', 60, true),
+  'ay.who.body': C('who', 'Who we are: text', 'We’re AbbaYouth XYZ, teens and students in Pluit. [Two sentences on what a normal week looks like and who’s welcome.]', 320, true),
+  'ay.who.hint': C('who', 'Who we are: hint on the photo', 'move to light it up', 40),
+  'ay.sun.title': C('sun', 'Sundays: title', 'church,\nevery sunday.', 60, true),
+  'ay.sun.time': C('sun', 'Service time', '[time]', 20),
+  'ay.sun.body': C('sun', 'Sundays: text', 'Every week, all year. No sign-up, no dress code, just come. [venue name], 4th floor, [street], Pluit.', 320, true),
+  'ay.sun.address': C('sun', 'Address (footer)', '[venue name], 4th floor\n[street], Pluit', 120, true),
+  'ay.sun.maps': C('sun', 'Google Maps link', '', 300, false, { link: true }),
+  'ay.sun.wa': C('sun', 'WhatsApp number for first-timers', '+62 811-1388-770', 24),
+  'ay.sun.card': C('sun', 'Photo caption', 'a normal sunday', 40),
+  'ay.sun.flow1': C('sun', 'Sunday part 1', 'worship', 24),
+  'ay.sun.flow2': C('sun', 'Sunday part 2', 'a message', 24),
+  'ay.sun.flow3': C('sun', 'Sunday part 3', '[after]', 24),
+  'ay.serve.title': C('serve', 'Serve: title', 'serve\nwith us', 40, true),
+  'ay.serve.body': C('serve', 'Serve: text', 'Every Sunday is run by youth volunteers. Pick a team, sign up, and a team lead will message you.', 240, true),
+  'ay.serve.cta': C('serve', 'Serve: button', 'sign up to serve', 24),
+  'ay.merch.title': C('merch', 'Merch: title', 'wear the light', 40),
+  'ay.merch.body': C('merch', 'Merch: text', 'The first AbbaYouth drop. Every piece funds our mission trips.', 200, true),
+  'ay.merch.cta': C('merch', 'Merch: button', 'shop the drop', 24),
+  'ay.foot.blurb': C('foot', 'Footer: about line', 'Teens and students in Pluit, figuring out faith together.', 140, true),
+  'ay.foot.ig': C('foot', 'Instagram link', 'https://instagram.com/abbayouth.xyz', 200, false, { link: true }),
+  'ay.foot.yt': C('foot', 'YouTube link', '', 200, false, { link: true }),
+  'ay.foot.give': C('foot', 'Give link', '', 200, false, { link: true }),
+  'ay.foot.credit': C('foot', 'Footer: credit', 'built by josef', 40),
   // Register
   'register.intro': C('register', 'intro line', 'A few quick questions, one minute.', 80),
   'register.review.title': C('register', 'review title', 'all good?', 24),
@@ -83,7 +112,47 @@ export const SLOTS = {
   'singer-saints-jersey': { page: 'home', label: 'last year: tall right', w: 960 },
   'green-lit-crowd': { page: 'home', label: 'last year: bottom middle (also scanner background)', w: 960 },
   'wide-stage-crowd': { page: 'home', label: 'verse background (also register photo)', w: 2400 },
+  // community home (/)
+  'ay-featured': { page: 'ay', label: 'Home · first screen', w: 2400 },
+  'ay-who': { page: 'ay', label: 'Home · who we are (spotlight)', w: 2400 },
+  'ay-sunday': { page: 'ay', label: 'Home · Sundays', w: 1600 },
 };
+// The v1 event page slots carry page 'home' (their old name); the editor calls that page 'ditl'.
+export const SLOT_PAGE = (s) => (SLOTS[s]?.page === 'ay' ? 'home' : SLOTS[s]?.page === 'home' ? 'ditl' : 'everywhere');
+
+// Editable lists (draft → publish like text). Each item is plain data; media ids point at the library.
+export const LISTS = {
+  teams: {
+    page: 'home', label: 'Serving teams', min: 1, max: 6,
+    fields: { t: ['Team name', 30], need: ['Short line', 40], d: ['What you’d do', 160], c: ['Commitment', 60], media: ['Photo', 40], alt: ['Photo description', 140], pos: ['Photo focus', 12] },
+    def: [
+      { t: 'prophetic', need: 'worship · sound', d: 'sing, play an instrument, or run digital sound for worship.', c: '[rehearsal + sunday]', media: 'lib-dk6', alt: 'Two worship leaders in jerseys singing on stage', pos: '40% 40%' },
+      { t: 'GEM', need: 'guest experience', d: 'usher and welcome, the first faces people meet at the door.', c: '[commitment]', media: 'lib-dk7', alt: 'Friends lifting each other up in the crowd', pos: '50% 40%' },
+      { t: 'production', need: 'camera · recording', d: 'film and record services and events (Dokum).', c: '[commitment]', media: 'lib-dk3', alt: 'Volunteer running a laptop and mixer on stage', pos: '50% 30%' },
+      { t: 'creative & design', need: 'social · merch · posters', d: 'make the social posts, merch and posters.', c: '[commitment]', media: 'lib-dk5', alt: 'Volunteers filming the band beside the Christmas tree', pos: '30% 40%' },
+    ],
+  },
+  lookbook: {
+    page: 'home', label: 'Wear the light: model photos', min: 0, max: 12,
+    fields: { label: ['Name if no product is linked', 40], product: ['Product', 10], media: ['Photo', 40], alt: ['Photo description', 140], pos: ['Photo focus', 12] },
+    def: [
+      { label: 'light hoodie', product: '', media: 'lib-dk3', alt: '[model shot] A model wearing the light hoodie', pos: '50% 30%' },
+      { label: 'dwell tee', product: '', media: 'lib-dk6', alt: '[model shot] A model wearing the dwell tee', pos: '45% 40%' },
+      { label: 'light hoodie', product: '', media: 'lib-dk5', alt: '[model shot] A second light hoodie look', pos: '55% 40%' },
+      { label: '[third piece]', product: '', media: 'lib-dk7', alt: '[model shot] The third merch piece', pos: '50% 35%' },
+    ],
+  },
+};
+
+// Pages in the studio Pages editor, and which public path previews each one.
+export const PAGES = {
+  home: { label: 'Home', path: '/' },
+  ditl: { label: 'Dwell in the Light', path: '/ditl' },
+  register: { label: 'Register', path: '/register' },
+  pass: { label: 'Pass', path: '/ditl' },
+  shop: { label: 'Shop', path: '/shop' },
+};
+export const MUSIC_PAGES = ['home', 'ditl', 'register', 'pass', 'shop'];
 
 // Image slots each drop template offers (per drop: "drop:<slug>:<name>").
 export const TEMPLATES = {
@@ -140,6 +209,8 @@ export const SETTINGS = {
   bank_details: '',
   qris_media: '', // media id of the QRIS image
   reg_close: Date.UTC(2026, 11, 19, 16, 59, 59), // 19 Dec 2026 23:59:59 WIB
+  event_at: Date.UTC(2026, 11, 19, 9, 0, 0), // 19 Dec 2026 16:00 WIB: home countdown + "register · Nd" pill
+  music_on: false,
 };
 
 export const HEX = /^#[0-9a-fA-F]{6}$/;

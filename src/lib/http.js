@@ -18,7 +18,7 @@ export const CSP = [
   "img-src 'self' data: blob:",
   "font-src 'self'",
   "connect-src 'self'",
-  'frame-src https://challenges.cloudflare.com',
+  "frame-src 'self' https://challenges.cloudflare.com",
   "media-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -26,15 +26,17 @@ export const CSP = [
   "frame-ancestors 'none'",
 ].join('; ');
 
-export function secure(res, { html = false } = {}) {
+export function secure(res, { html = false, frame = false } = {}) {
   const r = new Response(res.body, res);
   const h = r.headers;
   h.set('X-Content-Type-Options', 'nosniff');
   h.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-  h.set('X-Frame-Options', 'DENY');
+  if (frame || h.get('X-Frame-Options') === 'SAMEORIGIN') h.set('X-Frame-Options', 'SAMEORIGIN');
+  else h.set('X-Frame-Options', 'DENY');
   h.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   h.set('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(), payment=()');
-  if (html || (h.get('Content-Type') || '').includes('text/html')) h.set('Content-Security-Policy', CSP);
+  const sameFrame = h.get('X-Frame-Options') === 'SAMEORIGIN';
+  if (html || (h.get('Content-Type') || '').includes('text/html')) h.set('Content-Security-Policy', sameFrame ? CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'") : CSP);
   return r;
 }
 

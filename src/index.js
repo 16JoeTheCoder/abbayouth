@@ -7,6 +7,9 @@ import * as shop from './routes/shop.js';
 import * as scan from './routes/scan.js';
 import * as studio from './routes/studio.js';
 import { serveImage, serveProof } from './routes/media.js';
+import * as site from './routes/site.js';
+import { draftConfig } from './routes/studio-v2.js';
+import { PAGES } from './defaults.js';
 import { scheduled } from './cron.js';
 
 const TOKEN = '([A-Za-z0-9-]{4,40}\\.[A-Za-z0-9_-]{22})';
@@ -21,6 +24,9 @@ const R = {
   orderApi: re(`/api/shop/order/${TOKEN}`),
   proofApi: re(`/api/shop/order/${TOKEN}/proof`),
   drop: re('/shop/([a-z0-9][a-z0-9-]{0,39})'),
+  q: re('/q/([^/]{1,40})'),
+  music: re('/music/([a-z0-9]{6,24})'),
+  preview: re('/studio/preview/(home|ditl|register|pass|shop)'),
 };
 
 async function route(req, env, ctx) {
@@ -47,6 +53,7 @@ async function route(req, env, ctx) {
     if (p === '/api/register' && m === 'POST') return ev.register(req, env, ctx);
     if (p === '/api/pass/resend' && m === 'POST') return ev.resend(req, env);
     if (p === '/api/lost' && m === 'POST') return ev.lost(req, env, ctx);
+    if (p === '/api/serve' && m === 'POST') return site.serveSubmit(req, env);
     if (p === '/api/shop/stock' && m === 'GET') return shop.stock(req, env);
     if (p === '/api/shop/checkout' && m === 'POST') return shop.checkout(req, env, ctx);
     if (p === '/api/shop/find' && m === 'POST') return shop.find(req, env, ctx);
@@ -68,14 +75,18 @@ async function route(req, env, ctx) {
 
   if (m !== 'GET' && m !== 'HEAD') return new Response('method not allowed', { status: 405 });
 
-  // ---- event pages
-  // TEMPORARY: until the AbbaYouth homepage exists, the bare domain shows the event
-  if (p === '/') return Response.redirect(new URL('/ditl', req.url).href, 302);
-  if (p === '/ditl') return page(env, req, '/_pages/home.html');
-  if (p === '/ditl/register') return ev.registerPage(req, env);
-  // old addresses; /register goes to the form (not the landing page) so every register button still works
-  if (p === '/event') return Response.redirect(new URL('/ditl', req.url).href, 302);
-  if (p === '/register') return Response.redirect(new URL('/ditl/register', req.url).href, 302);
+  // ---- community home + event pages
+  if (p === '/') return site.homePage(req, env);
+  if (p === '/ditl') return page(env, req, '/_pages/home.html', { music: 'ditl' });
+  if (p === '/register') return ev.registerPage(req, env);
+  // old addresses: the form lives at /register; the event page at /ditl
+  if (p === '/ditl/register') return Response.redirect(new URL('/register' + url.search, req.url).href, 301);
+  if (p === '/event' || p === '/home') return Response.redirect(new URL('/ditl', req.url).href, 301);
+  if (p === '/serve') return site.servePage(req, env);
+  if (p === '/sitemap.xml') return site.sitemap(env, req);
+  if (p === '/robots.txt') return site.robots(env, req);
+  if ((x = R.q.exec(p))) return site.qrRedirect(req, env, ctx, x[1].toLowerCase());
+  if ((x = R.music.exec(p))) return site.serveMusic(req, env, x[1]);
   if (p === '/lost') return ev.lostPage(req, env);
   if ((x = R.pass.exec(p))) return ev.passPage(req, env, x[1]);
   if ((x = R.ticket.exec(p))) return shop.ticketPage(req, env, x[1]);
@@ -89,6 +100,18 @@ async function route(req, env, ctx) {
   if ((x = R.drop.exec(p))) return shop.dropPage(req, env, x[1]);
 
   // ---- staff apps (Cloudflare Access in front; roles checked here and on every API call)
+  if ((x = R.preview.exec(p))) {
+    // Live preview of a page with its unpublished drafts, for the studio Pages editor (iframe).
+    const user = await identify(req, env);
+    const pg = x[1];
+    if (!can(user, pg === 'shop' ? 'shop' : 'site')) return page(env, req, '/_pages/no-access.html', { status: 403, data: { email: user?.email || null } });
+    const cfg = await draftConfig(env, pg);
+    if (pg === 'home') return site.homePage(req, env, { cfg, preview: true });
+    if (pg === 'register') return ev.registerPage(req, env, { cfg, preview: true });
+    if (pg === 'pass') return ev.passPreview(req, env, { cfg });
+    if (pg === 'shop') return shop.hubPage(req, env, { cfg, preview: true });
+    return page(env, req, '/_pages/home.html', { cfg, frame: true });
+  }
   if (p === '/studio/preview') {
     const user = await identify(req, env);
     if (!can(user, 'form')) return page(env, req, '/_pages/no-access.html', { status: 403, data: { email: user?.email || null } });

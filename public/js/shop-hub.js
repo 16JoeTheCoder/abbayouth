@@ -19,7 +19,7 @@ export function card(d, k, { small = false } = {}) {
   if (d.state === 'soldout' || small) box.append(stamp());
   const from = d.products.length ? Math.min(...d.products.map((p) => p.price)) : null;
   return h('a.card', { href: `/shop/${d.slug}` }, box,
-    h('div.meta', h('span', { style: { fontSize: '16px' } }, d.name), h('span.num.dim', { style: { fontSize: '15px' } }, small ? d.number || 'sold out' : from != null ? 'idr ' + from.toLocaleString('id-ID') : '')));
+    h('div.meta', h('span', { 'data-ac': '', style: { fontSize: '16px' } }, d.name), h('span.num.dim', { style: { fontSize: '15px' } }, small ? d.number || 'sold out' : from != null ? 'idr ' + from.toLocaleString('id-ID') : '')));
 }
 
 const feat = document.getElementById('featured');
@@ -35,7 +35,7 @@ if (feat) {
       h('div.burst', { 'aria-hidden': 'true', style: { left: '46%', top: '6%', width: '46%', height: '88%', opacity: '.9' } }),
       h('div.leak', { 'aria-hidden': 'true', style: { left: '-10%', bottom: '-30%', width: '50%', height: '80%', opacity: '.35' } }),
       h('div.art', picture(mainImg(featured), { sizes: '(min-width:760px) 36vw, 100vw', max: 1600, eager: true })),
-      h('div.copy', featured.is_sample ? h('span.sample', 'sample') : null, h('h1.h', featured.name), h('p.body', featured.copy.tagline || featured.copy.body || ''), ctas),
+      h('div.copy', featured.is_sample ? h('span.sample', 'sample') : null, h('h1.h', { 'data-ac': '' }, featured.name), h('p.body', { 'data-ac': '' }, featured.copy.tagline || featured.copy.body || ''), ctas),
     );
     if (next) {
       const tick = () => {

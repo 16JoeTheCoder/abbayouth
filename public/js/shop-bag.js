@@ -28,7 +28,7 @@ function renderLines() {
       renderLines();
     };
     linesEl.append(h('div.line',
-      h('div', h('div.t', l.name), h('div.dim', { style: { fontSize: '14px', marginTop: '4px' } }, `size ${l.label} · ${idr(l.price)}`),
+      h('div', h('div.t', { 'data-ac': '' }, l.name), h('div.dim', { style: { fontSize: '14px', marginTop: '4px' } }, `size ${l.label} · ${idr(l.price)}`),
         h('div.qtyc', h('button.icon', { type: 'button', 'aria-label': `one less ${l.name} ${l.label}`, onclick: () => set(l.qty - 1) }, '−'), h('output', { 'aria-live': 'polite' }, String(l.qty)), h('button.icon', { type: 'button', 'aria-label': `one more ${l.name} ${l.label}`, onclick: () => set(l.qty + 1) }, '+'))),
       h('div.num', { style: { textAlign: 'right' } }, idr(l.price * l.qty), h('div', h('button', { type: 'button', class: 'dim', style: { background: 'none', border: 0, textDecoration: 'underline', cursor: 'pointer', minHeight: '44px', fontSize: '14px' }, onclick: () => set(0) }, 'remove')))));
   }

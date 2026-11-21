@@ -13,7 +13,9 @@ const prog = $('#prog');
 const count = $('#count');
 const backBtn = $('#back');
 const homeLink = $('#home');
-const KEY = (D.preview ? 'ditl.preview.' : 'ditl.reg.') + (D.version || 0);
+const SERVE = D.kind === 'serve'; // /serve reuses this engine for the serve sign-up form
+const KEY = (SERVE ? 'ay.serve.' : D.preview ? 'ditl.preview.' : 'ditl.reg.') + (D.version || 0);
+const HOME = SERVE ? '/#serve' : '/ditl';
 
 const arrow = () => {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -46,8 +48,20 @@ function closed() {
   prog.hidden = true;
   count.hidden = true;
   main.replaceChildren(
-    h('div.closed', h('h1.q.bz.burn', T.closedT), h('p.hint', T.closedB), h('a.next', { href: '/ditl' }, 'back to home', arrow())),
+    h('div.closed', h('h1.q.bz.burn', T.closedT), h('p.hint', T.closedB), h('a.next', { href: HOME }, 'back to home', arrow())),
   );
+}
+
+// /serve?team=gem: pick the team they came from (matches an option whose label starts with it).
+function preselect(def) {
+  if (!SERVE || !D.team) return {};
+  const slug = (x) => String(x).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  for (const q of def.questions) {
+    if (q.type !== 'single' || q.id !== 'team') continue;
+    const o = (q.options || []).find((x) => slug(x.value) === D.team || slug(x.label).startsWith(D.team));
+    if (o) return { [q.id]: o.value };
+  }
+  return {};
 }
 
 function start() {
@@ -57,7 +71,7 @@ function start() {
     saved = JSON.parse(sessionStorage.getItem(KEY) || '{}');
   } catch {}
   const st = {
-    answers: prune(def, saved.answers || {}),
+    answers: prune(def, { ...preselect(def), ...(saved.answers || {}) }),
     at: typeof saved.at === 'string' ? saved.at : null, // question id, or 'review'
     editing: null, // { id, before }
     filling: false, // after an edit opened new required questions
@@ -241,10 +255,14 @@ function start() {
       }
       st.busy = true;
       btn.disabled = true;
-      btn.firstChild.textContent = 'registering…';
+      btn.firstChild.textContent = SERVE ? 'sending…' : 'registering…';
       err.textContent = '';
       try {
-        const r = await api('/api/register', { method: 'POST', body: { answers: st.answers, consent: true, turnstile: token } });
+        const r = await api(SERVE ? '/api/serve' : '/api/register', { method: 'POST', body: { answers: st.answers, consent: true, turnstile: token } });
+        if (SERVE) {
+          sessionStorage.removeItem(KEY);
+          return thanks();
+        }
         if (r.already) return already();
         sessionStorage.removeItem(KEY);
         location.href = r.pass;
@@ -265,6 +283,13 @@ function start() {
         btn.firstChild.textContent = T.submit;
       }
     }
+  }
+
+  function thanks() {
+    prog.hidden = true;
+    count.hidden = true;
+    main.replaceChildren(h('h1.q.bz.burn', { tabindex: '-1', id: 'qh' }, T.doneT || 'you’re on the list'), h('p.hint', T.doneB || 'A team lead will message you on WhatsApp this week.'), h('a.next', { href: '/' }, 'back to home', arrow()));
+    $('#qh').focus();
   }
 
   function already() {

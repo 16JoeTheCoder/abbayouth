@@ -101,13 +101,13 @@ export function productPanel(drop, root, { onProduct } = {}) {
     root.replaceChildren();
     if (drop.is_sample) root.append(h('span.sample', 'sample drop, not for sale'));
     if (!p) {
-      root.append(h('h1.h.h1', drop.name), h('p.body', 'Products are coming soon.'));
+      root.append(h('h1.h.h1', { 'data-ac': '' }, drop.name), h('p.body', 'Products are coming soon.'));
       return;
     }
     if (products.length > 1)
       root.append(h('div.tabs', { role: 'group', 'aria-label': 'products' }, products.map((x, k) => h('button.sz', { type: 'button', 'aria-pressed': String(k === pi), onclick: () => { pi = k; vi = null; render(); onProduct?.(k); } }, x.name))));
     root.append(
-      h('div', h('h1.h.h1', p.name), h('div.dim', { style: { marginTop: '14px', fontSize: '15px' } }, [drop.number, p.subtitle].filter(Boolean).join(' · '))),
+      h('div', h('h1.h.h1', { 'data-ac': '' }, p.name), h('div.dim', { style: { marginTop: '14px', fontSize: '15px' } }, [drop.number, p.subtitle].filter(Boolean).join(' · '))),
       h('div.num', { style: { fontSize: '20px' } }, idr(p.price)),
     );
     if (!upcoming) {
@@ -146,7 +146,7 @@ export function productPanel(drop, root, { onProduct } = {}) {
       root.append(add);
     }
     root.append(msg);
-    if (p.description) root.append(h('p.body', { style: { margin: 0, maxWidth: '46ch' } }, p.description));
+    if (p.description) root.append(h('p.body', { 'data-ac': '', style: { margin: 0, maxWidth: '46ch' } }, p.description));
     const facts = [['pickup', copy('pickup', 'at church, after payment is approved')], ['payment', copy('payment', 'qris or bank transfer')], ...(drop.copy.facts || []).map((f) => [f.k, f.v])];
     root.append(h('dl.facts', facts.map(([k, v]) => h('div', h('dt', k), h('dd', v)))));
     if (D.manager) root.append(h('a.dim', { href: `https://wa.me/${D.manager}?text=${encodeURIComponent(`hi! a question about ${drop.name} (${p.name})`)}`, rel: 'noopener', target: '_blank', style: { fontSize: '14px' } }, 'questions? message the shop manager'));

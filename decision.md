@@ -37,3 +37,25 @@ Settled before the build (full detail in docs/):
 - **Form rollback** to an older version keeps questions added since as *retired*, so their answers stay readable and the rollback always works.
 - **Payment proof files** are kept in R2 (not deleted on reject/expiry) as a record; they're private and only reachable through 10-minute signed links.
 - **Reserved drop link names**: `bag`, `archive`, `find`, `order` can't be used (the shop uses them).
+
+## v2: community home + studio rework (2026-11-21)
+
+- **Branch.** Built on `v2-community-studio` as the brief asked; one PR into `main`, not merged by me.
+- **No interview for PRODUCT.md.** The design skill normally asks you questions first; your build prompt and docs already answered them, so I wrote `PRODUCT.md` and `DESIGN.md` from them.
+- **Palette.** Your global note (ink / paper / fire) still loses to the pinned boards, as in v1: the home uses the board's black + cream + event yellow, the studio uses the board's light/dark tokens.
+- **Fonts.** Archivo for the light studio comes from `@fontsource/archivo` (self-hosted). Same font as Google Fonts, but no CDN: your house rule says so and the site's security policy blocks Google Fonts anyway. Helvetica World Regular is cut down to Latin (21 KB). The web licence question for Helvetica World is still open.
+- **Pill on the spine.** The board switches the pill by section; your prompt says "register · Nd until the event, then this sunday". I followed the prompt: it's date-based.
+- **What gets drafts.** Words, FAQ and the two home lists (serving teams, lookbook) go through draft → publish → undo. Photos, music, colours and QR codes still change straight away (they were already safe and instant, and an extra step there would slow the team down). Every one of those is logged in Activity.
+- **Undo = a new version.** Undo and Restore never delete history; they publish the old values as a new version, so you can undo an undo.
+- **FAQ lives on the Dwell in the Light page.** The old faq1–4 text moved into rows (your edits kept, empty ones skipped). The old values stay in the database untouched.
+- **Featured.** Three choices in Pages › Home: the event until the evening is over (event start + 8 hours) then a message (default), always the event, or always the message.
+- **Serve sign-up** reuses the registration form engine and page at `/serve`, restyled cream/ink. Sign-ups show under Registrations › Serve sign-ups with "Mark contacted". The team picked on the home page is pre-selected.
+- **Lookbook frames** show live price and "N left" only when linked to a product in a live (or sold-out) drop; otherwise just the name, so a draft drop never leaks.
+- **Door-scanner role and search.** Door-only accounts still can't open the studio at all (same as v1), so search answers 403 for them. Shop managers search orders/drops but never see registrations.
+- **One role per person** in People & roles (a dropdown). Old accounts with two roles show both as a locked chip until someone changes them.
+- **Purge** moved to Settings › Data and now needs you to type `DELETE` (was `DELETE ALL`). It still deletes **all** registrations and still only works within 15 minutes of downloading the full export. The board said "older than 6 months"; I kept "all", because your 6-month rule is "export, then purge everything", and a partial delete would leave data behind.
+- **Phone numbers.** libphonenumber-js "min" metadata (≈180 KB, only loaded by the register/serve pages and the studio). Numbers already stored by v1 still match lookups. Old published forms (no country settings) behave as "Indonesia, any country allowed".
+- **QR scans** store time, phone/tablet/desktop and country only. No IP, no browser string.
+- **Images** stay WebP from the existing resize pipeline (no AVIF): every browser your visitors use reads WebP, and AVIF would double the resize work.
+- **Music** only plays after a tap. If a visitor turned sound on before, it resumes on their first tap or key on the next page (never by itself).
+- **Animation library.** GSAP stays the project's one library (shop drops). The home needs none: CSS plus one small rAF loop for the spotlight.

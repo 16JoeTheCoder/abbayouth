@@ -32,11 +32,11 @@ async function shopData(env) {
   return { drops, live, upcoming, archived };
 }
 
-export async function hubPage(req, env) {
+export async function hubPage(req, env, { cfg, preview = false } = {}) {
   const { live, upcoming, archived } = await shopData(env);
-  const cfg = await config(env);
+  cfg = cfg || (await config(env));
   const f = (d) => withImages(d, cfg);
-  return page(env, req, '/_pages/shop.html', { cfg, data: { live: live.map(f), upcoming: upcoming.map(f), archived: archived.slice(0, 8).map(f) } });
+  return page(env, req, '/_pages/shop.html', { cfg, music: 'shop', frame: preview, data: { live: live.map(f), upcoming: upcoming.map(f), archived: archived.slice(0, 8).map(f) } });
 }
 
 export async function archivePage(req, env) {

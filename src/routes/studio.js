@@ -4,7 +4,7 @@ import { json, body, fail, str, int, has } from '../lib/http.js';
 import { can } from '../lib/auth.js';
 import { config, putKv, audit, publishedForm, bust } from '../lib/store.js';
 import { CONTENT, SLOTS, THEME, SECTIONS, SETTINGS, TEMPLATES, HEX, IMAGE_WIDTHS } from '../defaults.js';
-import { validateDefinition, normalizeEmail, normalizePhone, checkAll, live } from '../../public/js/shared/form.js';
+import { validateDefinition, normalizeEmail, normalizePhone, checkAll, live, DEFAULT_SERVE_FORM } from '../../public/js/shared/form.js';
 import { toCsv, localTime, parseCsv, localDate } from '../../public/js/shared/csv.js';
 import { attendeeCsv, attendeeFilename } from '../../public/js/shared/export.js';
 import { MAX_LIVE, available } from '../../public/js/shared/stock.js';
@@ -12,6 +12,8 @@ import { loadDrops, orderItems, releaseStatements, settleStatements, isConstrain
 import { signUrl, signToken } from '../lib/sign.js';
 import { ticketEmail, rejectedEmail } from '../lib/email.js';
 import { upload, listMedia } from './media.js';
+import { handleV2 } from './studio-v2.js';
+import { LISTS, PAGES } from '../defaults.js';
 
 const need = (user, cap) => {
   if (!can(user, cap)) fail(403, 'your account can’t do that');
@@ -33,15 +35,19 @@ export async function handle(req, env, ctx, user, path) {
   if (a === 'bootstrap') {
     need(user, 'studio');
     const cfg = await config(env, true);
+    ctx.waitUntil(env.DB.prepare('INSERT INTO staff_seen (email, at) VALUES (?, ?) ON CONFLICT(email) DO UPDATE SET at = excluded.at').bind(user.email, Date.now()).run().catch(() => {}));
     return json({
       email: user.email,
       roles: user.roles,
       caps: caps(user),
-      registry: { content: CONTENT, slots: SLOTS, theme: THEME, sections: SECTIONS, templates: TEMPLATES, widths: IMAGE_WIDTHS },
+      registry: { content: CONTENT, slots: SLOTS, theme: THEME, sections: SECTIONS, templates: TEMPLATES, widths: IMAGE_WIDTHS, lists: LISTS, pages: PAGES },
       config: cfg,
       media: await listMedia(env),
     });
   }
+
+  const v2 = await handleV2(req, env, ctx, user, a, seg.slice(1));
+  if (v2) return v2;
 
   // ---- content / theme / sections / slots / media
   if (a === 'content' && m === 'PUT') {
@@ -163,7 +169,7 @@ export async function handle(req, env, ctx, user, path) {
 
 // ===================================================================== attendees
 async function formVersions(env) {
-  const { results } = await env.DB.prepare('SELECT id, status, definition FROM form_versions ORDER BY id').all();
+  const { results } = await env.DB.prepare("SELECT id, status, definition FROM form_versions WHERE form = 'register' ORDER BY id").all();
   return results.map((r) => ({ id: r.id, status: r.status, def: JSON.parse(r.definition) }));
 }
 
@@ -230,7 +236,7 @@ async function attendees(req, env, user, seg) {
 async function purge(req, env, user) {
   need(user, 'purge');
   const v = await body(req);
-  if (v.confirm !== 'DELETE ALL') fail(400, 'type DELETE ALL to confirm');
+  if (v.confirm !== 'DELETE') fail(400, 'type DELETE to confirm');
   const since = Date.now() - 15 * 60 * 1000;
   const ex = await env.DB.prepare("SELECT id FROM audit WHERE action = 'attendees.export_full' AND actor = ? AND at > ? LIMIT 1").bind(user.email, since).first();
   if (!ex) fail(409, 'download the full export first (in the last 15 minutes), then purge');
@@ -241,58 +247,62 @@ async function purge(req, env, user) {
 }
 
 // ===================================================================== form builder
+const FORMS = ['register', 'serve'];
 async function form(req, env, user, seg) {
   need(user, 'form');
   const m = req.method;
   const [what] = seg;
+  const F = new URL(req.url).searchParams.get('form') || 'register';
+  if (!FORMS.includes(F)) fail(404, 'unknown form');
   if (!what && m === 'GET') {
-    const { results } = await env.DB.prepare('SELECT id, status, definition, note, created_at, created_by, published_at FROM form_versions ORDER BY id DESC LIMIT 50').all();
+    const { results } = await env.DB.prepare('SELECT id, status, definition, note, created_at, created_by, published_at FROM form_versions WHERE form = ? ORDER BY id DESC LIMIT 50').bind(F).all();
     const rows = results.map((r) => ({ ...r, definition: JSON.parse(r.definition) }));
-    return json({ draft: rows.find((r) => r.status === 'draft') || null, published: rows.find((r) => r.status === 'published') || null, history: rows.filter((r) => r.status !== 'draft') });
+    const published = rows.find((r) => r.status === 'published') || (F === 'serve' ? { id: 0, status: 'published', definition: DEFAULT_SERVE_FORM } : null);
+    return json({ form: F, draft: rows.find((r) => r.status === 'draft') || null, published, history: rows.filter((r) => r.status !== 'draft') });
   }
   if (what === 'draft' && m === 'PUT') {
     const v = await body(req, 128 * 1024);
     const def = cleanDef(v.definition);
-    const errors = await defErrors(env, def);
+    const errors = await defErrors(env, def, F);
     if (errors.length) fail(400, errors[0], { errors });
     const now = Date.now();
-    const d = await env.DB.prepare("SELECT id FROM form_versions WHERE status = 'draft'").first();
+    const d = await env.DB.prepare("SELECT id FROM form_versions WHERE status = 'draft' AND form = ?").bind(F).first();
     if (d) await env.DB.prepare('UPDATE form_versions SET definition = ?, created_at = ?, created_by = ? WHERE id = ?').bind(JSON.stringify(def), now, user.email, d.id).run();
-    else await env.DB.prepare("INSERT INTO form_versions (status, definition, created_at, created_by) VALUES ('draft', ?, ?, ?)").bind(JSON.stringify(def), now, user.email).run();
+    else await env.DB.prepare("INSERT INTO form_versions (status, definition, created_at, created_by, form) VALUES ('draft', ?, ?, ?, ?)").bind(JSON.stringify(def), now, user.email, F).run();
     return json({ ok: true });
   }
   if (what === 'draft' && m === 'DELETE') {
-    await env.DB.prepare("DELETE FROM form_versions WHERE status = 'draft'").run();
+    await env.DB.prepare("DELETE FROM form_versions WHERE status = 'draft' AND form = ?").bind(F).run();
     return json({ ok: true });
   }
   if (what === 'publish' && m === 'POST') {
     const v = await body(req);
-    const d = await env.DB.prepare("SELECT id, definition FROM form_versions WHERE status = 'draft'").first();
+    const d = await env.DB.prepare("SELECT id, definition FROM form_versions WHERE status = 'draft' AND form = ?").bind(F).first();
     if (!d) fail(409, 'there is no draft to publish');
-    const errors = await defErrors(env, JSON.parse(d.definition));
+    const errors = await defErrors(env, JSON.parse(d.definition), F);
     if (errors.length) fail(400, errors[0], { errors });
     const now = Date.now();
     await env.DB.batch([
-      env.DB.prepare("UPDATE form_versions SET status = 'superseded' WHERE status = 'published'"),
+      env.DB.prepare("UPDATE form_versions SET status = 'superseded' WHERE status = 'published' AND form = ?").bind(F),
       env.DB.prepare("UPDATE form_versions SET status = 'published', published_at = ?, note = ? WHERE id = ?").bind(now, str(v.note, 140) || null, d.id),
     ]);
-    await audit(env, user.email, 'form.publish', d.id);
+    await audit(env, user.email, 'form.publish', d.id, { form: F });
     return json({ ok: true, id: d.id });
   }
   if (what === 'rollback' && m === 'POST') {
     const v = await body(req);
-    const src = await env.DB.prepare("SELECT id, definition FROM form_versions WHERE id = ? AND status != 'draft'").bind(int(v.id, { min: 1 })).first();
+    const src = await env.DB.prepare("SELECT id, definition FROM form_versions WHERE id = ? AND status != 'draft' AND form = ?").bind(int(v.id, { min: 1 }), F).first();
     if (!src) fail(404, 'version not found');
     const def = JSON.parse(src.definition);
     // Questions added after that version are kept as retired, so their answers stay readable.
-    const pub = await publishedForm(env);
+    const pub = await publishedForm(env, F);
     for (const q of pub?.def.questions || []) if (!def.questions.some((x) => x.id === q.id)) def.questions.push(q.core ? q : { ...q, retired: true });
-    const errors = await defErrors(env, def);
+    const errors = await defErrors(env, def, F);
     if (errors.length) fail(400, 'that version can’t be restored: ' + errors[0]);
     const now = Date.now();
     await env.DB.batch([
-      env.DB.prepare("UPDATE form_versions SET status = 'superseded' WHERE status = 'published'"),
-      env.DB.prepare("INSERT INTO form_versions (status, definition, note, created_at, created_by, published_at) VALUES ('published', ?, ?, ?, ?, ?)").bind(JSON.stringify(def), `restored from version ${src.id}`, now, user.email, now),
+      env.DB.prepare("UPDATE form_versions SET status = 'superseded' WHERE status = 'published' AND form = ?").bind(F),
+      env.DB.prepare("INSERT INTO form_versions (status, definition, note, created_at, created_by, published_at, form) VALUES ('published', ?, ?, ?, ?, ?, ?)").bind(JSON.stringify(def), `restored from version ${src.id}`, now, user.email, now, F),
     ]);
     await audit(env, user.email, 'form.rollback', src.id);
     return json({ ok: true });
@@ -300,7 +310,7 @@ async function form(req, env, user, seg) {
   fail(404, 'not found');
 }
 
-const QKEYS = ['id', 'type', 'label', 'hint', 'placeholder', 'required', 'minLength', 'minDigits', 'inputmode', 'enterkeyhint', 'autocomplete', 'options', 'other', 'core', 'when', 'labelBy', 'retired'];
+const QKEYS = ['id', 'type', 'label', 'hint', 'placeholder', 'required', 'minLength', 'minDigits', 'inputmode', 'enterkeyhint', 'autocomplete', 'options', 'other', 'core', 'when', 'labelBy', 'retired', 'default_country', 'allowed_countries'];
 const INPUTMODES = ['', 'text', 'email', 'tel', 'numeric', 'decimal', 'url', 'search', 'none'];
 const ENTERKEYS = ['', 'next', 'done', 'go', 'enter', 'send', 'search', 'previous'];
 const AUTOCOMPLETE = /^[a-z -]{0,40}$/;
@@ -333,6 +343,12 @@ function cleanDef(def) {
       if (!o.labelBy.q) delete o.labelBy;
     }
     if (o.core && !['name', 'email', 'whatsapp'].includes(o.core)) delete o.core;
+    if (o.type !== 'phone') delete o.default_country, delete o.allowed_countries;
+    else {
+      o.default_country = /^[A-Z]{2}$/.test(String(o.default_country)) ? o.default_country : 'ID';
+      o.allowed_countries = Array.isArray(o.allowed_countries) ? o.allowed_countries.slice(0, 50).map((c) => str(c, 2)).filter((c) => /^[A-Z]{2}$/.test(c)) : 'any';
+      if (Array.isArray(o.allowed_countries) && !o.allowed_countries.length) o.allowed_countries = 'any';
+    }
     for (const k of Object.keys(o)) if (o[k] === undefined || o[k] === '') delete o[k];
     o.required = !!q?.required;
     return o;
@@ -341,9 +357,9 @@ function cleanDef(def) {
 }
 
 // Ids that were ever used keep their meaning: a question id can't be reused for a different type.
-async function defErrors(env, def) {
+async function defErrors(env, def, F = 'register') {
   const errs = validateDefinition(def);
-  const pub = await publishedForm(env);
+  const pub = await publishedForm(env, F);
   if (pub) {
     const old = new Map(pub.def.questions.map((q) => [q.id, q]));
     for (const q of def.questions) {
@@ -741,10 +757,10 @@ async function settings(req, env, user) {
     else if (k === 'qris_media') {
       val = str(x, 40);
       if (val && !(await env.DB.prepare('SELECT id FROM media WHERE id = ?').bind(val).first())) fail(400, 'that QRIS image is missing');
-    } else if (k === 'reg_close') {
+    } else if (k === 'reg_close' || k === 'event_at') {
       val = ts(x);
-      if (!val) fail(400, 'pick a closing date and time');
-    }
+      if (!val) fail(400, 'pick a date and time');
+    } else continue; // music_on has its own endpoint (studio › photos & music)
     await putKv(env, 'set:' + k, val, user.email);
     await audit(env, user.email, 'settings.edit', k);
   }
@@ -754,7 +770,7 @@ async function settings(req, env, user) {
 async function roles(req, env, user) {
   need(user, 'roles');
   if (req.method === 'GET') {
-    const { results } = await env.DB.prepare('SELECT email, role, added_at, added_by FROM roles ORDER BY email, role').all();
+    const { results } = await env.DB.prepare('SELECT r.email, r.role, r.added_at, r.added_by, s.at AS last_seen FROM roles r LEFT JOIN staff_seen s ON s.email = r.email ORDER BY r.email, r.role').all();
     return json({ roles: results, canManage: user.has('creator') ? ['creator', 'admin', 'shop_manager', 'registration'] : ['shop_manager', 'registration'] });
   }
   const v = await body(req);
@@ -764,6 +780,29 @@ async function roles(req, env, user) {
   if (!['creator', 'admin', 'shop_manager', 'registration'].includes(role)) fail(400, 'unknown role');
   // Creator manages admins and creators; admins manage shop_manager and registration only.
   if ((role === 'admin' || role === 'creator') && !user.roles.includes('creator')) fail(403, 'only the creator can change admins');
+  if (v.set) {
+    // One role per person (People & roles). The creator row is locked.
+    if (role === 'creator') fail(400, 'the creator role can’t be given here');
+    const cur = (await env.DB.prepare('SELECT role FROM roles WHERE email = ?').bind(email).all()).results.map((r) => r.role);
+    if (cur.includes('creator')) fail(409, 'the creator’s access can’t be changed');
+    if (cur.includes('admin') && !user.roles.includes('creator')) fail(403, 'only the creator can change admins');
+    if (email === user.email) fail(409, 'you can’t change your own role');
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM roles WHERE email = ? AND role != 'creator'").bind(email),
+      env.DB.prepare('INSERT INTO roles (email, role, added_at, added_by) VALUES (?, ?, ?, ?)').bind(email, role, Date.now(), user.email),
+    ]);
+    await audit(env, user.email, 'role.set', email, { role, was: cur });
+    return json({ ok: true });
+  }
+  if (v.remove_all) {
+    const cur = (await env.DB.prepare('SELECT role FROM roles WHERE email = ?').bind(email).all()).results.map((r) => r.role);
+    if (cur.includes('creator')) fail(409, 'the creator’s access can’t be removed');
+    if (cur.includes('admin') && !user.roles.includes('creator')) fail(403, 'only the creator can remove admins');
+    if (email === user.email) fail(409, 'you can’t remove yourself');
+    await env.DB.prepare('DELETE FROM roles WHERE email = ?').bind(email).run();
+    await audit(env, user.email, 'role.remove_all', email, { was: cur });
+    return json({ ok: true });
+  }
   if (v.on) {
     await env.DB.prepare('INSERT OR IGNORE INTO roles (email, role, added_at, added_by) VALUES (?, ?, ?, ?)').bind(email, role, Date.now(), user.email).run();
   } else {
