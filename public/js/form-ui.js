@@ -1,6 +1,16 @@
 // Renders one question (any type) in the register style, and reads its value back.
 import { h } from './lib.js';
 import { optionsOf, isChoice, otherKey, OTHER } from './shared/form.js';
+import { AsYouType, COMMON, getCountries, getCountryCallingCode, countryName, DEFAULT_COUNTRY } from './shared/phone.js';
+import { parsePhoneNumberFromString } from '../vendor/phone.mjs';
+
+// Countries for the phone picker: the allowed list, or common ones first then A–Z.
+function phoneCountries(q) {
+  const allowed = Array.isArray(q.allowed_countries) && q.allowed_countries.length ? q.allowed_countries : null;
+  if (allowed) return allowed;
+  const all = getCountries();
+  return [...COMMON.filter((c) => all.includes(c)), ...all.filter((c) => !COMMON.includes(c)).sort((a, b) => countryName(a).localeCompare(countryName(b)))];
+}
 
 const ARROW = '<path d="M5 12h14M13 6l6 6-6 6"/>';
 const TICK = '<path d="M4 12.5l5 5L20 6.5"/>';
@@ -83,6 +93,39 @@ export function renderQuestion(q, { label, answers, err, onPick, onEnter }) {
       if (!multi) wrap.dispatchEvent(new CustomEvent('needbutton', { detail: sel.has(OTHER) }));
     };
     focus = () => (buttons.find((b) => b.getAttribute('aria-pressed') === 'true') || buttons[0]).focus();
+  } else if (q.type === 'phone') {
+    // Country picker + as-you-type formatting. A leading 0 is read as the picked country;
+    // typing + and a code switches the picker by itself. Checked when they press continue.
+    const list = phoneCountries(q);
+    const def = list.includes(q.default_country) ? q.default_country : list.includes(DEFAULT_COUNTRY) ? DEFAULT_COUNTRY : list[0];
+    const saved = parsePhoneNumberFromString(String(answers[q.id] || ''));
+    const start = saved?.country && list.includes(saved.country) ? saved.country : def;
+    const cc = h('select.in.cc', { 'aria-label': 'country code', autocomplete: 'tel-country-code' }, list.map((c) => h('option', { value: c, selected: c === start }, `${c} +${getCountryCallingCode(c)}`)));
+    const el = h('input.in', { id, type: 'tel', inputmode: 'tel', autocomplete: 'tel', 'aria-labelledby': id + '-h', 'aria-describedby': describedBy, placeholder: q.placeholder || '', maxlength: 24, onkeydown: enter, enterkeyhint: q.enterkeyhint || 'next', 'aria-invalid': err ? 'true' : null });
+    el.value = saved ? (saved.country === start ? saved.formatNational() : saved.formatInternational()) : String(answers[q.id] || '');
+    el.addEventListener('input', (e) => {
+      if (errEl.textContent) {
+        errEl.textContent = '';
+        el.removeAttribute('aria-invalid');
+      }
+      const v = el.value;
+      if (v.trim().startsWith('+')) {
+        const t = new AsYouType();
+        const out = t.input(v);
+        const c = t.getCountry();
+        if (c && list.includes(c) && cc.value !== c) cc.value = c;
+        if (e.inputType !== 'deleteContentBackward' && el.selectionStart === v.length) el.value = out;
+      } else if (e.inputType !== 'deleteContentBackward' && el.selectionStart === v.length) {
+        el.value = new AsYouType(cc.value).input(v);
+      }
+    });
+    cc.addEventListener('change', () => el.focus());
+    wrap.append(h('div', { style: { marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '8px' } }, h('div.phone-row', cc, el), errEl));
+    wrap._cc = cc;
+    focus = () => {
+      el.focus();
+      el.scrollIntoView({ block: 'nearest' });
+    };
   } else {
     const long = q.type === 'longtext';
     const attrs = {
@@ -118,6 +161,13 @@ export function collect(q, wrap) {
     const sel = [...wrap._sel];
     const other = wrap._other.value;
     return { value: q.type === 'multi' ? sel : sel[0] || '', other };
+  }
+  if (q.type === 'phone') {
+    const raw = wrap.querySelector('input').value.trim();
+    if (!raw) return { value: '' };
+    // Read with the picked country; the engine then checks it (and the server checks it again).
+    const p = parsePhoneNumberFromString(raw.startsWith('00') ? '+' + raw.slice(2).replace(/\D/g, '') : raw, wrap._cc?.value || DEFAULT_COUNTRY);
+    return { value: p ? p.number : raw };
   }
   return { value: wrap.querySelector('input,textarea').value };
 }

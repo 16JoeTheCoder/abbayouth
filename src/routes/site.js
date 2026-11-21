@@ -167,7 +167,7 @@ export async function serveForm(env) {
 export async function servePage(req, env) {
   const form = await serveForm(env);
   const team = new URL(req.url).searchParams.get('team') || '';
-  return page(env, req, '/_pages/serve.html', { music: 'home', data: { open: true, form: form.def, version: 's' + (form.id || 0), sitekey: env.TURNSTILE_SITEKEY || '', team: /^[a-z0-9_-]{1,40}$/.test(team) ? team : '' } });
+  return page(env, req, '/_pages/serve.html', { music: 'home', data: { kind: 'serve', open: true, form: form.def, version: 's' + (form.id || 0), sitekey: env.TURNSTILE_SITEKEY || '', team: /^[a-z0-9_-]{1,40}$/.test(team) ? team : '' } });
 }
 
 export async function serveSubmit(req, env) {

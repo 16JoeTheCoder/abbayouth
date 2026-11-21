@@ -1,0 +1,20 @@
+/* /serve: the form engine in the community-home palette (cream + ink, Helvetica World). */
+.serve-page{--ground:#F4EDE1;--lemon:#16120E;--lime:#16120E;--grape:#DDD2C0;--lavender:#3B332B;--olive:#6E6255;--placeholder:#A89C8C;--err:#A3241B;--glowc:transparent;--shc:transparent;--display:"Helvetica World","Helvetica Neue",Helvetica,Arial,sans-serif;--violet:transparent;background:#F4EDE1;color:#16120E}
+.serve-page .q{font-size:clamp(34px,7vw,52px);letter-spacing:-.05em;line-height:.92}
+.serve-page .bz{letter-spacing:-.05em}
+.serve-page .next{background:#FFFC00;color:#000;box-shadow:none}
+.serve-page .next:hover{background:#DFF459}
+.serve-page .opt{background:transparent;border:2px solid #16120E;color:#16120E;font-size:24px;min-height:64px}
+.serve-page .opt[aria-pressed="true"]{background:#16120E;color:#FFD27A}
+.serve-page .in{color:#16120E;border-bottom-color:#16120E}
+.serve-page .in:focus{border-bottom-color:#16120E;box-shadow:0 4px 0 -1px #FFD27A}
+.serve-page .consent input{background:#F4EDE1;border-color:#16120E}
+.serve-page .consent input:checked::after{border-color:#16120E}
+.serve-page .phone-row .cc option{background:#F4EDE1;color:#16120E}
+.serve-page .phone-row .cc{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2316120E' stroke-width='3'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")}
+.serve-page :focus-visible{outline-color:#16120E}
+.serve-page .reg-photo .shade{background:linear-gradient(180deg,rgba(22,18,14,.25) 0,rgba(22,18,14,0) 35%,rgba(22,18,14,.85) 92%)}
+.sv-logo{position:absolute;left:40px;top:32px}
+.sv-logo img{width:64px;height:64px}
+.reg-photo .ttl .sv-t{font-size:clamp(56px,6vw,92px);line-height:.86;letter-spacing:-.06em;color:#F4EDE1;white-space:pre-line}
+.reg-photo .ttl .sv-s{font-size:19px;line-height:1.4;letter-spacing:-.01em;color:#F4EDE1;max-width:42ch;text-transform:none}

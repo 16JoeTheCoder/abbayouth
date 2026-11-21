@@ -23,6 +23,7 @@ export function checkPhone(raw, { country = DEFAULT_COUNTRY, allowed = 'any' } =
     const len = p.nationalNumber.length;
     return { e164: '', country: p.country || null, error: len < 7 ? 'that number looks too short, check the digits' : 'that number doesn’t have the right number of digits' };
   }
+  if (!p.isValid() && p.nationalNumber.length < 8) return { e164: '', country: p.country || null, error: 'that number looks too short, check the digits' };
   if (!p.isValid()) return { e164: '', country: p.country || null, error: `that isn’t a valid ${p.country ? countryName(p.country) + ' ' : ''}number` };
   const list = Array.isArray(allowed) ? allowed.filter((x) => /^[A-Z]{2}$/.test(x)) : [];
   if (list.length && !list.includes(p.country)) return { e164: p.number, country: p.country, error: `only ${list.map(countryName).join(', ')} numbers can be used` };
