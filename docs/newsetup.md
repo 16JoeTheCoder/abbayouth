@@ -1,75 +1,143 @@
-# newsetup.md: changes since the first deploy (as of 21 Nov 2026)
+# newsetup.md: v2 changes since the first deploy (updated 21 Nov 2026, branch `v2-community-studio`)
 
-**For the deployment agent.** The site is already live on abbayouthpluit.com. Apply only the deltas below; do not redo the first-time setup. `setup.md` stays the full start-to-finish guide, so when you finish, fold every change here into it, so a fresh setup from zero still works. Specs: `docs/studio-rework.md`, `docs/build-prompt-v2.md` and the boards in `design/v2/`.
+**For the deployment agent.** The site is already live on abbayouthpluit.com. Apply only the deltas below; do not redo the first-time setup. `setup.md` is the full start-to-finish guide and already includes everything here. Specs: `docs/build-prompt-v2.md`, `docs/studio-rework.md`, `design/v2/`.
 
-## 1. Domain and route rework (DITL moves off the home page)
-| Route | Now |
-|---|---|
-| `/` | New AbbaYouth community home (`design/v2/home/AYHome2.dc.html`). Sections: featured (studio-set, DITL for now), who we are, Sundays, serve, wear the light (merch), then the footer and an elastic wordmark. |
-| `/ditl` | The DITL event page (the old home content). |
-| `/register` | Unchanged. Add `/ditl/register` as a 301 redirect to `/register`. |
-| `/p/<id>.<hmac>` | **Unchanged. Never move it: these QR passes are already issued.** |
-| `/q/<slug>` | New short links for QR codes (section 5). |
-| `/shop`, `/studio`, `/scan` | Unchanged paths. |
+Every command runs in **Windows PowerShell, in the repo folder**, unless it says otherwise. "Dashboard" = https://dash.cloudflare.com, "Zero Trust" = https://one.dash.cloudflare.com.
 
-- Any old link to the event anchors on `/` (`/#register` and similar) redirects to `/ditl`.
-- Update the sitemap, the canonical tags, and the OG image for both `/` and `/ditl`.
+## 0. Summary of the code changes
+
+| Area | What changed | Files |
+|---|---|---|
+| Routes | `/` = new community home; `/ditl` = event page; `/register` = form (`/ditl/register` → 301); `/event`, `/home` → 301 `/ditl`; `/serve` = serve sign-up; `/q/<slug>` = QR short links (302); `/music/<id>` = audio; `/sitemap.xml`, `/robots.txt`; `/studio/preview/<page>` = draft preview. **`/p/<id>.<hmac>` unchanged.** Old `/#register`-style anchors are redirected to `/ditl#…` by the home page script. | `src/index.js`, `src/routes/site.js`, `public/js/ay.js` |
+| Home | Board `AYHome2`: featured (studio-set), who we are (spotlight), Sundays, serve, wear the light (lookbook with live stock), footer, elastic wordmark; desktop spine, phone bottom bar, muted music button. | `public/_pages/ay.html`, `public/css/home.css`, `public/js/ay.js`, `public/js/music.js` |
+| Studio | Rebuilt to `design/v2/studio/*`: light/dark, collapsible groups, phone drawer, Ctrl/Cmd+K search (server-filtered by role), dashboard, Pages editor with drafts → publish → undo + version history + live preview, Photos & music, QR codes, Orders, Drops & stock, combined Sales, People & roles, Activity, Settings. | `public/_pages/studio.html`, `public/css/studio.css`, `public/js/studio/*`, `src/routes/studio-v2.js` |
+| Phone numbers | libphonenumber-js (min metadata, vendored to `public/vendor/phone.mjs`). Register field: country picker (default ID), as-you-type, `0…` = default country, `+code` switches; stored E.164; checked on the server. Admin text auto-links phones (wa.me), emails, URLs. | `public/js/shared/phone.js`, `public/js/shared/autolink.js`, `public/js/form-ui.js`, `src/render.js` |
+| Case | Admin-entered text keeps its capitals (`[data-c]`, FAQ, form labels, product names). UI chrome stays lowercase. | `public/css/event.css`, `public/css/shop.css` |
+| Fonts | Archivo 400–700 self-hosted from `@fontsource/archivo` (no Google Fonts CDN; the CSP blocks it anyway). Helvetica World Regular subset to woff2. | `public/fonts/` |
+| Brand | Official logo and sample QR copied unchanged to `public/assets/brand/`. OG images in `public/assets/og/`. | |
+
+## 1. Before you start
+
+```powershell
+git fetch origin
+git checkout main
+git pull
+npm install
+npm test
+```
+
+`npm test` must show `# fail 0` (48 tests). If the PR is not merged yet, check out `v2-community-studio` instead of `main`.
+
+Back up first (Time Travel covers 30 days, but take a named bookmark anyway):
+
+```powershell
+npx wrangler d1 time-travel info ditl
+```
+
+Write down the bookmark it prints: that is the rollback point.
 
 ## 2. Login: Google via Cloudflare Access (no Firebase)
-Decision: keep Cloudflare Access as the login layer and add Google as an identity provider. No code changes: the app already reads the verified email from the Access JWT and maps it to roles in D1.
-1. **Google Cloud console:** create an OAuth client (web). Set the redirect URI to `https://<team-name>.cloudflareaccess.com/cdn-cgi/access/callback`.
-2. **Cloudflare dashboard › Zero Trust › Settings › Authentication:** add Google using that client ID and secret. Keep one-time PIN as a fallback.
-3. **Access application for `/studio*` and `/scan*`:** use an Allow policy with Include = Login method Google (and OTP). Anyone with Google can sign in, but **only people with a role in D1 get past the "no access" page.** People & roles writes only to D1, so removing someone takes effect on their next request.
-4. **Seats:** the Zero Trust free plan allows 50 users. Turn on seat expiry for inactive users so stray sign-ins don't use up seats.
-   - Optional hardening later: sync role emails into the Access policy through the Cloudflare API.
 
-## 3. D1 migrations (new tables)
-- `faqs` (id, page, position, question, answer, visible, updated_at). Migrate the old faq1–4 content keys into rows.
-- `music_tracks` (id, r2_key, name, bytes, duration_s, created_by, created_at), `page_music` (page, track_id, volume, loop), and the setting `music_on`.
-- `qr_codes` (id, slug UNIQUE, label, target, created_by, created_at, archived_at) and `qr_scans` (id, qr_id, at, device_class, country). **Store no IP addresses and no personal data.**
-- `drafts` (entity, key, value_json, author, updated_at) and `versions` (entity, key, value_json, author, published_at), for the publish bar and Undo in the studio.
-- The form definition's phone question gains `default_country` (ID) and `allowed_countries` (any / list).
+No code change: the Worker already verifies the Access JWT and maps the email to roles in D1.
+
+1. **Google Cloud console** (https://console.cloud.google.com) → APIs & Services → Credentials → Create credentials → OAuth client ID → Web application.
+   - Authorised JavaScript origin: `https://<team-name>.cloudflareaccess.com`
+   - Authorised redirect URI: `https://<team-name>.cloudflareaccess.com/cdn-cgi/access/callback`
+   - OAuth consent screen: External, app name "AbbaYouth Studio", scopes `openid`, `email`, `profile`. Publish the app (testing mode limits sign-ins to listed test users).
+2. **Zero Trust → Settings → Authentication → Login methods → Add new → Google.** Paste the client ID and secret. Test it. Keep **One-time PIN** as a fallback.
+3. **Zero Trust → Access → Applications → `abbayouthpluit staff` → Policies.** The policy is Allow with Include = **Login Methods: Google** and **Login Methods: One-time PIN** (replacing "Everyone"). Under the application's Login methods, tick Google and One-time PIN. Keep these paths on the application: `studio`, `studio/*`, `scan`, `api/studio/*`, `api/scan/*`. (`studio/preview/*` is covered by `studio/*`.)
+4. **Seats:** Zero Trust → Settings → Account → **Seat expiration**: inactive after 1 month (free plan: 50 seats).
+5. Only emails with a role in D1 get past the "no access" page. People & roles writes only to D1, so removing someone takes effect on their next request.
+
+API token scopes the agent needs for this (if done by API): Account → **Access: Apps and Policies: Edit**, **Access: Organizations, Identity Providers, and Groups: Edit**.
+
+## 3. D1 migration (one new file)
+
+`migrations/0002_v2.sql` (additive; no table loses a row or column):
+- `faqs` + the old `c:home.faq1..4` keys copied into rows (studio edits kept, the empty 4th skipped). The old kv rows stay as they were (harmless).
+- `music_tracks`, `page_music` (+ setting `set:music_on`, default off).
+- `qr_codes` (+ sample `/q/p01` → `/ditl`), `qr_scans` (time, device class, country only; **no IP, no personal data**).
+- `drafts`, `versions` (publish bar, Undo, version history).
+- `form_versions.form` column (`register` default; `serve` for the serve sign-up form), `serve_signups`.
+- `staff_seen` (People & roles "last signed in").
+
+```powershell
+npx wrangler d1 migrations apply ditl --remote
+```
+
+Then seed the new rows (safe to re-run; never overwrites):
+
+```powershell
+node scripts/build-seed.mjs
+npx wrangler d1 execute ditl --remote --file seed/seed.sql
+```
+
+This adds the 7 v2 photos (`lib-dk1` … `lib-dk7`) to the media table, the home photo slots (`ay-featured`, `ay-who`, `ay-sunday`) and the default serve sign-up form.
 
 ## 4. R2
-- Media bucket, new prefix `music/`.
-- Accept only `audio/mpeg` and `audio/mp4`, up to 8 MB. The server enforces this; the UI warns above 5 MB.
-- Serve with long cache headers and range requests.
+
+Upload only the new photos (they are in `media-library/` now):
+
+```powershell
+node scripts/upload-library.mjs --only dk
+```
+
+New prefix `music/` in the same bucket (`ditl-media`), written by the studio. The server accepts only `audio/mpeg` and `audio/mp4` (checked by magic bytes), up to 8 MB; the UI warns over 5 MB. `/music/<id>` serves with `Cache-Control: public, max-age=31536000, immutable` and HTTP range requests (206). Nothing to create: the prefix appears on the first upload.
+
+Prefixes in `ditl-media` after v2: `orig/`, `var/`, `proofs/`, `backups/`, **`music/`**.
 
 ## 5. QR codes
-- `GET /q/:slug` returns a **302** to `target` (not 301, so the destination can change after printing). Log the scan with `ctx.waitUntil` so the redirect isn't slowed down. An unknown or archived slug redirects to `/`.
-- Generate codes as SVG at error-correction level **H**, with the official mark (the circle and heartbeat from `design/v2/brand/abbayouth-pluit-logo.svg`; its text is too small at this size) in the centre, covering 20% or less of the area. Print the short link under the code. Sample: `design/v2/brand/qr-p01.svg`.
-- Each printed placement gets its own slug, so scans count per poster.
-- Studio › Website › QR codes: list (label, short link, destination, scans, last scan), create and edit, download SVG or PNG.
-- **Official logo:** `design/v2/brand/abbayouth-pluit-logo.svg`. Copy it to `public/assets/brand/`. Use it exactly; never redraw or reword it.
 
-## 6. Site-wide behaviour
-- **Case preserved:** remove `text-transform: lowercase` from all admin-editable content.
-- **Auto-link phone numbers in admin text to WhatsApp** (`https://wa.me/<digits>`), plus emails and URLs. Use `libphonenumber-js` (min metadata) `findNumbersInText` with default country ID.
-- **Phone input on the registration form:**
-  - Country picker, defaulting to ID.
-  - As-you-type formatting.
-  - A number starting with `0` is read as the default country; `+code` switches country automatically.
-  - Validate when the visitor presses continue, with a specific error message. Store as E.164. Validate on the server too.
-- **Music on the public site:** muted by default, with a visible sound button on the spine. Remember the visitor's choice in localStorage. Never autoplay with sound.
+- `GET /q/:slug` → **302** to the target (never 301, so the destination can change after printing). The scan is logged with `ctx.waitUntil`, so the redirect is not slowed. Unknown or archived slug → `/`. A target that isn't a same-site path or https link → `/`.
+- SVG at error-correction **H**, the official circle + heartbeat in the centre (≤ 20% of the code area; tested), the short link printed underneath. PNG is drawn from the SVG in the browser at 1600 px.
+- Studio › Website › QR codes. One slug per printed placement.
 
-## 7. Studio rework
-Build to `docs/studio-rework.md` and the `design/v2/studio/` boards:
-- light and dark themes;
-- five navigation groups and every tab;
-- the all-in-one search, role-filtered through `GET /api/studio/search`;
-- the Shopify-style Orders and Drops & stock screens, and the combined Sales page;
-- the publish bar with Undo;
-- no visible scrollbars, plus a scroll-progress line.
+## 6. Settings and vars
 
-## 8. Smoke tests to add
-- `/` loads the new home; `/ditl` shows the event; an old `/p/...` pass still verifies; `/ditl/register` redirects.
-- A Google sign-in with no role shows "no access". Adding a role grants access on refresh; removing it revokes access on the next request.
-- `/q/p01` redirects and the scan count goes up. Changing the target changes the redirect without a reprint.
-- The phone field turns `0812…` into +62 and switches on `+65…`; a short number shows an error and the server rejects it.
-- A FAQ answer containing a number renders a working wa.me link, with capitals kept.
-- Studio search for an order number opens that order. A door-scanner-only role sees no orders or people in search results.
+No new secrets. No new wrangler vars. `wrangler.jsonc` change: `/assets/*` is served as static files (`run_worker_first` exclusion).
 
-## 9. setup.md requirements
-- Keep it start-to-finish. Include sections 1–8 above, the API token scopes for Access (Zero Trust: Access apps and policies edit), and the Google OAuth steps.
-- The house rule is that every SETUP.md covers agentic deployment for **both Cloudflare and Firebase**. This repo uses no Firebase, so add a short Firebase section that says so, and outline what a switch to Firebase Auth would need: token verification in the Worker with `jose`; an allowlist at sign-in would need the paid Blaze plan.
-- The coding agent must finish with a plain-text summary of the context and a ready-to-paste prompt for the deployment agent.
+New studio settings (Team › Settings): `event_at` (home countdown, default 19 Dec 2026 16:00 WIB). Music on/off lives in Website › Photos & music.
+
+## 7. Deploy
+
+```powershell
+npx wrangler deploy
+```
+
+## 8. Smoke tests (after deploy)
+
+Browser, signed out:
+- [ ] `https://abbayouthpluit.com/` shows the new home (featured countdown, spine on desktop, bottom bar on a phone).
+- [ ] `/ditl` shows the event page; its FAQ still has the old questions.
+- [ ] An old pass link `/p/…` (from your inbox) still opens and its QR still scans valid at `/scan`.
+- [ ] `/ditl/register` → 301 → `/register`. `/#register` ends on `/ditl#register`.
+- [ ] `/q/p01` → `/ditl`; in the studio the scan count went up by one. Change its target to `/shop`, open `/q/p01` again → `/shop`. Change it back.
+- [ ] Register with `0812…` → the review shows `+62…`; type `+65 9123 4567` → the picker switches to SG; a short number shows "that number looks too short"; the server rejects it too (try `curl` with `"whatsapp":"0812"` → 400).
+- [ ] Studio › Pages › Dwell in the Light: add a FAQ answer "Call +62 811-1388-770", Publish. On `/ditl` it's a working wa.me link and the capitals are kept. Then Undo.
+
+Studio:
+- [ ] A Google sign-in with no role → "not on the team list yet". Add the role in People & roles → refresh → in. Remove it → next click → out.
+- [ ] Search an order number (XYZ-…) → Enter opens that order.
+- [ ] Sign in as a door-scanner-only account: `/studio` refuses; `GET /api/studio/search?q=a` returns 403 (no people, no orders).
+- [ ] Both themes (switch top right) and a phone (drawer, cards).
+
+## 9. Rollback
+
+Code (instant):
+
+```powershell
+npx wrangler deployments list
+npx wrangler rollback
+```
+
+v1 code ignores the new tables, so the database can stay. Only if the database itself must go back:
+
+```powershell
+npx wrangler d1 time-travel restore ditl --bookmark <bookmark from step 1>
+```
+
+(Restoring loses registrations/orders made after the bookmark: export first from the studio.) Revert Access to the old policy (Include: Everyone) only if Google sign-in breaks; One-time PIN keeps working either way.
+
+## 10. Firebase
+
+Not used. Login is Cloudflare Access (Google + one-time PIN); data is D1/R2. See `setup.md` §16 for what a switch to Firebase Auth would need.

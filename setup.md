@@ -8,14 +8,19 @@ One Cloudflare Worker named `abbayouthpluit` that serves:
 
 | Path | What |
 |---|---|
-| `/`, `/register`, `/p/<token>`, `/lost` | event site (Dwell in the Light, 19.12.26) |
+| `/` | community home (AbbaYouth XYZ): featured, who we are, Sundays, serve, wear the light |
+| `/ditl`, `/register`, `/p/<token>`, `/lost` | event site (Dwell in the Light, 19.12.26). `/ditl/register` → 301 `/register`; `/event` → 301 `/ditl`. **`/p/…` never moves.** |
+| `/serve` | serve sign-up (form engine, community look) |
+| `/q/<slug>` | QR short links, 302 to a destination set in the studio |
+| `/music/<id>` | site music (R2 `music/`), range requests, long cache |
+| `/sitemap.xml`, `/robots.txt` | search engines |
 | `/shop`, `/shop/<drop>`, `/shop/bag`, `/shop/order/<token>`, `/o/<token>`, `/shop/find`, `/shop/archive` | shop |
 | `/scan` | XYZ Scanner App (behind Access) |
-| `/studio` | studio, the team's admin (behind Access) |
+| `/studio`, `/studio/preview/<page>` | studio, the team's admin, and its draft preview (behind Access) |
 | `/api/*` | JSON API |
 | `/img/<id>/<w>.webp` | photos, resized once and cached in R2 |
 
-Bindings (all in `wrangler.jsonc`): D1 `DB` → database `ditl`; R2 `MEDIA` → bucket `ditl-media` (photos, private payment proofs, backups); `IMAGES` (Cloudflare Images binding, server-side resizing); `EMAIL` (Email Sending); `RL_PUBLIC`, `RL_STRICT`, `RL_SCAN` (Workers Rate Limiting); `ASSETS` (static files in `public/`). Cron: `*/5 * * * *` (release expired stock holds, abuse alerts, sold-out/archive refresh, final event backup after registration closes) and `0 19 * * *` (= 02:00 WIB nightly backup).
+Bindings (all in `wrangler.jsonc`): D1 `DB` → database `ditl`; R2 `MEDIA` → bucket `ditl-media` (prefixes `orig/` + `var/` photos, `proofs/` private payment proofs, `backups/`, `music/` site music); `IMAGES` (Cloudflare Images binding, server-side resizing); `EMAIL` (Email Sending); `RL_PUBLIC`, `RL_STRICT`, `RL_SCAN` (Workers Rate Limiting); `ASSETS` (static files in `public/`). Cron: `*/5 * * * *` (release expired stock holds, abuse alerts, sold-out/archive refresh, final event backup after registration closes) and `0 19 * * *` (= 02:00 WIB nightly backup).
 
 Plan: Workers Paid ($5/month) on the account. Cloudflare Images must be enabled on the account (the free Images allowance of 5,000 unique transformations/month is plenty: each photo is resized at most 4 times, ever, and stored in R2).
 
@@ -31,7 +36,7 @@ node scripts/vendor.mjs
 npm test
 ```
 
-`npm test` must show `fail 0`.
+`npm test` must show `fail 0` (48 tests). `vendor.mjs` also builds `public/vendor/phone.mjs` (libphonenumber-js, min metadata), which both the Worker and the browser use.
 
 ## 2. API token (for a deployment agent or CI)
 
@@ -130,33 +135,29 @@ The first command adds the SPF and DKIM records to the zone. The second shows th
 
 The binding is `"send_email": [{ "name": "EMAIL" }]` in `wrangler.jsonc` (already there).
 
-## 8. Cloudflare Access (staff login)
+## 8. Cloudflare Access (staff login: Google + one-time PIN)
 
 Dashboard → Zero Trust (first time: choose a team name, e.g. `abbayouth`, Free plan). Note the team domain, e.g. `abbayouth.cloudflareaccess.com`.
 
-8a. Login method: Zero Trust → Settings → Authentication → Login methods → **One-time PIN** (add it if not listed).
+8a. **Google as a login method.**
+1. Google Cloud console (https://console.cloud.google.com), any project owned by the church account → APIs & Services → OAuth consent screen: External, app name "AbbaYouth Studio", scopes `openid`, `email`, `profile`, then **Publish app**.
+2. Credentials → Create credentials → OAuth client ID → Web application. Authorised JavaScript origin `https://<team>.cloudflareaccess.com`; authorised redirect URI `https://<team>.cloudflareaccess.com/cdn-cgi/access/callback`. Copy the client ID and secret.
+3. Zero Trust → Settings → Authentication → Login methods → Add new → **Google**: paste both, save, **Test**.
+4. Also add **One-time PIN** (fallback for people without Google).
 
 8b. Application: Zero Trust → Access → Applications → Add → **Self-hosted**:
 - Name: `abbayouthpluit staff`
 - Session duration: 24 hours
-- Public hostnames (add one row per path, domain `abbayouthpluit.com`):
-  - path `studio`
-  - path `studio/*`
-  - path `scan`
-  - path `api/studio/*`
-  - path `api/scan/*`
-- Identity providers: One-time PIN (and "Instant auth" on, so people go straight to the PIN screen).
+- Public hostnames (one row per path, domain `abbayouthpluit.com`): `studio`, `studio/*`, `scan`, `api/studio/*`, `api/scan/*`
+- Login methods: **Google** and **One-time PIN**.
 
-8c. Policy on that application:
-- Name: `team emails`
-- Action: Allow
-- Include: **Emails ending in** is too wide for Gmail users, so use **Everyone**. The app itself decides access: any email that signs in but has no role in the studio sees a polite "not on the team list yet" page and every API call returns 403. Roles are added in the studio (Roles page) by the creator/admins, so nobody has to touch Access when the team changes.
+8c. Policy on that application: name `signed-in people`, Action **Allow**, Include **Login Methods: Google** and **Login Methods: One-time PIN**. Anyone can sign in, but the app decides access: an email without a role in D1 sees "not on the team list yet" and every API call returns 403. People & roles in the studio writes only to D1, so adding or removing someone never needs the Access dashboard, and removal takes effect on their next request.
 
-8d. Copy the application's **Application Audience (AUD) Tag** (Application → Overview) into `wrangler.jsonc` → `vars.ACCESS_AUD`, and the team domain into `vars.ACCESS_TEAM_DOMAIN` (e.g. `abbayouth.cloudflareaccess.com`, no https).
+8d. **Seats:** Zero Trust → Settings → Account → Seat expiration: 1 month of inactivity (the free plan has 50 seats; stray sign-ins would otherwise use them up). Optional later hardening: sync the role emails into the policy with the Cloudflare API.
+
+8e. Copy the application's **Application Audience (AUD) Tag** into `wrangler.jsonc` → `vars.ACCESS_AUD`, and the team domain into `vars.ACCESS_TEAM_DOMAIN` (no https).
 
 The Worker verifies the `Cf-Access-Jwt-Assertion` header against `https://<team>/cdn-cgi/access/certs` (RS256, audience, issuer, expiry) on every staff request and reads only the verified email. It never trusts an email sent by the browser.
-
-**Adding Google later (no code change):** Zero Trust → Settings → Authentication → Login methods → Add new → Google, follow the on-screen OAuth steps, then tick Google on the `abbayouthpluit staff` application next to One-time PIN. People sign in with Google using the same email that has a role.
 
 ## 9. Database: migrations and seed
 
@@ -166,13 +167,15 @@ node scripts/build-seed.mjs
 npx wrangler d1 execute ditl --remote --file seed/seed.sql
 ```
 
+Migrations: `0001_init.sql` (v1 schema) and `0002_v2.sql` (FAQ rows, music, QR codes + scans, drafts + versions, serve sign-ups, staff last-seen; also the sample QR `/q/p01` → `/ditl` and the old FAQ text moved into rows). Both are additive.
+
 The seed is safe to run again (it never overwrites). It creates:
 - the creator role for `josefyang.official@gmail.com`
-- the default registration form (published version 1)
-- 32 media-library rows and the default photo for each home slot (`two-friends` uses `close 17.jpg` as a stand-in, see decision.md)
+- the default registration form and the default serve sign-up form
+- 39 media-library rows (32 v1 photos + `dk1`–`dk7` from the v2 boards) and the default photo for each slot, including the home slots `ay-featured`, `ay-who`, `ay-sunday` (`two-friends` uses `close 17.jpg` as a stand-in, see decision.md)
 - one **sample** drop (`/shop/sample-dwell-hoodie`), left as a **draft** so it never goes live by accident
 
-Then upload the library photos to R2 (about 32 files, ~95 MB; takes a few minutes):
+Then upload the library photos to R2 (39 files, ~95 MB; takes a few minutes; `--only dk` uploads just the v2 photos):
 
 ```powershell
 node scripts/upload-library.mjs
@@ -188,14 +191,23 @@ npx wrangler deploy
 
 Expect the output to list the bindings from section 0 and the two custom domains. First deploy of the custom domain can take a few minutes for the certificate.
 
-Then sign in at https://abbayouthpluit.com/studio as `josefyang.official@gmail.com` and open **settings**: set the alert email, shop manager WhatsApp, bank details, QRIS image. Check registration close time (default 19 Dec 2026 23:59 WIB).
+Then sign in at https://abbayouthpluit.com/studio as `josefyang.official@gmail.com` (Google) and open **Team › Settings**: set the alert email, shop manager WhatsApp, bank details, QRIS image. Check the event start (default 19 Dec 2026 16:00 WIB) and registration close (23:59 WIB). Then **Website › Pages › Home**: replace every `[bracketed]` placeholder (service time, venue, street, commitments, model shots) and Publish.
 
 ## 11. Smoke test (after every deploy that matters)
 
 Use a phone and a laptop. Tick each:
 
+Home (v2)
+- [ ] `https://abbayouthpluit.com/` shows the community home: countdown, spine on desktop (ticks fill as you scroll, turns cream on cream sections), bottom bar on a phone; the spotlight follows the mouse; the lookbook drifts and pauses on hover; extra scroll at the very bottom lifts the wordmark and it springs back.
+- [ ] `/#register` lands on `/ditl#register`; `/ditl/register` → 301 → `/register`.
+- [ ] `/q/p01` → `/ditl` and Studio › QR codes shows one more scan. Change the target → the same printed code goes to the new place.
+- [ ] Studio › Pages: edit a field → preview updates; Publish → live; Undo → back. A FAQ answer with `+62 811-1388-770` becomes a wa.me link, capitals kept.
+- [ ] Studio search (Ctrl K): an order number opens that order. A door-scanner-only account can't open the studio and `/api/studio/search` returns 403.
+- [ ] A Google sign-in without a role → "not on the team list yet"; add the role → refresh → in; remove it → next click → out.
+
 Event
-- [ ] `https://abbayouthpluit.com` loads; desktop scrolls sideways, phone vertically; photos show.
+- [ ] `https://abbayouthpluit.com/ditl` loads; desktop scrolls sideways, phone vertically; photos show.
+- [ ] Phone field: `0812…` is stored as `+62…`; `+65 9123 4567` switches the picker to SG; a short number shows a specific error and the server refuses it.
 - [ ] Register with a real inbox you control → lands on the pass page with a QR and 5-digit code.
 - [ ] Pass email arrives (check spam) with the QR image and "open your pass" link; the link reopens the pass.
 - [ ] Register again with the same email → "you're already registered" + resend works.
@@ -272,7 +284,11 @@ npx wrangler rollback
 | Symptom | Fix |
 |---|---|
 | Deploy says the custom domain conflicts with an existing record | Delete the old A/AAAA/CNAME for that hostname in DNS (step 5), deploy again. |
-| `/studio` shows "not on the team list yet" | The email has no role. Creator adds it in studio → roles. Check the spelling (lowercase). |
+| `/studio` shows "not on the team list yet" | The email has no role. Creator adds it in Team › People & roles. Check the spelling (lowercase) and that they signed in with that same Google account. |
+| Google sign-in says "access blocked" / "app not verified" | The OAuth consent screen is still in Testing: publish it (8a), or add the person as a test user. |
+| `/q/<slug>` always goes to the home page | The code is archived or the slug is wrong (Studio › QR codes). |
+| Music doesn't play | It's off (Photos & music › Music on the site), the page has no track, or the visitor hasn't tapped the sound button (browsers never autoplay with sound). |
+| Studio preview pane is blank | The preview iframe needs `/studio/preview/*` to stay behind the same Access app (covered by `studio/*`). |
 | `/studio` shows "please sign in again" or API returns 401 | `ACCESS_AUD` or `ACCESS_TEAM_DOMAIN` in `wrangler.jsonc` is wrong, or the API paths are missing from the Access app (step 8b). Redeploy after fixing vars. |
 | Staff page loads without asking for a PIN | The path is missing from the Access application. Add it. The app still refuses data without a valid Access token. |
 | "the check didn't pass" on every form | Turnstile site key/secret mismatch, or the widget hostname isn't `abbayouthpluit.com`. |
@@ -283,3 +299,15 @@ npx wrangler rollback
 | "at most 5 drops can be live or scheduled" | Archive or unpublish a drop first. |
 | Someone can't order: "orders are paused" | They had 3 unpaid orders in 24h. It lifts by itself after 24h; the shop manager can sell on site meanwhile. |
 | QR codes stopped working | `PASS_SECRET` changed. Put the original back (`wrangler secret put PASS_SECRET`) and redeploy. |
+
+
+## 16. Firebase (not used)
+
+House rule: every setup guide covers agentic deployment for both Cloudflare and Firebase. **This project uses no Firebase.** Login is Cloudflare Access (Google + one-time PIN), data is D1, files are R2, and there is nothing to deploy to Firebase. Do not create a Firebase project for it.
+
+What a switch to Firebase Auth would need, if it is ever wanted:
+1. A Firebase project with Google sign-in enabled; the Firebase web SDK on `/studio` and `/scan` to sign in and get an ID token.
+2. The Worker verifying that ID token on every staff request instead of the Access JWT: RS256 against Google's public keys (`https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com`), audience = project id, issuer = `https://securetoken.google.com/<project-id>`, using `jose` (`createRemoteJWKSet` + `jwtVerify`). Replace `verifyAccessJwt` in `src/lib/auth.js`; the D1 role check stays as it is.
+3. Removing the Access application (or keeping it as an outer layer).
+4. An allowlist enforced at sign-in time (blocking functions) needs the paid **Blaze** plan; without it, keep the D1 role check as the only gate (which is how it works today with Access).
+5. Agentic deployment would then add `firebase deploy --only hosting` only if pages moved to Firebase Hosting; the Worker deploy (`npx wrangler deploy`) is unchanged.
