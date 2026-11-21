@@ -1,16 +1,31 @@
-// Transactional email via the Email Sending binding (env.EMAIL). Every user value is escaped.
+// Transactional email via the Resend HTTP API (env.RESEND_API_KEY). Every user value is escaped.
 import { escapeHtml as e } from './http.js';
 import { qrPng } from './qr.js';
 import { idr } from '../../public/js/shared/stock.js';
 
+const b64 = (u8) => {
+  let s = '';
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(s);
+};
+
 export async function sendMail(env, msg) {
-  const from = { email: env.MAIL_FROM || 'noreply@abbayouthpluit.com', name: 'AbbaYouth XYZ' };
-  if (!env.EMAIL) {
+  const from = `AbbaYouth XYZ <${env.MAIL_FROM || 'noreply@abbayouthpluit.com'}>`;
+  if (!env.RESEND_API_KEY) {
     console.log('[email:dev]', msg.to, msg.subject);
     return true;
   }
   try {
-    await env.EMAIL.send({ from, ...msg });
+    const body = { from, to: [msg.to], subject: msg.subject, html: msg.html, text: msg.text };
+    if (msg.attachments) {
+      body.attachments = msg.attachments.map((a) => ({ filename: a.filename, content: b64(a.content), content_type: a.type, content_id: a.contentId }));
+    }
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error(res.status + ' ' + (await res.text()).slice(0, 200));
     return true;
   } catch (err) {
     console.error('email failed', msg.subject, err && err.message);

@@ -19,11 +19,10 @@
     "run_worker_first": ["/*", "!/css/*", "!/js/*", "!/fonts/*", "!/vendor/*", "!/favicon.svg", "!/scenes/*", "!/assets/*"]
   },
   "d1_databases": [
-    { "binding": "DB", "database_name": "ditl", "database_id": "REPLACE_WITH_D1_DATABASE_ID", "migrations_dir": "migrations" }
+    { "binding": "DB", "database_name": "ditl", "database_id": "92eee263-75c4-4001-8836-ada3279461c5", "migrations_dir": "migrations" }
   ],
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "ditl-media" }],
   "images": { "binding": "IMAGES" },
-  "send_email": [{ "name": "EMAIL" }],
   "ratelimits": [
     { "name": "RL_PUBLIC", "namespace_id": "4101", "simple": { "limit": 20, "period": 60 } },
     { "name": "RL_STRICT", "namespace_id": "4102", "simple": { "limit": 6, "period": 60 } },
@@ -36,10 +35,10 @@
   "vars": {
     "SITE_URL": "https://abbayouthpluit.com",
     "MAIL_FROM": "noreply@abbayouthpluit.com",
-    "ACCESS_TEAM_DOMAIN": "REPLACE_WITH_TEAM.cloudflareaccess.com",
-    "ACCESS_AUD": "REPLACE_WITH_ACCESS_APPLICATION_AUD",
-    "TURNSTILE_SITEKEY": "REPLACE_WITH_TURNSTILE_SITE_KEY"
+    "ACCESS_TEAM_DOMAIN": "abbayouthxyz.cloudflareaccess.com",
+    "ACCESS_AUD": "a0893b0e745ef482ff73abddbac2c71964103d5dc98b27c33c8e71a701daed6b",
+    "TURNSTILE_SITEKEY": "0x4AAAAAAGGjZ7B6i-G_2mhr"
   },
-  // Secrets (wrangler secret put): PASS_SECRET, TURNSTILE_SECRET
+  // Secrets (wrangler secret put): PASS_SECRET, TURNSTILE_SECRET, RESEND_API_KEY
   "observability": { "enabled": true }
 }

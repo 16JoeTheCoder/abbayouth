@@ -20,7 +20,7 @@ One Cloudflare Worker named `abbayouthpluit` that serves:
 | `/api/*` | JSON API |
 | `/img/<id>/<w>.webp` | photos, resized once and cached in R2 |
 
-Bindings (all in `wrangler.jsonc`): D1 `DB` → database `ditl`; R2 `MEDIA` → bucket `ditl-media` (prefixes `orig/` + `var/` photos, `proofs/` private payment proofs, `backups/`, `music/` site music); `IMAGES` (Cloudflare Images binding, server-side resizing); `EMAIL` (Email Sending); `RL_PUBLIC`, `RL_STRICT`, `RL_SCAN` (Workers Rate Limiting); `ASSETS` (static files in `public/`). Cron: `*/5 * * * *` (release expired stock holds, abuse alerts, sold-out/archive refresh, final event backup after registration closes) and `0 19 * * *` (= 02:00 WIB nightly backup).
+Bindings (all in `wrangler.jsonc`): D1 `DB` → database `ditl`; R2 `MEDIA` → bucket `ditl-media` (prefixes `orig/` + `var/` photos, `proofs/` private payment proofs, `backups/`, `music/` site music); `IMAGES` (Cloudflare Images binding, server-side resizing); Resend for email (`RESEND_API_KEY` secret); `RL_PUBLIC`, `RL_STRICT`, `RL_SCAN` (Workers Rate Limiting); `ASSETS` (static files in `public/`). Cron: `*/5 * * * *` (release expired stock holds, abuse alerts, sold-out/archive refresh, final event backup after registration closes) and `0 19 * * *` (= 02:00 WIB nightly backup).
 
 Plan: Workers Paid ($5/month) on the account. Cloudflare Images must be enabled on the account (the free Images allowance of 5,000 unique transformations/month is plenty: each photo is resized at most 4 times, ever, and stored in R2).
 
@@ -85,7 +85,7 @@ Cloudflare Images: Dashboard → Images → enable (Free plan is enough). Nothin
 
 ## 4. Secrets
 
-Two Worker secrets. Never put them in the repo.
+Worker secrets. Never put them in the repo.
 
 `PASS_SECRET` signs every QR, pass link, order link and proof link. Generate 48 random bytes in PowerShell:
 
@@ -122,18 +122,15 @@ Dashboard → Turnstile → Add widget:
 
 Copy the **site key** into `wrangler.jsonc` → `vars.TURNSTILE_SITEKEY`. Put the **secret key** in the `TURNSTILE_SECRET` secret (step 4). Turnstile protects registration, lost-my-QR, checkout and find-my-order; the Worker verifies every token with Siteverify.
 
-## 7. Email Sending
+## 7. Email (Resend)
 
-Sends from `noreply@abbayouthpluit.com`: pass emails, order emails, tickets, rejections, admin alerts.
+Sends from `noreply@abbayouthpluit.com` through the Resend HTTP API (`src/lib/email.js`). Add `abbayouthpluit.com` as a domain in Resend, add its DKIM/SPF/return-path DNS records in Cloudflare DNS (`resend._domainkey`, `send` MX + TXT, `rsend` CNAME), verify, then create a sending-only API key and store it:
 
 ```powershell
-npx wrangler email sending enable abbayouthpluit.com
-npx wrangler email sending dns get abbayouthpluit.com
+npx wrangler secret put RESEND_API_KEY
 ```
 
-The first command adds the SPF and DKIM records to the zone. The second shows them; check they appear in Dashboard → DNS. Add a DMARC record if there is none: TXT `_dmarc` → `v=DMARC1; p=none; rua=mailto:<an admin inbox>`. Wait 5–15 minutes for DNS. If the CLI subcommand is missing in your wrangler version, do the same in Dashboard → Email → Email Sending → Onboard domain.
-
-The binding is `"send_email": [{ "name": "EMAIL" }]` in `wrangler.jsonc` (already there).
+Optionally add a DMARC TXT `_dmarc` -> `v=DMARC1; p=none`. Cloudflare Email Routing (MX on the apex) is unaffected: Resend uses the `send` subdomain.
 
 ## 8. Cloudflare Access (staff login: Google + one-time PIN)
 

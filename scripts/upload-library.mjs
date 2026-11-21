@@ -15,7 +15,7 @@ let n = 0;
 for (const f of manifest.files) {
   if (only && !f.name.startsWith(only)) continue;
   const key = `ditl-media/orig/${libId(f.name)}`;
-  execFileSync(npx, ['wrangler', 'r2', 'object', 'put', key, '--file', `media-library/${f.name}`, '--content-type', 'image/jpeg', local ? '--local' : '--remote'], { stdio: 'inherit', shell: process.platform === 'win32' });
+  execFileSync(npx, ['wrangler', 'r2', 'object', 'put', key, '--file', `"media-library/${f.name}"`, '--content-type', 'image/jpeg', local ? '--local' : '--remote'], { stdio: 'inherit', shell: process.platform === 'win32' });
   n++;
 }
 console.log(`uploaded ${n} photos`);
