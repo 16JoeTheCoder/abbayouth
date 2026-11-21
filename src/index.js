@@ -83,6 +83,7 @@ async function route(req, env, ctx) {
   if (p === '/ditl/register') return Response.redirect(new URL('/register' + url.search, req.url).href, 301);
   if (p === '/event' || p === '/home') return Response.redirect(new URL('/ditl', req.url).href, 301);
   if (p === '/serve') return site.servePage(req, env);
+  if (p === '/privacy' || p === '/terms') return page(env, req, '/_pages' + p + '.html');
   if (p === '/sitemap.xml') return site.sitemap(env, req);
   if (p === '/robots.txt') return site.robots(env, req);
   if ((x = R.q.exec(p))) return site.qrRedirect(req, env, ctx, x[1].toLowerCase());
