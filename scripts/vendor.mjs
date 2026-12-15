@@ -8,4 +8,5 @@ buildSync({ entryPoints: ['node_modules/jsqr/dist/jsQR.js'], outfile: 'public/ve
 buildSync({ entryPoints: ['scripts/phone-entry.mjs'], outfile: 'public/vendor/phone.mjs', bundle: true, minify: true, format: 'esm', legalComments: 'none' });
 copyFileSync('node_modules/gsap/dist/gsap.min.js', 'public/vendor/gsap.min.js');
 copyFileSync('node_modules/gsap/dist/ScrollTrigger.min.js', 'public/vendor/ScrollTrigger.min.js');
+copyFileSync('node_modules/lenis/dist/lenis.min.js', 'public/vendor/lenis.min.js');
 console.log('vendored');

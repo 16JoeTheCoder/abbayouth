@@ -24,6 +24,7 @@ const R = {
   orderApi: re(`/api/shop/order/${TOKEN}`),
   proofApi: re(`/api/shop/order/${TOKEN}/proof`),
   drop: re('/shop/([a-z0-9][a-z0-9-]{0,39})'),
+  item: re('/shop/([a-z0-9][a-z0-9-]{0,39})/([a-z0-9][a-z0-9-]{0,59})'),
   q: re('/q/([^/]{1,40})'),
   music: re('/music/([a-z0-9]{6,24})'),
   preview: re('/studio/preview/(home|ditl|register|pass|shop)'),
@@ -94,11 +95,13 @@ async function route(req, env, ctx) {
 
   // ---- shop pages
   if (p === '/shop') return shop.hubPage(req, env);
-  if (p === '/shop/archive') return shop.archivePage(req, env);
+  if (p === '/shop/cart') return Response.redirect(new URL('/shop/bag', req.url), 302);
+  if (p === '/shop/archive') return Response.redirect(new URL('/shop', req.url).href, 302);
   if (p === '/shop/bag') return shop.simplePage(req, env, 'bag');
   if (p === '/shop/find') return shop.simplePage(req, env, 'find');
   if ((x = R.order.exec(p))) return shop.orderPage(req, env, x[1]);
   if ((x = R.drop.exec(p))) return shop.dropPage(req, env, x[1]);
+  if ((x = R.item.exec(p))) return shop.itemPage(req, env, x[1], x[2]);
 
   // ---- staff apps (Cloudflare Access in front; roles checked here and on every API call)
   if ((x = R.preview.exec(p))) {

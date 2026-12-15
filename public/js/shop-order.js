@@ -21,7 +21,7 @@ const STATUS = {
 
 function render() {
   const [label, col] = STATUS[o.status];
-  const items = h('div', o.items.map((i) => h('div.line', h('div', h('div.t', i.product_name), h('div.dim', { style: { fontSize: '14px' } }, `size ${i.variant_label} × ${i.qty}`)), h('div.num', idr(i.price * i.qty)))), h('div.total', { style: { marginTop: '16px' } }, h('span', 'total'), h('b.num', idr(o.subtotal))));
+  const items = h('div', o.items.map((i) => h('div.line', h('div', h('div.t', i.product_name), h('div.dim', { style: { fontSize: '14px' } }, `${/·|size/.test(i.variant_label) ? i.variant_label : `size ${i.variant_label}`} × ${i.qty}`)), h('div.num', idr(i.price * i.qty)))), h('div.total', { style: { marginTop: '16px' } }, h('span', 'total'), h('b.num', idr(o.subtotal))));
   const nodes = [h('h1.h', `order ${o.id}`), h('span.status', h('span.pip', { style: { background: col } }), label)];
   if (o.status === 'pending') {
     const t = h('div.timer.num', { 'aria-live': 'off' });

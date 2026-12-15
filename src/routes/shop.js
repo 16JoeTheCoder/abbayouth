@@ -33,22 +33,30 @@ async function shopData(env) {
 }
 
 export async function hubPage(req, env, { cfg, preview = false } = {}) {
-  const { live, upcoming, archived } = await shopData(env);
+  const { live, upcoming } = await shopData(env);
   cfg = cfg || (await config(env));
   const f = (d) => withImages(d, cfg);
-  return page(env, req, '/_pages/shop.html', { cfg, music: 'shop', frame: preview, data: { live: live.map(f), upcoming: upcoming.map(f), archived: archived.slice(0, 8).map(f) } });
+  // First merch run: no archive on the shop (Dec 2026). Archived drops stay in the studio.
+  return page(env, req, '/_pages/shop.html', { cfg, music: 'shop', frame: preview, data: { live: live.map(f), upcoming: upcoming.map(f), now: Date.now() } });
 }
 
-export async function archivePage(req, env) {
-  const { archived } = await shopData(env);
+// One product's own page: /shop/<drop>/<product>. Hub drops (copy.hub) have no page of their own.
+export async function itemPage(req, env, dropSlug, slug) {
+  const drops = await loadDrops(env);
+  const d = drops.find((x) => x.slug === dropSlug && VISIBLE.includes(x.state));
+  const pub = d && publicDrop(d);
+  const p = pub?.products.find((x) => x.slug === slug);
+  if (!p) return page(env, req, '/_pages/404.html', { status: 404 });
   const cfg = await config(env);
-  return page(env, req, '/_pages/archive.html', { cfg, data: { archived: archived.map((d) => withImages(d, cfg)) } });
+  const manager = (cfg.settings.manager_whatsapp || '').replace(/\D/g, '');
+  return page(env, req, '/_pages/item.html', { cfg, music: 'shop', data: { drop: pub, slug, now: Date.now(), manager } });
 }
 
 export async function dropPage(req, env, slug) {
   const drops = await loadDrops(env);
   const d = drops.find((x) => x.slug === slug);
   if (!d || d.state === 'draft') return page(env, req, '/_pages/404.html', { status: 404 });
+  if (d.copy?.hub) return Response.redirect(new URL('/shop', req.url).href, 302);
   const cfg = await config(env);
   const s = cfg.settings;
   return page(env, req, `/_pages/drop-${d.template}.html`, { cfg, data: { drop: withImages(d, cfg), now: Date.now(), manager: (s.manager_whatsapp || '').replace(/\D/g, '') }, slotPrefix: `drop:${d.slug}:` });

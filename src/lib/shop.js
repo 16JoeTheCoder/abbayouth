@@ -41,6 +41,9 @@ export async function loadDrops(env, { drafts = false, now = Date.now() } = {}) 
   });
 }
 
+// URL-safe product key. Seeded products carry products.slug; studio-made ones use their name.
+export const slugify = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'item';
+
 // What the public sees of a drop. No cost or internal fields.
 export function publicDrop(d) {
   return {
@@ -58,6 +61,7 @@ export function publicDrop(d) {
     slots: Object.keys(TEMPLATES[d.template]?.slots || {}),
     products: d.products.filter((p) => p.active).map((p) => ({
       id: p.id,
+      slug: p.slug || slugify(p.name),
       name: p.name,
       subtitle: p.subtitle,
       description: p.description,

@@ -1,0 +1,207 @@
+// Home (/). Ported from design/home/index.src.html. Classic script (CSP: no inline JS).
+(()=>{
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const pad=n=>String(n).padStart(2,'0');
+
+/* countdowns: event 19 Dec 2026 16:00 WIB, next Sunday 10:00 WIB (03:00 UTC) */
+let PD={};try{PD=JSON.parse(document.getElementById('page-data').textContent||'{}')}catch(e){}
+const EVENT=Number(PD.eventAt)||Date.UTC(2026,11,19,9,0,0);
+const nextSun=()=>{const n=new Date();const t=new Date(Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate(),3,0,0));let add=(7-t.getUTCDay())%7;if(add===0&&t<=n)add=7;t.setUTCDate(t.getUTCDate()+add);return t};
+let SUN=nextSun();
+const sd=$('#sunDate');
+const setSunLabel=()=>{const j=new Date(SUN.getTime()+7*3600e3);sd.textContent=`sun ${pad(j.getUTCDate())}.${pad(j.getUTCMonth()+1)} · 10:00 am`};
+setSunLabel();
+const fill=(el,ms)=>{ms=Math.max(0,ms);const s=Math.floor(ms/1e3);const v={d:Math.floor(s/86400),h:Math.floor(s/3600)%24,m:Math.floor(s/60)%60,s:s%60};for(const b of $$('b[data-u]',el))b.textContent=b.dataset.u==='d'?pad(v.d):pad(v[b.dataset.u])};
+const tickAll=()=>{const now=Date.now();if(now>=SUN.getTime()){SUN=nextSun();setSunLabel()}fill($('#cdE'),EVENT-now);fill($('#cdS'),SUN.getTime()-now)};
+tickAll();setInterval(tickAll,1000);
+
+/* serve teams (copy from the live site) */
+const TEAMS=[
+ {t:'prophetic',n:'worship · sound',d:'sing, play an instrument, or run digital sound for worship.',c:'commitment: bring locked-in focus and an attitude that glorifies God',img:'s1',alt:'Two worship leaders in jerseys singing on stage'},
+ {t:'GEM',n:'guest experience',d:'usher and welcome, the first faces people meet at the door.',c:'',img:'s2',alt:'Friends lifting each other up in the crowd'},
+ {t:'production',n:'camera · recording',d:'film and record services and events (Dokum).',c:'',img:'s3',alt:'Volunteer running a laptop and mixer on stage'},
+ {t:'creative & design',n:'social · merch · posters',d:'make the social posts, merch and posters.',c:'',img:'s4',alt:'Volunteers filming the band beside the Christmas tree'}];
+$('#teams').innerHTML=TEAMS.map((x,i)=>`<li data-i="${i}"><button type="button" aria-controls="shots"><span class="t">${x.t}</span><span class="n">${x.n}</span></button></li>`).join('');
+$('#shots').innerHTML=TEAMS.map(x=>`<img decoding="async" src="/assets/home/${x.img}.webp" alt="${x.alt}">`).join('');
+let cur=-1;
+const setTeam=i=>{if(i===cur)return;cur=i;$$('#teams li').forEach((li,k)=>li.classList.toggle('on',k===i));$$('#shots img').forEach((im,k)=>{im.classList.toggle('on',k===i)});if(window.gsap&&!reduce){gsap.fromTo($$('#shots img')[i],{clipPath:'inset(100% 0 0 0)'},{clipPath:'inset(0% 0 0 0)',duration:.8,ease:'expo.out'});gsap.fromTo(['#tD','#tC'],{y:14,opacity:0},{y:0,opacity:1,duration:.5,stagger:.05,ease:'expo.out'})}$('#tD').textContent=TEAMS[i].d;$('#tC').textContent=TEAMS[i].c};
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+setTeam(0);
+
+/* the drop: seven pieces, photo frames wait for the shoot */
+const TG=(n,w)=>`/assets/tgbtg/${n}-${w}.webp`;
+const DROP=[['raglan tee',224,'raglan-tee','white-and-blue-horse-raglan-tee-female-front-full-body'],['jorts',229,'jorts','navy-2808-layered-longsleeve-tee-female-front-full-body','50% 84%',1.9],['longsleeve',249,'longsleeve','brown-9017-layered-longsleeve-tee-male-front-full-body'],['black tee',150,'black-tee','black-jesus-at-the-center-tee-male-back-closeup'],['white tee',150,'white-tee','white-gooddeeds-crossword-tee-male-back-seated'],['button up',229,'button-up','blue-pinstripe-button-up-shirt-female-front-full-body'],['cap',99,'cap','navy-tgbtg-cap-male-front-closeup-flash']].map(([n,k,slug,ph,pos,z])=>({n,slug,ph,pos,z,pr:'Rp '+k+'.000'}));
+const ITEMS=DROP.map(x=>x.n);
+$('#track').innerHTML=DROP.map((x,i)=>`<a class="card${i?'':' on'}" href="/shop/tgbtg/${x.slug}" aria-label="TGBTG ${x.n}, ${x.pr}, piece ${i+1} of 7"><div class="frame"><img src="${TG(x.ph,640)}" srcset="${TG(x.ph,640)} 640w, ${TG(x.ph,1200)} 1200w" sizes="(max-width:760px) 70vw, 30vw" alt="" loading="lazy" decoding="async"${x.z?` style="object-position:${x.pos};transform:scale(${x.z});transform-origin:${x.pos}"`:''}><span class="no">${pad(i+1)}</span></div><p>${x.n}<span>${x.pr}</span></p></a>`).join('')+`<a class="card end" href="/shop"><div class="frame"><span class="go">all seven<br>at the shop →</span></div><p>&nbsp;</p></a>`;
+
+/* follow the fire strips (each set twice so the loop never shows an edge) */
+const FA=['f1','f2','f3','f4','f5','f6'],FB=['f7','f8','f9','f10','f11','f12'];
+const strip=a=>[...a,...a].map(k=>`<img src="/assets/home/${k}.webp" alt="" loading="lazy" decoding="async">`).join('');
+$('#stA').innerHTML=strip(FA);$('#stB').innerHTML=strip(FB);$('#stC').innerHTML=strip(['f13','f14','f15','f16','f17','f18']);
+
+/* chapter marker in the nav */
+const CH=[['hero','dwell in the light'],['who','who we are'],['room','the room'],['sun','sundays'],['serve','serve'],['tg','tgbtg'],['drop','the drop'],['fire','follow the fire'],['fin','visit']];
+const setChap=i=>{$('#chap').innerHTML=`<b>${pad(i+1)}</b> / ${pad(CH.length)} · ${CH[i][1]}`};
+
+/* room photos: [x vw, y vh, width vw, rotate, aspect] desktop / phone */
+const ROOM=[
+ {i:'r1',ar:'3/2',d:[-33,-27,21,-5],m:[-24,-30,42,-4]},
+ {i:'r2',ar:'2/3',d:[35,-22,12,4],m:[25,-27,30,5]},
+ {i:'r3',ar:'3/2',d:[-36,23,20,4],m:[-24,28,42,3]},
+ {i:'r4',ar:'3/2',d:[31,25,21,-3],m:[24,31,42,-5]},
+ {i:'r5',ar:'3/2',d:[1,-34,16,2],dt:1},
+ {i:'r6',ar:'3/2',d:[-8,35,16,-2],dt:1},
+ {i:'r7',ar:'2/3',d:[-40,-1,9,-6],dt:1},
+ {i:'r8',ar:'2/3',d:[40,1,9,6],dt:1},
+ {i:'r9',ar:'3/2',d:[15,34,14,3],dt:1}];
+$('#pile').innerHTML=ROOM.map(r=>`<figure class="${r.dt?'dt-only':''}" style="--ar:${r.ar}"><img decoding="async" src="/assets/home/${r.i}.webp" alt="" loading="lazy"></figure>`).join('');
+
+/* split chars for the hero blast */
+for(const ln of $$('#hero h1 .ln')){ln.setAttribute('aria-hidden','true');ln.innerHTML=[...ln.textContent].map(c=>c===' '?' ':`<span class="c"><span class="ci">${c}</span></span>`).join('')}
+
+if(!window.gsap||!window.ScrollTrigger||reduce){
+  /* static stack */
+  $$('.scene').forEach(s=>{s.style.height='auto';s.style.minHeight='100svh'});
+  $('#room').style.height='100svh';
+  const mob=innerWidth<=760;
+  $$('#room figure').forEach((f,k)=>{const p=(mob&&ROOM[k].m)||ROOM[k].d;f.style.setProperty('--pw',p[2]+'vw');f.style.transform=`translate(-50%,-50%) translate(${p[0]}vw,${p[1]}vh) rotate(${p[3]}deg)`});
+  $$('#teams button').forEach((b,i)=>b.addEventListener('click',()=>setTeam(i)));
+  $('#ig').style.display='none';
+  return;
+}
+
+gsap.registerPlugin(ScrollTrigger);
+ScrollTrigger.config({ignoreMobileResize:true});
+const fine=matchMedia('(pointer:fine)').matches;
+const lenis=(window.Lenis&&fine)?new Lenis({lerp:.11}):null;
+if(lenis){lenis.on('scroll',ScrollTrigger.update);gsap.ticker.add(t=>lenis.raf(t*1000));gsap.ticker.lagSmoothing(0)}
+for(const a of $$('a[href^="#"]'))a.addEventListener('click',e=>{const t=$(a.getAttribute('href'));if(!t)return;e.preventDefault();lenis?lenis.scrollTo(t,{duration:1.4}):t.scrollIntoView({behavior:'smooth'})});
+
+gsap.to('.bar',{scaleX:1,ease:'none',scrollTrigger:{start:0,end:'max',scrub:.3}});
+
+/* ignite: a match strike splits the dark, once per visit */
+let seen=null;try{seen=sessionStorage.getItem('ay-ig');sessionStorage.setItem('ay-ig','1')}catch(e){}
+const t0=seen?0:.95;
+if(seen)$('#ig').style.display='none';
+else gsap.timeline({onComplete:()=>$('#ig').style.display='none'})
+  .to('#ig .ln',{scaleX:1,duration:.45,ease:'expo.inOut'})
+  .to('#ig .h.t',{yPercent:-100,duration:.6,ease:'expo.inOut'},.42)
+  .to('#ig .h.b',{yPercent:100,duration:.6,ease:'expo.inOut'},.42)
+  .to('#ig .ln',{scaleY:40,opacity:0,duration:.35,ease:'power2.out'},.46);
+
+/* hero intro: chars rise and the title blasts from narrow to wide */
+const chars=$$('#hero h1 .c');
+gsap.set('#hero h1',{'--w':62});
+gsap.timeline({defaults:{ease:'expo.out'},delay:t0})
+ .from('#hero .ph img',{scale:1.25,duration:1.8},0)
+ .from('#hero .shade',{opacity:1,duration:1.6},0)
+ .from($$('#hero h1 .ci'),{yPercent:110,opacity:0,duration:1.1,stagger:{each:.035,from:'center'}},.15)
+ .to('#hero h1',{'--w':125,duration:1.6},.35)
+ .from(['#hero .kick span','#hero .row > *'],{y:24,opacity:0,duration:.9,stagger:.08},.7);
+
+/* hero scroll: the title explodes outward, fire flash */
+const mm=gsap.matchMedia();
+mm.add({dt:'(min-width:761px)',mo:'(max-width:760px)'},ctx=>{
+  const mob=ctx.conditions.mo;
+  const hs=gsap.timeline({scrollTrigger:{trigger:'#hero',start:'top top',end:'+=110%',pin:true,scrub:.6}});
+  hs.to(['#hero .kick','#hero .row','#hero .hint'],{y:-40,opacity:0,duration:.25,stagger:.03},0)
+    .to(chars,{x:()=>gsap.utils.random(-70,70)+'vw',y:()=>gsap.utils.random(-60,60)+'vh',rotation:()=>gsap.utils.random(-120,120),scale:()=>gsap.utils.random(.4,mob?1.8:2.6),opacity:0,duration:1,ease:'power2.in',stagger:{each:.01,from:'center'}},.05)
+    .to('#hero .ph',{scale:1.35,duration:1.1,ease:'none'},0)
+    .fromTo('#hero .shade',{opacity:.5},{opacity:0,duration:.8,ease:'none',immediateRender:false},0)
+    .to('#hero .glow',{scale:2.2,opacity:1,duration:1},0)
+    .to('#hero .flash',{opacity:.9,duration:.12},.95).to('#hero .flash',{opacity:0,duration:.15},1.07);
+
+  /* who: the slit opens, words ignite one by one */
+  const wt=gsap.timeline({scrollTrigger:{trigger:'#who',start:'top top',end:'+=140%',pin:true,scrub:.6}});
+  wt.to('#who .lid.t',{yPercent:-101,duration:.5,ease:'power2.inOut'},0)
+    .to('#who .lid.b',{yPercent:101,duration:.5,ease:'power2.inOut'},0)
+    .fromTo('#who .ph img',{yPercent:-6},{yPercent:0,duration:1.3,ease:'none'},0)
+    .fromTo('#who h2',mob?{scale:.86,transformOrigin:'0 50%'}:{'--w':62},mob?{scale:1,duration:.9,ease:'power2.out'}:{'--w':125,duration:.9,ease:'power2.out'},.15)
+    .to('#who h2 .wd',{color:(i,el)=>el.classList.contains('hot')?'#FF4D00':'#F4EDE1',duration:.12,stagger:.12},.2)
+    .from('#who .sub > *',{y:30,opacity:0,duration:.2,stagger:.08},.85);
+
+  /* room: the pile of photos bursts out */
+  const figs=$$('#room figure').filter(f=>getComputedStyle(f).display!=='none');
+  figs.forEach((f,k)=>{const p=(mob&&ROOM[k].m)||ROOM[k].d;f.style.setProperty('--pw',p[2]+'vw');gsap.set(f,{xPercent:-50,yPercent:-50,x:0,y:0,rotation:gsap.utils.random(-14,14),scale:.55})});
+  const rt=gsap.timeline({scrollTrigger:{trigger:'#room',start:'top top',end:'+=150%',pin:true,scrub:.7}});
+  rt.from('#room .say h2',mob?{scale:.6,opacity:0,duration:.5,ease:'power3.out'}:{'--w':62,scale:.6,opacity:0,duration:.5,ease:'power3.out'},.32)
+    .from('#room .say p',{opacity:0,y:20,duration:.2},.7);
+  figs.forEach((f,k)=>{const p=(mob&&ROOM[k].m)||ROOM[k].d;rt.to(f,{x:()=>p[0]*innerWidth/100,y:()=>p[1]*innerHeight/100,rotation:p[3],scale:1,duration:.55,ease:'expo.out'},.05+k*.03)});
+
+  /* sundays: a fire wipe, then the photo drifts */
+  gsap.timeline({scrollTrigger:{trigger:'#sun',start:'top 85%',end:'top top',scrub:.4}})
+    .to('#sun .wipe',{scaleX:1,duration:.5,ease:'power2.in'})
+    .set('#sun .wipe',{transformOrigin:'0% 50%'})
+    .to('#sun .wipe',{scaleX:0,duration:.5,ease:'power2.out'});
+  if(!mob)gsap.from('#sun h2',{'--w':62,ease:'none',scrollTrigger:{trigger:'#sun',start:'top 70%',end:'top 10%',scrub:.5}});
+  gsap.fromTo('#sun .r img',{yPercent:-8},{yPercent:8,ease:'none',scrollTrigger:{trigger:'#sun',start:'top bottom',end:'bottom top',scrub:true}});
+  /* sundays beat two: the info panel steps aside, the room takes the screen, "just come." lands */
+  $$('#sun .mt img').forEach(i=>i.src=i.dataset.src);
+  const sunT=gsap.timeline({scrollTrigger:{trigger:'#sun',start:'top top',end:'+=190%',pin:true,scrub:mob?.4:.6,anticipatePin:1}})
+    .to('#sun .r .cap',{opacity:0,duration:.12},.05)
+    .to('#sun .l',mob?{yPercent:100,duration:.5,ease:'power2.inOut'}:{xPercent:-100,duration:.5,ease:'power2.inOut'},.1)
+    .fromTo('#sun .r .dim',{opacity:0},{opacity:1,duration:.35},.3)
+    .to('#sun .big',{opacity:1,duration:.01},.45)
+    .from('#sun .big .ln',mob?{yPercent:110,scale:.8,duration:.35,stagger:.08,ease:'expo.out'}:{yPercent:110,'--w':62,duration:.35,stagger:.08,ease:'expo.out'},.45)
+    .from(['#sun .big .lbl','#sun .big .wh'],{y:30,opacity:0,duration:.2,stagger:.1},.62);
+  /* then four more Sundays roll through behind the words */
+  $$('#sun .mt img').forEach((im,k)=>sunT.fromTo(im,{opacity:0,scale:1.12},{opacity:1,scale:1,duration:.28,ease:'none'},.95+k*.3));
+  sunT.to({},{duration:.2});
+
+  /* serve: pinned, scroll steps through the four teams */
+  const sv=ScrollTrigger.create({trigger:'#serve',start:'top top',end:'+=240%',pin:true,scrub:true,
+    onUpdate:s=>setTeam(Math.min(TEAMS.length-1,Math.floor(s.progress*TEAMS.length)))});
+  if(!mob)gsap.from('#serve h2',{'--w':62,ease:'none',scrollTrigger:{trigger:'#serve',start:'top 70%',end:'top top',scrub:.5}});
+  $$('#teams button').forEach((b,i)=>b.onclick=()=>{const y=sv.start+(sv.end-sv.start)*((i+.5)/TEAMS.length);lenis?lenis.scrollTo(y,{duration:1}):scrollTo({top:y,behavior:'smooth'})});
+
+  /* tgbtg: the three lines slam in from both sides and blast wide */
+  const tl=$$('#tg h2 .ln');
+  const gt=gsap.timeline({scrollTrigger:{trigger:'#tg',start:'top top',end:'+=100%',pin:true,scrub:.6}});
+  gt.to('#tg .glow',{scale:1.15,duration:1,ease:'none'},0)
+    .from(tl,mob?{x:(i)=>(i%2?1:-1)*innerWidth*.8,duration:.5,stagger:.1,ease:'expo.out'}:{x:(i)=>(i%2?1:-1)*innerWidth*.7,'--w':62,duration:.5,stagger:.1,ease:'expo.out'},0)
+    .to(tl,{y:(i)=>(i-1)*-18,opacity:0,duration:.3,stagger:.04,ease:'power2.in'},.78);
+
+  /* the drop: vertical scroll drives the rail sideways, the centre piece lights up */
+  const track=$('#track'),cards=$$('#track .card:not(.end)');
+  const dist=()=>cards[cards.length-1].offsetLeft-cards[0].offsetLeft;
+  let di=0;
+  const setPiece=i=>{if(i===di)return;const dir=i>di?1:-1;di=i;cards.forEach((c,k)=>c.classList.toggle('on',k===i));
+    $('#dN').textContent=pad(i+1);$('#dName').textContent=ITEMS[i];
+    gsap.fromTo(['#dN','#dName'],{yPercent:60*dir,opacity:0},{yPercent:0,opacity:1,duration:.45,ease:'expo.out',overwrite:true})};
+  gsap.timeline({scrollTrigger:{trigger:'#drop',start:'top top',end:()=>'+='+Math.round(dist()*1.15),pin:true,scrub:mob?.4:.7,invalidateOnRefresh:true,anticipatePin:1,
+      onUpdate:st=>setPiece(Math.min(ITEMS.length-1,Math.round(st.progress*(ITEMS.length-1))))}})
+    .to(track,{x:()=>-dist(),ease:'none',duration:1},0)
+    .fromTo('#dBar',{scaleX:0},{scaleX:1,ease:'none',duration:1},0);
+  if(!mob)gsap.from('#drop h2',{'--w':62,ease:'none',scrollTrigger:{trigger:'#drop',start:'top 75%',end:'top top',scrub:.5}});
+
+  /* follow the fire: strips run opposite ways and lean into the scroll speed */
+  gsap.fromTo('#stA',{xPercent:-4},{xPercent:-34,ease:'none',scrollTrigger:{trigger:'#fire',start:'top bottom',end:'bottom top',scrub:mob?.3:.6}});
+  gsap.fromTo('#stB',{xPercent:-34},{xPercent:-4,ease:'none',scrollTrigger:{trigger:'#fire',start:'top bottom',end:'bottom top',scrub:mob?.3:.6}});
+  gsap.fromTo('#stC',{xPercent:-10},{xPercent:-30,ease:'none',scrollTrigger:{trigger:'#fire',start:'top bottom',end:'bottom top',scrub:mob?.3:.6}});
+  const sk=[gsap.quickTo(['#stA','#stC'],'skewX',{duration:.5,ease:'power3'}),gsap.quickTo('#stB','skewX',{duration:.5,ease:'power3'})];
+  ScrollTrigger.create({trigger:'#fire',start:'top bottom',end:'bottom top',onUpdate:st=>{const v=gsap.utils.clamp(-14,14,st.getVelocity()/-180);sk[0](v);sk[1](-v)},onLeave:()=>sk.forEach(f=>f(0)),onLeaveBack:()=>sk.forEach(f=>f(0))});
+  gsap.from('#fire .say h2',{scale:.7,opacity:0,ease:'power2.out',scrollTrigger:{trigger:'#fire',start:'top 70%',end:'top 15%',scrub:.5}});
+
+  /* finale: photo-filled wordmark scales up out of the dark */
+  gsap.timeline({scrollTrigger:{trigger:'#fin',start:'top 90%',end:'bottom bottom',scrub:.6}})
+    .from('#fin .wm',mob?{scale:.55,opacity:.2,ease:'power2.out'}:{scale:.55,'--w':62,opacity:.2,ease:'power2.out'})
+    .from('#fin .cols > *',{y:30,opacity:0,stagger:.06},.4);
+});
+/* chapter marker follows the section in view, both directions */
+let chTops=[],chNow=0;
+const chMeasure=()=>{chTops=CH.map(([id])=>{let el=$('#'+id);if(el.parentElement.classList.contains('pin-spacer'))el=el.parentElement;return el.getBoundingClientRect().top+scrollY})};
+const chUpdate=y=>{const m=y+innerHeight*.45;let i=0;while(i<chTops.length-1&&chTops[i+1]<=m)i++;if(i!==chNow){chNow=i;setChap(i)}};
+ScrollTrigger.addEventListener('refresh',()=>{chMeasure();chUpdate(scrollY)});
+ScrollTrigger.create({start:0,end:'max',onUpdate:st=>chUpdate(st.scroll())});
+chMeasure();
+
+/* magnetic buttons, mouse only */
+if(fine)$$('.btn').forEach(b=>{const xT=gsap.quickTo(b,'x',{duration:.5,ease:'power3'}),yT=gsap.quickTo(b,'y',{duration:.5,ease:'power3'});
+  b.addEventListener('pointermove',e=>{const r=b.getBoundingClientRect();xT((e.clientX-r.left-r.width/2)*.28);yT((e.clientY-r.top-r.height/2)*.4)});
+  b.addEventListener('pointerleave',()=>{xT(0);yT(0)})});
+/* cart badge: shows only when the shop bag has items (localStorage 'ditl.bag', see shop-common.js) */
+const cartSync=()=>{let n=0;try{n=(JSON.parse(localStorage.getItem('ditl.bag'))||[]).reduce((a,x)=>a+(+x.qty||0),0)}catch(e){}
+  $$('.cart').forEach(c=>{c.hidden=!n;c.querySelector('.cartN').textContent=n;c.setAttribute('aria-label','bag, '+n+' items')})};
+addEventListener('storage',e=>{if(e.key==='ditl.bag')cartSync()});addEventListener('ay-cart',cartSync);addEventListener('pageshow',cartSync);cartSync();
+addEventListener('load',()=>ScrollTrigger.refresh());
+})();

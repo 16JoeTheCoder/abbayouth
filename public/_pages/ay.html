@@ -15,150 +15,152 @@
 <meta property="og:image" content="https://abbayouthpluit.com/assets/og/home.jpg">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png">
 <link rel="preload" href="/fonts/helvetica-world-bold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/home.css">
+<link rel="preload" href="/fonts/archivo-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/ay.css">
 <script type="application/json" id="page-data"></script>
-<script type="module" src="/js/ay.js"></script>
+<script defer src="/vendor/gsap.min.js"></script>
+<script defer src="/vendor/ScrollTrigger.min.js"></script>
+<script defer src="/vendor/lenis.min.js"></script>
+<script defer src="/js/ay-home.js"></script>
 </head>
 <body>
-<a class="skip" href="#main">skip to content</a>
+<a class="skip" href="#who">skip to content</a>
+<div class="bar" aria-hidden="true"></div>
+<header class="nav">
+  <a class="logo" href="#hero" aria-label="AbbaYouth Pluit, home"><img class="ay-logo" src="/assets/brand/ay-logo-256.webp" alt="" width="44" height="44"><span>abbayouth xyz</span></a>
+  <p class="chap" id="chap" aria-hidden="true"><b>01</b> / 09 · dwell in the light</p>
+  <ul>
+    <li><a class="cart" href="/shop/bag" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.4l2.2 11h10.8L21 7H7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="9.5" cy="19.5" r="1.6" fill="currentColor"/><circle cx="17" cy="19.5" r="1.6" fill="currentColor"/></svg><b class="cartN">0</b><span class="sr">items in cart</span></a></li>
+    <li><a href="#drop">merch</a></li>
+  </ul>
+  <a class="btn" href="/ditl">register</a>
+</header>
 
-<main id="main" class="main">
+<nav class="dock" aria-label="Quick links"><a class="cart" href="/shop/bag" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.4l2.2 11h10.8L21 7H7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="9.5" cy="19.5" r="1.6" fill="currentColor"/><circle cx="17" cy="19.5" r="1.6" fill="currentColor"/></svg><b class="cartN">0</b><span class="sr">items in cart</span></a><a href="#drop">merch</a><a class="btn" href="/ditl">register</a></nav>
+<div id="ig" aria-hidden="true"><div class="h t"></div><div class="h b"></div><div class="ln"></div></div>
 
-<section id="featured" class="sec feat" data-sec="0" aria-labelledby="feat-h">
-<img class="img feat-img" data-m="ay-featured" alt="Full band on stage under amber beams" loading="eager" fetchpriority="high" sizes="(max-width: 899px) 100vw, calc(100vw - 72px)">
-<div class="feat-vig" aria-hidden="true"></div>
-<div class="feat-in" data-feat="event">
-<span class="feat-k" data-c="ay.featured.kicker">abbayouth xyz presents</span>
-<h1 id="feat-h" class="feat-h" data-c="ay.featured.title" data-c-plain>dwell in<br>the light</h1>
-<div class="cd" role="timer" id="cd" aria-live="off">
-<div class="cd-b"><span class="cd-n" id="cd-d">00</span><span class="cd-l">days</span></div>
-<div class="cd-b"><span class="cd-n" id="cd-h">00</span><span class="cd-l">hours</span></div>
-<div class="cd-m" data-c="ay.featured.meta" data-c-plain>19.12 · 4pm<br>4th floor · free</div>
-</div>
-<a class="btn" href="/ditl" data-c-href="ay.featured.href"><span data-c="ay.featured.cta">get your pass</span></a>
-</div>
-<div class="feat-in" data-feat="message">
-<span class="feat-k">abbayouth xyz</span>
-<h1 id="feat-h" class="feat-h" data-c="ay.featured.msg.title" data-c-plain>see you<br>this sunday</h1>
-<p class="feat-p" data-c="ay.featured.msg.line">Teens and students in Pluit. Every week, all year.</p>
-<a class="btn" href="#sundays" data-c-href="ay.featured.msg.href"><span data-c="ay.featured.msg.cta">plan your visit</span></a>
-</div>
+<main>
+<section id="hero" class="scene" aria-label="Dwell in the Light">
+  <div class="ph">
+    <img decoding="async" class="dt" src="/assets/home/hero.webp" alt="The AbbaYouth band and crowd dancing under red stage light">
+    <img decoding="async" class="mo" src="/assets/home/hero-m.webp" alt="A worship leader singing with one arm raised in red smoke">
+    <div class="shade"></div>
+  </div>
+  <div class="glow" aria-hidden="true"></div>
+  <div class="in">
+    <p class="kick"><span>abbayouth xyz presents</span></p>
+    <h1 class="d" aria-label="dwell in the light"><span class="ln">dwell in</span><span class="ln">the light</span></h1>
+    <div class="row">
+      <div class="cd" id="cdE" role="timer" aria-label="Time until Dwell in the Light">
+        <div><b data-u="d">00</b><span>days</span></div><div><b data-u="h">00</b><span>hours</span></div><div><b data-u="m">00</b><span>min</span></div><div><b data-u="s">00</b><span>sec</span></div>
+      </div>
+      <p class="meta">19.12 · 4pm<small>Miracle auditorium, 4th floor · open for everyone</small></p>
+      <a class="btn" href="/ditl">register →</a>
+    </div>
+  </div>
+  <div class="flash" aria-hidden="true"></div>
+  <p class="hint" aria-hidden="true">scroll to set it off</p>
 </section>
 
-<section id="who" class="sec who light" data-sec="1" aria-labelledby="who-h">
-<div class="who-top">
-<h2 id="who-h" class="h2" data-c="ay.who.title" data-c-plain>a crowd,<br>not an audience.</h2>
-<p class="lede" data-c="ay.who.body">We’re AbbaYouth XYZ, teens and students in Pluit.</p>
-</div>
-<div class="spot" id="spot">
-<img class="img spot-dim" data-m="ay-who" alt="" aria-hidden="true" sizes="(max-width: 899px) 100vw, calc(100vw - 200px)">
-<img class="img spot-lit" data-m="ay-who" alt="Friends filming the band beside a tall white Christmas tree" sizes="(max-width: 899px) 100vw, calc(100vw - 200px)" id="spot-lit">
-<span class="spot-hint" aria-hidden="true" data-c="ay.who.hint">move to light it up</span>
-</div>
+<section id="who" class="scene" aria-labelledby="whoT">
+  <div class="ph"><img decoding="async" src="/assets/home/who.webp" srcset="/assets/home/who-m.webp 860w, /assets/home/who.webp 2000w" sizes="(max-width:760px) 100vw, 100vw" alt="Hands raised under white stage beams during worship"><div class="lid t"></div><div class="lid b"></div></div>
+  <div class="in">
+    <h2 class="d" id="whoT"><span class="wd">a</span> <span class="wd">church</span> <span class="wd">that</span> <span class="wd hot">builds</span> <span class="wd">people.</span></h2>
+    <div class="sub">
+      <p>We’re AbbaYouth XYZ, teens and students in Pluit.</p>
+      <p class="d">a crowd, not an audience.</p>
+    </div>
+  </div>
 </section>
 
-<section id="sundays" class="sec sun light" data-sec="2" aria-labelledby="sun-h">
-<div class="sun-l">
-<h2 id="sun-h" class="h2 h2-sun" data-c="ay.sun.title" data-c-plain>church,<br>every sunday.</h2>
-<div class="week" role="img" aria-label="weekly schedule: church every sunday">
-<div class="day"><span>m</span></div><div class="day"><span>t</span></div><div class="day"><span>w</span></div><div class="day"><span>t</span></div><div class="day"><span>f</span></div><div class="day"><span>s</span></div>
-<div class="day on"><span>sun</span><span class="day-t" data-c="ay.sun.time">[time]</span></div>
-</div>
-<p class="next"><span class="next-l">next one</span><span class="next-v"><time data-sun-iso data-sun>sun 00.00</time> · <span data-c="ay.sun.time">[time]</span></span></p>
-<p class="lede" data-c="ay.sun.body">Every week, all year. No sign-up, no dress code, just come.</p>
-<div class="sun-cta">
-<a class="dk" href="#" data-maps target="_blank" rel="noopener">open in maps</a>
-<a class="ol" href="#" data-wa target="_blank" rel="noopener">first time? message us</a>
-</div>
-</div>
-<figure class="sun-r">
-<img class="img" data-m="ay-sunday" alt="Sunday worship team singing under teal light" sizes="(max-width: 899px) 100vw, 45vw">
-<div class="sun-grad" aria-hidden="true"></div>
-<figcaption class="sun-cap">
-<span class="ey" data-c="ay.sun.card">a normal sunday</span>
-<span class="flow"><span data-c="ay.sun.flow1">worship</span><span data-c="ay.sun.flow2">a message</span><span data-c="ay.sun.flow3">[after]</span></span>
-</figcaption>
-</figure>
+<section id="room" class="scene" aria-labelledby="roomT">
+  <div class="pile" id="pile"></div>
+  <div class="say"><div><h2 class="d" id="roomT"><span class="ln">this is</span><span class="ln">the room.</span></h2><p>Every Sunday, all year.</p></div></div>
 </section>
 
-<section id="serve" class="sec serve light" data-sec="3" aria-labelledby="serve-h">
-<div class="serve-l">
-<div class="serve-hd">
-<h2 id="serve-h" class="h2 h2-serve" data-c="ay.serve.title" data-c-plain>serve<br>with us</h2>
-<p class="lede" data-c="ay.serve.body">Every Sunday is run by youth volunteers.</p>
-</div>
-<div class="tabs" role="tablist" aria-label="serving teams" data-list="team-tabs"></div>
-</div>
-<div class="panel" role="tabpanel" id="team-panel" aria-labelledby="tab-0">
-<div class="teams" data-list="team-panels"></div>
-<div class="panel-cta"><a class="btn" href="/serve" id="serve-cta"><span data-c="ay.serve.cta">sign up to serve</span></a></div>
-</div>
+<section id="sun" class="scene" aria-labelledby="sunT">
+  <div class="wipe" aria-hidden="true"></div>
+  <div class="l">
+    <p class="lbl">sundays</p>
+    <h2 class="d" id="sunT">church,<br>every sunday.</h2>
+    <div class="nx"><span class="lbl">next one</span><strong id="sunDate">sun 20.12 · 10:00 am</strong></div>
+    <div class="cd" id="cdS" role="timer" aria-label="Time until next Sunday service">
+      <div><b data-u="d">0</b><span>days</span></div><div><b data-u="h">00</b><span>hours</span></div><div><b data-u="m">00</b><span>min</span></div><div class="live"><b data-u="s">00</b><span>sec</span></div>
+    </div>
+    <p class="b">Every week, all year. No sign-up, no dress code, just come.</p>
+    <div class="addr">
+      <p>House of Miracles (HOM), 3rd Floor<br>Jl. Pluit Raya No. 40–43, North Jakarta</p>
+      <a class="btn ink" href="https://www.google.com/maps/search/?api=1&amp;query=House+of+Miracles+Jl.+Pluit+Raya+40-43+Jakarta">open in maps</a>
+    </div>
+  </div>
+  <div class="r">
+    <img decoding="async" src="/assets/home/sun.webp" srcset="/assets/home/sun-m.webp 900w, /assets/home/sun.webp 1600w" sizes="100vw" alt="The band on stage under a big Praise the Lord screen with the crowd's hands up">
+    <div class="mt"><img decoding="async" data-src="/assets/home/sun2.webp" alt=""><img decoding="async" data-src="/assets/home/sun3.webp" alt=""><img decoding="async" data-src="/assets/home/sun4.webp" alt=""><img decoding="async" data-src="/assets/home/sun5.webp" alt=""></div><div class="dim"></div>
+    <div class="cap"><p class="lbl">a normal sunday</p><div><span>worship</span><span>gospel</span><span>gathering</span></div></div>
+  </div>
+  <div class="big" aria-hidden="true"><p class="lbl">every sunday · all year</p><p class="d bt"><span class="ln">just</span><span class="ln">come.</span></p><p class="wh">10:00 am · House of Miracles, 3rd floor · Jl. Pluit Raya 40–43</p></div>
 </section>
 
-<section id="merch" class="sec merch" data-sec="4" aria-labelledby="merch-h">
-<div class="merch-hd">
-<div class="merch-tx"><h2 id="merch-h" class="h2" data-c="ay.merch.title">wear the light</h2><p class="lede lav" data-c="ay.merch.body">The first AbbaYouth drop.</p></div>
-<a class="btn" href="/shop"><span data-c="ay.merch.cta">shop the drop</span></a>
-</div>
-<div class="look" id="look" aria-label="merch lookbook. it pauses when you point at it">
-<div class="lk-track" data-list="lookbook"></div>
-<p class="look-empty" data-empty-look>New pieces are on their way.</p>
-</div>
+<section id="serve" class="scene" aria-labelledby="serveT">
+  <div class="l">
+    <h2 class="d" id="serveT">serve<br>with us</h2>
+    <p class="b">Sunday service is run by volunteers. Pick a team, sign up, and a team lead will message you.</p>
+    <ol id="teams"></ol>
+  </div>
+  <div class="r">
+    <div class="shots" id="shots"></div>
+    <div class="det" aria-live="polite">
+      <p class="lbl">you’ll</p>
+      <p id="tD"></p>
+      <small id="tC"></small>
+      <a class="btn" href="/serve" data-c="ay.serve.cta">sign up to serve</a>
+    </div>
+  </div>
 </section>
 
-<footer class="ft">
-<div class="ft-g">
-<div class="ft-a"><img src="/assets/brand/abbayouth-pluit-logo.svg" alt="Abba Youth Pluit" width="120" height="120" loading="lazy"><p data-c="ay.foot.blurb">Teens and students in Pluit, figuring out faith together.</p></div>
-<div class="ft-c"><span class="ey">visit</span><span>Sundays · <span data-c="ay.sun.time">[time]</span></span><span class="ft-addr" data-c="ay.sun.address" data-c-plain>[venue name], 4th floor<br>[street], Pluit</span><a href="#" data-maps target="_blank" rel="noopener">open in maps →</a></div>
-<nav class="ft-c" aria-label="footer"><span class="ey">explore</span><a href="/ditl">dwell in the light</a><a href="/shop">shop</a><a href="/serve">serve with us</a><a href="#" data-c-href="ay.foot.give" data-c-hide>give</a></nav>
-<div class="ft-c"><span class="ey">follow</span><a href="#" data-c-href="ay.foot.ig" data-c-hide target="_blank" rel="noopener">instagram</a><a href="#" data-c-href="ay.foot.yt" data-c-hide target="_blank" rel="noopener">youtube</a><a href="#" data-wa target="_blank" rel="noopener">whatsapp us</a></div>
-</div>
-<div class="ft-b"><span>© <span data-year>2026</span> AbbaYouth XYZ · <a href="/privacy">privacy</a> · <a href="/terms">terms</a></span><span data-c="ay.foot.credit">built by josef</span></div>
+<section id="tg" class="scene" aria-labelledby="tgT">
+  <div class="glow" aria-hidden="true"></div>
+  <div class="in">
+    <p class="lbl">tgbtg · drop 01 · the first abbayouth merch run</p>
+    <h2 class="d" id="tgT" aria-label="to god be the glory"><span class="ln">to god be</span><span class="ln">the</span><span class="ln">glory.</span></h2>
+  </div>
+</section>
+
+<section id="drop" class="scene" aria-labelledby="dropT">
+  <div class="hd">
+    <div class="top">
+      <p class="lbl">tgbtg · drop 01 · 7 pieces</p>
+      <h2 class="d" id="dropT">the first drop.</h2>
+    </div>
+    <div class="now" aria-live="polite"><span class="d num"><span class="sw" id="dN">01</span></span><span class="of">/ 07</span><span class="d nm"><span class="sw" id="dName">raglan tee</span></span></div>
+    <p class="b">Seven pieces. Every one funds our mission trips.<span>Pickup at church · QRIS or bank transfer</span></p>
+    <a class="btn" href="/shop">shop the drop →</a>
+  </div>
+  <div class="rail"><div class="track" id="track"></div></div>
+  <div class="prog" aria-hidden="true"><i id="dBar"></i></div>
+</section>
+
+<section id="fire" class="scene" aria-labelledby="fireT">
+  <div class="tilt" aria-hidden="true"><div class="strip" id="stA"></div><div class="strip" id="stB"></div><div class="strip" id="stC"></div></div>
+  <div class="say"><div>
+    <h2 class="d" id="fireT">follow<br>the <span class="f">fire.</span></h2>
+    <p>Sundays, nights like Dwell in the Light, and the drop, all on Instagram.</p>
+    <a class="btn" href="https://instagram.com/abbayouth.xyz">@abbayouth.xyz →</a>
+  </div></div>
+</section>
+
+<footer id="fin" class="scene" aria-label="Footer">
+  <p class="d wm" aria-hidden="true"><span class="ln">abbayouth </span><span class="ln x">xyz</span></p>
+  <div class="cols">
+    <div class="blurb"><img class="ay-logo" src="/assets/brand/ay-logo-256.webp" alt="AbbaYouth XYZ" width="120" height="120" loading="lazy"><p data-c="ay.foot.blurb">Teens and students in Pluit, figuring out faith together.</p></div>
+    <div><h3>visit</h3><p>Sundays · 10:00 AM</p><p>HOM, 3rd Floor<br>Jl. Pluit Raya No. 40–43</p></div>
+    <div><h3>explore</h3><a href="/ditl">dwell in the light</a><a href="/shop">tgbtg shop</a><a href="#serve">serve with us</a></div>
+    <div><h3>follow</h3><a href="https://instagram.com/abbayouth.xyz">instagram</a></div>
+  </div>
+  <div class="legal"><span>© <span data-year>2026</span> AbbaYouth XYZ · <a href="/privacy">privacy</a> · <a href="/terms">terms</a></span><span data-c="ay.foot.credit">built by josef</span></div>
 </footer>
-<div class="wm-box" aria-hidden="true"><div class="wm" id="wm">abbayouth xyz</div></div>
 </main>
-
-<!-- desktop spine -->
-<aside class="spine" id="spine" aria-label="site">
-<button class="tg" id="tg" type="button" aria-expanded="false" aria-controls="menu" aria-label="open menu">
-<svg class="i-open" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
-<svg class="i-close" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-</button>
-<a class="shop" href="/shop" aria-label="merch shop"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>shop<span class="dot" data-new-drop aria-label="new drop"></span></a>
-<nav class="ticks" aria-label="sections">
-<a class="tk" href="#featured" data-i="0"><span class="tk-bar" aria-hidden="true"><span></span></span><span class="tk-n">01</span><span class="vh">featured</span></a>
-<a class="tk" href="#who" data-i="1"><span class="tk-bar" aria-hidden="true"><span></span></span><span class="tk-n">02</span><span class="vh">who we are</span></a>
-<a class="tk" href="#sundays" data-i="2"><span class="tk-bar" aria-hidden="true"><span></span></span><span class="tk-n">03</span><span class="vh">sundays</span></a>
-<a class="tk" href="#serve" data-i="3"><span class="tk-bar" aria-hidden="true"><span></span></span><span class="tk-n">04</span><span class="vh">serve</span></a>
-<a class="tk" href="#merch" data-i="4"><span class="tk-bar" aria-hidden="true"><span></span></span><span class="tk-n">05</span><span class="vh">merch</span></a>
-</nav>
-<span class="sp-label" id="sp-label" aria-hidden="true">featured</span>
-<button class="snd" type="button" data-sound hidden aria-pressed="false" aria-label="play music"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="snd-on" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/><path class="snd-off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
-<a class="pill" href="/ditl" data-pill>register</a>
-</aside>
-
-<div class="scrim" id="scrim" hidden></div>
-<div class="menu" id="menu" aria-label="menu" inert>
-<span class="menu-t">abbayouth xyz</span>
-<nav aria-label="home sections" class="menu-nav">
-<a class="rb" href="#featured" data-i="0"><span>01</span>featured</a>
-<a class="rb" href="#who" data-i="1"><span>02</span>who we are</a>
-<a class="rb" href="#sundays" data-i="2"><span>03</span>sundays</a>
-<a class="rb" href="#serve" data-i="3"><span>04</span>serve</a>
-<a class="rb" href="#merch" data-i="4"><span>05</span>merch</a>
-<a class="rb rb-x" href="/ditl"><span>→</span>dwell in the light</a>
-</nav>
-<div class="menu-sun"><span>this sunday</span><b><span data-sun>sun 00.00</span> · <span data-c="ay.sun.time">[time]</span></b></div>
-</div>
-
-<!-- phone bottom bar -->
-<nav class="bbar" id="bbar" aria-label="site">
-<a class="bb-prog" href="#featured" id="bb-prog" aria-label="back to top"><span class="bb-l"><span id="bb-n">01</span> <span id="bb-t">featured</span></span><span class="bb-seg" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></a>
-<button class="snd" type="button" data-sound hidden aria-pressed="false" aria-label="play music"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="snd-on" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/><path class="snd-off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
-<a class="bb-shop" href="/shop" aria-label="merch shop"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span class="dot" data-new-drop></span></a>
-<a class="bb-pill" href="/ditl" data-pill>register</a>
-</nav>
 </body>
 </html>
