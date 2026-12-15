@@ -1,0 +1,37 @@
+/* cap: camera flash on the front, a turntable from front to back with a degree dial, the cap in other looks */
+body.p-cap{--bg:#0A1022;--acc:var(--signal)}
+#hero{display:grid;place-items:center}
+#hero .ttl{position:absolute;left:0;right:0;top:calc(var(--nav) + 50% - var(--nav)/2);translate:0 -50%;text-align:center;font-size:min(36vw,48vh);line-height:.8;color:#22346A;z-index:0;white-space:nowrap}
+#hero .shot{position:relative;margin-top:var(--nav);height:min(70svh,120vw);aspect-ratio:2/3;z-index:1;box-shadow:0 40px 90px rgba(0,0,0,.6)}
+#hero .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:4}
+#hero .meta{position:absolute;left:0;right:0;bottom:clamp(16px,4vh,40px);text-align:center;font:700 clamp(14px,1.2vw,18px)/1 var(--fb);z-index:2}
+#hero .frame{position:absolute;right:var(--m);top:calc(var(--nav) + 20px);z-index:2;font-variant-numeric:tabular-nums}
+#hero .frame b{color:var(--signal)}
+#spin{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:clamp(20px,4vw,64px);padding:var(--nav) var(--m) 0}
+#spin .dial{position:absolute;left:calc(var(--m) + (50vw - var(--m))/2);top:calc(var(--nav) + (100svh - var(--nav))/2);width:min(80svh,48vw);translate:-50% -50%;overflow:visible;pointer-events:none}
+#spin .dial circle{stroke:rgba(244,237,225,.14);stroke-width:1.5}
+#spin .dial line{stroke:rgba(244,237,225,.35);stroke-width:2}
+#spin .dial line.k{stroke:var(--signal);stroke-width:3}
+#spin .turn{position:relative;justify-self:center;height:min(62svh,100vw);aspect-ratio:2/3;perspective:1200px}
+#spin .turn .ph{position:absolute;inset:0;backface-visibility:hidden}
+#spin .txt{display:grid;gap:14px}
+#spin .deg{font:900 clamp(40px,5vw,80px)/1 var(--fd);font-variant-numeric:tabular-nums;color:var(--signal)}
+#pairs{display:grid;grid-template-rows:auto 1fr;gap:clamp(18px,4vh,40px)}
+#pairs .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,1.6vw,24px);align-items:start}
+#pairs a{text-decoration:none;display:grid;gap:10px}
+#pairs a .ph{height:min(56svh,120vw);aspect-ratio:auto}
+#pairs a:nth-child(2){margin-top:8svh}
+#pairs a b{font:900 22px/1 var(--fd);letter-spacing:-.03em;font-variation-settings:"wdth" 100}
+#pairs a span{font:700 14px/1 var(--fb);color:var(--sub)}
+#pairs a .ph img{transition:scale .7s var(--ease)}#pairs a:hover .ph img{scale:1.05}
+@media(max-width:760px){
+  #hero .shot{height:54svh;margin-top:calc(var(--nav) + 10svh)}
+  #hero .ttl{top:calc(var(--nav) + 2svh);translate:none;font-size:34vw}
+  #hero .meta{bottom:calc(var(--dock) + 12px)}
+  #spin{grid-template-columns:1fr;align-content:center;gap:16px;padding-bottom:var(--dock)}
+  #spin .dial{left:50%;top:calc(var(--nav) + 30svh);width:92vw}
+  #spin .turn{height:46svh}
+  #pairs .grid{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:64vw;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+  #pairs a{scroll-snap-align:start}#pairs a:nth-child(2){margin-top:0}
+  #pairs a .ph{height:46svh}
+}

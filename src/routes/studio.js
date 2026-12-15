@@ -454,14 +454,28 @@ const ts = (v) => {
   return n;
 };
 
-function cleanCopy(c, template) {
+function cleanCopy(c, template, prev = {}) {
   const o = {};
+  // switches set by the shop editor (online orders, TGBTG hub): kept unless the edit sends them
+  for (const k of ['online', 'hub']) {
+    const val = c?.[k] ?? prev?.[k];
+    if (typeof val === 'boolean') o[k] = val;
+  }
   for (const k of ['tagline', 'body', 'details', 'kicker', 'cta']) if (c?.[k] != null) o[k] = str(c[k], k === 'body' ? 600 : 160);
   const n = TEMPLATES[template]?.captions || 0;
   o.captions = (Array.isArray(c?.captions) ? c.captions : []).slice(0, n).map((x) => ({ title: str(x?.title, 40), body: str(x?.body, 160) }));
   o.facts = (Array.isArray(c?.facts) ? c.facts : []).slice(0, 6).map((x) => ({ k: str(x?.k, 30), v: str(x?.v, 80) })).filter((x) => x.k && x.v);
   return o;
 }
+
+const parseCopy = (c) => {
+  if (c && typeof c === 'object') return { ...c };
+  try {
+    return JSON.parse(c || '{}') || {};
+  } catch {
+    return {};
+  }
+};
 
 async function checkLiveLimit(env, exceptId) {
   const r = await env.DB.prepare("SELECT COUNT(*) AS n FROM drops WHERE status = 'published' AND archived_at IS NULL AND (sold_out_at IS NULL OR sold_out_at + archive_after_days * 86400000 > ?) AND id != ?").bind(Date.now(), exceptId || 0).first();
@@ -500,11 +514,26 @@ async function drops(req, env, user, seg) {
     if (status === 'published' && d.status !== 'published') await checkLiveLimit(env, d.id);
     const days = int(v.archive_after_days, { min: 0, max: 365, def: d.archive_after_days });
     await env.DB.prepare('UPDATE drops SET name = ?, number = ?, template = ?, status = ?, opens_at = ?, archive_after_days = ?, copy = ?, sort = ?, scene = ? WHERE id = ?')
-      .bind(str(v.name, 60) || d.name, str(v.number, 20) || null, template, status, ts(v.opens_at), days, JSON.stringify(cleanCopy(v.copy, template)), int(v.sort, { min: -999, max: 999, def: d.sort }), /^[a-z0-9-]{0,40}$/.test(v.scene || '') ? v.scene || null : d.scene, d.id)
+      .bind(str(v.name, 60) || d.name, str(v.number, 20) || null, template, status, ts(v.opens_at), days, JSON.stringify(cleanCopy(v.copy, template, parseCopy(d.copy))), int(v.sort, { min: -999, max: 999, def: d.sort }), /^[a-z0-9-]{0,40}$/.test(v.scene || '') ? v.scene || null : d.scene, d.id)
       .run();
     await refreshSoldOut(env);
     await audit(env, user.email, 'drop.edit', d.slug);
     return json({ ok: true });
+  }
+  // The shop editor's two switches: published / draft, and online orders on / off (off = order in person only).
+  if (action === 'switch' && m === 'POST') {
+    const v = await body(req);
+    const copy = parseCopy(d.copy);
+    if (typeof v.online === 'boolean') copy.online = v.online;
+    let status = d.status;
+    if (typeof v.published === 'boolean') {
+      status = v.published ? 'published' : 'draft';
+      if (status === 'published' && d.status !== 'published') await checkLiveLimit(env, d.id);
+    }
+    await env.DB.prepare('UPDATE drops SET status = ?, copy = ? WHERE id = ?').bind(status, JSON.stringify(copy), d.id).run();
+    await refreshSoldOut(env);
+    await audit(env, user.email, 'drop.switch', d.slug, { online: v.online, published: v.published });
+    return json({ ok: true, status, online: copy.online !== false });
   }
   if (action === 'archive' && m === 'POST') {
     const v = await body(req);
