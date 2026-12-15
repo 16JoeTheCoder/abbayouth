@@ -1,0 +1,44 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "abbayouthpluit",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "abbayouthpluit.com", "custom_domain": true },
+    { "pattern": "www.abbayouthpluit.com", "custom_domain": true }
+  ],
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "not_found_handling": "none",
+    // Everything goes through the Worker except plain static files.
+    "run_worker_first": ["/*", "!/css/*", "!/js/*", "!/fonts/*", "!/vendor/*", "!/favicon.svg", "!/scenes/*"]
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "ditl", "database_id": "92eee263-75c4-4001-8836-ada3279461c5", "migrations_dir": "migrations" }
+  ],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "ditl-media" }],
+  "images": { "binding": "IMAGES" },
+  "ratelimits": [
+    { "name": "RL_PUBLIC", "namespace_id": "4101", "simple": { "limit": 20, "period": 60 } },
+    { "name": "RL_STRICT", "namespace_id": "4102", "simple": { "limit": 6, "period": 60 } },
+    { "name": "RL_SCAN", "namespace_id": "4103", "simple": { "limit": 30, "period": 60 } }
+  ],
+  "triggers": {
+    // every 5 min: release expired holds; 19:00 UTC = 02:00 WIB nightly backup
+    "crons": ["*/5 * * * *", "0 19 * * *"]
+  },
+  "vars": {
+    "SITE_URL": "https://abbayouthpluit.com",
+    "MAIL_FROM": "noreply@abbayouthpluit.com",
+    "ACCESS_TEAM_DOMAIN": "abbayouthxyz.cloudflareaccess.com",
+    "ACCESS_AUD": "a0893b0e745ef482ff73abddbac2c71964103d5dc98b27c33c8e71a701daed6b",
+    "TURNSTILE_SITEKEY": "0x4AAAAAAGGjZ7B6i-G_2mhr"
+  },
+  // Secrets (wrangler secret put): PASS_SECRET, TURNSTILE_SECRET, RESEND_API_KEY
+  "observability": { "enabled": true }
+}
