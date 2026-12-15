@@ -66,6 +66,42 @@ export async function passEmail(env, cfg, reg, token) {
   });
 }
 
+// One bundled email with every pass/QR in an admin bulk registration batch.
+// regs: [{ name, code, token }], all sent to the single shared email address.
+export async function bulkPassEmail(env, cfg, email, regs) {
+  const site = env.SITE_URL || 'https://abbayouthpluit.com';
+  const c = cfg.content;
+  const passes = [];
+  const htmlParts = [
+    p(`${e(c['event.name'])} · ${e(c['event.when'])} · ${e(c['event.venue'])}`),
+    p(`${regs.length} pass${regs.length === 1 ? '' : 'es'} for this email. Each pass has its own QR and manual code.`),
+  ];
+  const textLines = [`${c['event.name']} · ${c['event.when']} · ${c['event.venue']}`, `${regs.length} pass${regs.length === 1 ? '' : 'es'} for this email.`];
+  for (let i = 0; i < regs.length; i++) {
+    const reg = regs[i];
+    const url = `${site}/p/${reg.token}`;
+    const cid = `passqr${i}`;
+    const png = await qrPng(url, { scale: 6 });
+    passes.push({ disposition: 'inline', contentId: cid, filename: `pass-${reg.code}.png`, type: 'image/png', content: png });
+    htmlParts.push(
+      `<tr><td style="padding:16px 0 8px;border-top:1px solid #333"><strong style="color:#FFFC00;font-size:19px">${e(reg.name)}</strong><br><span style="color:#C7B3E0;font-size:14px">pass id: <strong style="color:#DFF459;letter-spacing:.12em">${e(reg.code)}</strong></span></td></tr>`,
+      `<tr><td style="padding:4px 0 12px"><img src="cid:${cid}" width="200" height="200" alt="QR pass for ${e(reg.name)}" style="display:block;background:#FFFC00"></td></tr>`,
+      btn(url, `open ${reg.name}’s pass`),
+    );
+    textLines.push('', reg.name, `Pass ID: ${reg.code}`, `Pass: ${url}`);
+  }
+  htmlParts.push(p(e(c['pass.note']), '#C7B3E0'));
+  const html = wrap(`your passes (${regs.length})`, htmlParts.join(''));
+  const text = `${textLines.join('\n')}\n\n${c['pass.note']}`;
+  return sendMail(env, {
+    to: email,
+    subject: `your passes · ${c['event.name']} (${regs.length})`,
+    html,
+    text,
+    attachments: passes,
+  });
+}
+
 const itemsHtml = (items) => items.map((i) => `${e(i.product_name)} · ${e(i.variant_label)} × ${i.qty}`).join('<br>');
 const itemsText = (items) => items.map((i) => `${i.product_name} · ${i.variant_label} x ${i.qty}`).join('\n');
 

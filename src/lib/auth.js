@@ -73,6 +73,7 @@ export async function identify(req, env) {
 export const CAN = {
   studio: ['creator', 'admin', 'shop_manager'],
   attendees: ['creator', 'admin'],
+  bulk: ['creator', 'admin'],         // admin-only bulk add (never lower-tier staff)
   form: ['creator', 'admin'],
   site: ['creator', 'admin'],          // event media, content, theme, sections
   shop: ['creator', 'admin', 'shop_manager'],

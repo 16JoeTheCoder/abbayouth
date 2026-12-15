@@ -12,6 +12,17 @@ const EMAIL_RE = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]{2,}$/;
 export const YESNO = [{ value: 'yes', label: 'yes' }, { value: 'no', label: 'no' }];
 export const isChoice = (q) => q.type === 'single' || q.type === 'multi' || q.type === 'yesno';
 export const optionsOf = (q) => (q.type === 'yesno' ? YESNO : q.options || []);
+// The community question in the registration form (used by admin bulk add).
+export function communityQuestion(def) {
+  const qs = live(def || {}).filter((q) => isChoice(q) && !q.core);
+  return (
+    qs.find((q) => /abbayouth\s+xyz\s+community/i.test(q.label || '')) ||
+    qs.find((q) => /community/i.test(q.label || '') && /abbayouth/i.test(q.label || '')) ||
+    qs.find((q) => /community/i.test(q.label || '')) ||
+    qs.find((q) => q.id === 'community') ||
+    null
+  );
+}
 export const OTHER = 'other';
 export const otherKey = (id) => id + '.other';
 

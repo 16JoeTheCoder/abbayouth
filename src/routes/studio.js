@@ -4,13 +4,13 @@ import { json, body, fail, str, int, has } from '../lib/http.js';
 import { can } from '../lib/auth.js';
 import { config, putKv, audit, publishedForm, bust } from '../lib/store.js';
 import { CONTENT, SLOTS, THEME, SECTIONS, SETTINGS, TEMPLATES, HEX, IMAGE_WIDTHS } from '../defaults.js';
-import { validateDefinition, normalizeEmail, normalizePhone, checkAll, live, DEFAULT_SERVE_FORM } from '../../public/js/shared/form.js';
+import { validateDefinition, normalizeEmail, normalizePhone, checkAll, live, communityQuestion, otherKey, check, DEFAULT_SERVE_FORM } from '../../public/js/shared/form.js';
 import { toCsv, localTime, parseCsv, localDate } from '../../public/js/shared/csv.js';
 import { attendeeCsv, attendeeFilename } from '../../public/js/shared/export.js';
 import { MAX_LIVE, available } from '../../public/js/shared/stock.js';
 import { loadDrops, orderItems, releaseStatements, settleStatements, isConstraint, refreshSoldOut } from '../lib/shop.js';
-import { signUrl, signToken } from '../lib/sign.js';
-import { ticketEmail, rejectedEmail } from '../lib/email.js';
+import { signUrl, signToken, randomId, randomCode } from '../lib/sign.js';
+import { ticketEmail, rejectedEmail, bulkPassEmail } from '../lib/email.js';
 import { upload, listMedia } from './media.js';
 import { handleV2 } from './studio-v2.js';
 import { LISTS, PAGES } from '../defaults.js';
@@ -18,7 +18,7 @@ import { LISTS, PAGES } from '../defaults.js';
 const need = (user, cap) => {
   if (!can(user, cap)) fail(403, 'your account can’t do that');
 };
-const caps = (user) => Object.fromEntries(['attendees', 'form', 'site', 'shop', 'door', 'collect', 'settings', 'shopSettings', 'roles', 'purge', 'audit'].map((c) => [c, can(user, c)]));
+const caps = (user) => Object.fromEntries(['attendees', 'bulk', 'form', 'site', 'shop', 'door', 'collect', 'settings', 'shopSettings', 'roles', 'purge', 'audit'].map((c) => [c, can(user, c)]));
 
 // Content groups the shop manager may edit.
 const SHOP_GROUPS = new Set(['shop']);
@@ -135,7 +135,7 @@ export async function handle(req, env, ctx, user, path) {
   }
 
   // ---- attendees
-  if (a === 'attendees') return attendees(req, env, user, seg.slice(1));
+  if (a === 'attendees') return attendees(req, env, user, seg.slice(1), ctx);
   if (a === 'purge' && m === 'POST') return purge(req, env, user);
 
   // ---- form builder
@@ -173,10 +173,14 @@ async function formVersions(env) {
   return results.map((r) => ({ id: r.id, status: r.status, def: JSON.parse(r.definition) }));
 }
 
-async function attendees(req, env, user, seg) {
+async function attendees(req, env, user, seg, ctx) {
   need(user, 'attendees');
   const m = req.method;
   const [id, action] = seg;
+  if (id === 'bulk' && m === 'POST') {
+    need(user, 'bulk');
+    return bulkAdd(req, env, ctx, user);
+  }
   if (!id && m === 'GET') {
     const { results } = await env.DB.prepare('SELECT id, code, name, email, whatsapp, answers, form_version, registered_at, checked_in_at FROM registrations ORDER BY registered_at DESC').all();
     const versions = await formVersions(env);
@@ -215,22 +219,89 @@ async function attendees(req, env, user, seg) {
     const whatsapp = normalizePhone(v.whatsapp);
     if (name.length < 2) fail(400, 'name needs 2+ characters');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) fail(400, 'that email doesn’t look right');
-    if (whatsapp.replace(/\D/g, '').length < 8) fail(400, 'whatsapp needs 8+ digits');
+    if (whatsapp && whatsapp.replace(/\D/g, '').length < 8) fail(400, 'whatsapp needs 8+ digits');
     const answers = {};
     if (v.answers && typeof v.answers === 'object') for (const [k, x] of Object.entries(v.answers)) {
       if (!/^[a-z][a-z0-9_]{0,31}(\.other)?$/.test(k) || Object.keys(answers).length > 80) continue;
       answers[k] = Array.isArray(x) ? x.map((y) => str(y, 200)).slice(0, 30) : str(x, 2000);
     }
     try {
-      await env.DB.prepare('UPDATE registrations SET name = ?, email = ?, whatsapp = ?, answers = ?, updated_at = ? WHERE id = ?').bind(name, email, whatsapp, JSON.stringify(answers), Date.now(), reg.id).run();
+      await env.DB.prepare('UPDATE registrations SET name = ?, email = ?, whatsapp = ?, answers = ?, updated_at = ? WHERE id = ?').bind(name, email, whatsapp || null, JSON.stringify(answers), Date.now(), reg.id).run();
     } catch (err) {
-      if (String(err?.message).includes('UNIQUE')) fail(409, 'another registration already uses that email');
       throw err;
     }
     await audit(env, user.email, 'attendee.edit', reg.id);
     return json({ ok: true });
   }
   fail(404, 'not found');
+}
+
+// Admin-only bulk add: name + community answer per attendee, one shared delivery email.
+// Public required questions #2, #3, #5, #6 and #7 are bypassed and stored as omitted/null.
+async function bulkAdd(req, env, ctx, user) {
+  const b = await body(req, 512 * 1024);
+  const form = await publishedForm(env);
+  if (!form) fail(503, 'registration is not set up yet');
+  const qs = live(form.def);
+  const nameQ = qs.find((q) => q.core === 'name') || { id: 'name', type: 'text' };
+  const emailQ = qs.find((q) => q.core === 'email') || { id: 'email', type: 'email' };
+  const q8 = communityQuestion(form.def);
+  if (!q8) fail(400, 'the registration form has no community question');
+  const rawEmail = b.sharedEmail ?? b.email;
+  const emailCheck = check(emailQ, rawEmail);
+  const sharedEmail = normalizeEmail(emailCheck.value || rawEmail);
+  if (!sharedEmail || emailCheck.error || !/^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]{2,}$/.test(sharedEmail)) {
+    fail(400, 'a valid shared email is needed');
+  }
+  const list = Array.isArray(b.attendees) ? b.attendees : [];
+  if (!list.length) fail(400, 'add at least one attendee');
+  if (list.length > 500) fail(400, 'keep a batch to 500 attendees or fewer');
+
+  const rows = [];
+  for (let i = 0; i < list.length; i++) {
+    const att = list[i] && typeof list[i] === 'object' ? list[i] : {};
+    const rowNo = i + 1;
+    const name = str(att.name, 120);
+    if (!name) fail(400, `attendee ${rowNo}: name is needed`);
+    const answersIn = att.answers && typeof att.answers === 'object' ? att.answers : {};
+    let raw = att.community ?? att.communityAnswer ?? att[q8.id] ?? answersIn[q8.id];
+    if (q8.type === 'multi' && typeof raw === 'string' && raw) raw = [raw];
+    const other = att.other ?? att[otherKey(q8.id)] ?? answersIn[otherKey(q8.id)];
+    const r = check(q8, raw, other);
+    if (r.error) fail(400, `attendee ${rowNo}: ${r.error === 'pick at least one' ? 'pick at least one community option' : r.error === 'pick one' ? 'pick a community option' : r.error}`);
+    const empty = Array.isArray(r.value) ? !r.value.length : !r.value;
+    if (empty) fail(400, `attendee ${rowNo}: pick a community option`);
+    const answers = { [nameQ.id]: name, [emailQ.id]: sharedEmail, [q8.id]: r.value };
+    if (q8.other && other != null && (r.value === 'other' || (Array.isArray(r.value) && r.value.includes('other')))) {
+      answers[otherKey(q8.id)] = String(other).trim().slice(0, 200);
+    }
+    rows.push({ name, answers });
+  }
+
+  // Pre-allocate unique ids/codes so one batch insert is atomic.
+  const { results: existing } = await env.DB.prepare('SELECT code FROM registrations').all();
+  const usedCodes = new Set(existing.map((r) => r.code));
+  const usedIds = new Set();
+  for (const row of rows) {
+    let id, code;
+    do id = randomId(10); while (usedIds.has(id));
+    do code = randomCode(); while (usedCodes.has(code));
+    usedIds.add(id);
+    usedCodes.add(code);
+    row.id = id;
+    row.code = code;
+  }
+  const now = Date.now();
+  await env.DB.batch(rows.map((row) => env.DB.prepare(
+    'INSERT INTO registrations (id, code, name, email, whatsapp, answers, form_version, registered_at, source, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  ).bind(row.id, row.code, row.name, sharedEmail, null, JSON.stringify(row.answers), form.id, now, 'admin_bulk', user.email)));
+
+  const cfg = await config(env);
+  const passes = [];
+  for (const row of rows) passes.push({ name: row.name, code: row.code, token: await signToken(env.PASS_SECRET, 'p', row.id) });
+  ctx.waitUntil(bulkPassEmail(env, cfg, sharedEmail, passes).catch((e) => console.error('bulk pass email', e?.message)));
+  await audit(env, user.email, 'attendees.bulk_add', null, { count: rows.length, email: sharedEmail, ids: rows.map((r) => r.id) });
+  return json({ ok: true, count: rows.length, attendees: rows.map((r) => ({ id: r.id, code: r.code, name: r.name })) });
 }
 
 async function purge(req, env, user) {
