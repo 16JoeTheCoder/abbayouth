@@ -15,3 +15,4 @@ Sources of truth: `design/v2/home/AYHome2.dc.html` (home), `design/v2/studio/Mai
 - **Shape:** 12px panels, 8px controls, 36px controls desktop / 44px phone. Shadows only on floating layers (search results, toasts, publish bar, dialogs).
 - **Chrome:** no visible scrollbars; 3px scroll-progress line under the top bar (ink light / yellow dark); inset focus rings in the drawer; motion 150–250ms.
 - **Patterns:** tables become cards under 900px; detail panels slide in from the right (full screen on phone); one publish bar for drafts.
+- TGBTG shop (Dec 2026): `public/css/tgbtg.css` uses the same tokens; Archivo variable (wdth 62–125) is self-hosted as `fonts/archivo-var.woff2`. One cream section per page (how it works).

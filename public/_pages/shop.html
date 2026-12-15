@@ -3,25 +3,71 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Shop · AbbaYouth XYZ</title>
+<title>TGBTG · To God Be The Glory · AbbaYouth XYZ merch</title>
+<meta name="description" content="TGBTG, the first AbbaYouth XYZ merch run: raglan tee, button up, longsleeve, black tee, white tee, jorts and cap.">
 <meta name="theme-color" content="#000000">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta property="og:title" content="TGBTG · To God Be The Glory">
+<meta property="og:image" content="https://abbayouthpluit.com/assets/tgbtg/group-shot-four-models-capsule-outfits-1200.webp">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png">
+<link rel="preload" href="/fonts/archivo-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/helvetica-world-bold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/fonts/archivo-expanded-900.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" as="image" href="/assets/tgbtg/group-shot-four-models-capsule-outfits-1200.webp">
 <link rel="stylesheet" href="/css/shop.css">
+<link rel="stylesheet" href="/css/tgbtg.css">
 <script type="application/json" id="page-data"></script>
 <script src="/vendor/gsap.min.js" defer></script>
-<script type="module" src="/js/shop-hub.js"></script>
+<script src="/vendor/ScrollTrigger.min.js" defer></script>
+<script type="module" src="/js/tgbtg-hub.js"></script>
 <script type="module" src="/js/banner.js"></script>
 </head>
-<body>
-<header class="sh"><a class="shop-logo" href="/shop" aria-label="shop home"><span data-logo="24">DITL</span></a><nav aria-label="shop"><a href="/shop">shop</a><a href="/shop/archive">archive</a><a href="/shop/find" class="hide-m">find my order</a></nav><a class="bag" href="/shop/bag" aria-label="bag"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 8h14l-1 13H6L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span data-bag-count>0</span></a></header>
-<main id="hub" data-sections>
-<section class="hero studio" data-section="shop:featured" id="featured" aria-label="featured drop"></section>
-<section class="wrap" data-section="shop:live" aria-label="live now" style="padding-top:64px"><div class="sec-h"><h2 class="h" data-c="shop.live.title">live now</h2><span style="font-size:15px;display:inline-flex;align-items:center;gap:10px"><span class="pip"></span>stock updates live</span></div><div class="grid3" id="live"></div></section>
-<section class="wrap" data-section="shop:archive" aria-label="archive" style="padding-top:72px;padding-bottom:56px"><div class="sec-h"><h2 class="h" data-c="shop.archive.title">archive</h2><a href="/shop/archive" style="font-size:15px">see every past drop</a></div><div class="arch" id="arch"></div></section>
+<body class="tg">
+<header class="sh"><a class="brand" href="/" aria-label="AbbaYouth XYZ home"><img src="/assets/brand/ay-logo-128.webp" alt="" width="40" height="40"><span>abbayouth xyz</span></a><nav aria-label="site"><a class="bag" href="/shop/bag" aria-label="bag" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 8h14l-1 13H6L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span data-bag-count>0</span></a><a class="nv" href="/shop">merch</a><a class="nv reg" href="/register">register</a></nav></header>
+<main id="main">
+
+<section class="hh" id="hh" aria-labelledby="hh-t">
+  <div class="hh-type" aria-hidden="true"><span>to god</span><span>be the</span><span>glory</span></div>
+  <div class="hh-fly" id="fly" aria-hidden="true"></div>
+  <div class="hh-frame" id="hhf"></div>
+  <div class="hh-copy">
+    <p class="kick"><span class="dot"></span><span id="hh-state">drop 01</span></p>
+    <h1 id="hh-t" class="disp">tgbtg</h1>
+    <p class="hh-sub">to god be the glory · <span id="hh-n">7</span> pieces</p>
+    <a class="cta" href="#drop">shop the drop <span aria-hidden="true">↓</span></a>
+  </div>
+</section>
+
+<section class="drop" id="drop" aria-labelledby="drop-t">
+  <div class="sec-top"><h2 id="drop-t" class="disp blast">the drop</h2><p class="mute" id="drop-meta"></p></div>
+  <div class="tiles" id="tiles"></div>
+  <p class="empty" id="empty" hidden data-c="shop.empty">Nothing live right now. The next drop is on its way.</p>
+  <div class="more" id="more" hidden><h3 class="lab">also live</h3><div class="more-row" id="more-row"></div></div>
+</section>
+
+<section class="mq" aria-hidden="true"><div class="mq-in" id="mq"></div></section>
+
+<section class="look" id="look" aria-labelledby="look-t">
+  <div class="look-pin">
+    <h2 id="look-t" class="disp look-h">every look</h2>
+    <div class="look-track" id="track"></div>
+    <div class="look-bar" aria-hidden="true"><i id="lbar"></i></div>
+  </div>
+</section>
+
+<section class="how" aria-labelledby="how-t">
+  <h2 id="how-t" class="disp blast">how it works</h2>
+  <ol class="steps">
+    <li><b>01</b><span>pick your pieces</span><small>add them to your bag, then check out with your name, whatsapp and email.</small></li>
+    <li><b>02</b><span>pay within 60 min</span><small data-c="shop.payment">qris or bank transfer</small></li>
+    <li><b>03</b><span>pick up</span><small data-c="shop.pickup">at church, after payment is approved</small></li>
+  </ol>
+  <a class="how-find" href="/shop/find">find my order <span aria-hidden="true">→</span></a>
+</section>
+
 </main>
-<footer class="sf"><span data-c="shop.footer">abbayouth xyz · funds go to mission trips</span><span><a href="/shop/find">find my order</a> · <a href="/ditl">dwell in the light</a></span></footer>
-<template id="copy"><span data-k="pickup" data-c="shop.pickup"></span><span data-k="payment" data-c="shop.payment"></span><span data-k="empty" data-c="shop.empty"></span><span data-k="checkoutNote" data-c="shop.checkout.note"></span><span data-k="howto" data-c="shop.pay.howto"></span><span data-k="ticketNote" data-c="shop.ticket.note"></span><span data-k="findBody" data-c="shop.find.body"></span></template>
+<footer class="tf">
+  <div class="tf-word disp" aria-hidden="true">to god be the glory</div>
+  <div class="tf-row"><span data-c="shop.footer">abbayouth xyz · funds go to mission trips</span><span><a href="/shop/find">find my order</a> · <a href="/">abbayouth xyz</a> · <a href="/terms">terms</a></span></div>
+</footer>
 </body>
 </html>

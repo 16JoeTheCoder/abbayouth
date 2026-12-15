@@ -308,3 +308,16 @@ What a switch to Firebase Auth would need, if it is ever wanted:
 3. Removing the Access application (or keeping it as an outer layer).
 4. An allowlist enforced at sign-in time (blocking functions) needs the paid **Blaze** plan; without it, keep the D1 role check as the only gate (which is how it works today with Access).
 5. Agentic deployment would then add `firebase deploy --only hosting` only if pages moved to Firebase Hosting; the Worker deploy (`npx wrangler deploy`) is unchanged.
+
+## 17. TGBTG drop 01 release (Dec 2026)
+
+Run in Windows PowerShell (or any terminal) in the repo folder, after pulling the branch.
+
+1. `npm ci` then `npm test` (Lenis is a new dependency; `npm run vendor` is only needed if you upgrade gsap or lenis).
+2. Apply the new migration to production: `npx wrangler d1 migrations apply ditl --remote`. It adds `products.slug` and seeds drop `tgbtg` as a **draft with 0 stock**. It is safe to run twice.
+3. `npx wrangler deploy`.
+4. In Studio › Shop: import `docs/tgbtg-stock.csv` after editing `total_stock` (and sizes if not s–xl), or set each variant's stock by hand. Then publish the drop. Until then `/shop` shows its empty message and nothing can be bought.
+5. Smoke test: `/`, `/shop`, `/shop/tgbtg/raglan-tee` and the other six slugs (button-up, longsleeve, black-tee, white-tee, jorts, cap), add to bag, `/shop/bag`, one test order, cancel it in Studio.
+
+Agentic deployment: a deployment agent with a Cloudflare API token (scopes in §2) can run steps 1–3 and 5 unattended. Step 4 needs a person's numbers. Firebase is not used by this site (§16); if an agent is pointed at Firebase, it should state which Firebase account and project it assumes and stop, because nothing here deploys there.
+

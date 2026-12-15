@@ -53,3 +53,4 @@ Known limits / for the owner
 - Helvetica World web licence to confirm.
 
 Next step (deployment agent): follow `docs/newsetup.md` from §1, in Windows PowerShell in the repo folder.
+- 2026-12-15: TGBTG drop 01. Migration 0004 (products.slug, drop + 7 products, colour/size variants, IDR prices, draft, 0 stock). New image-led shop hub and 7 unique item pages, archive removed, new round logo site-wide, nav = bag/merch/register, approved home design ported, bag shows thumbnails, home and shop share the bag. Checked locally (wrangler dev + local D1) at 1440x900, 390x844, 360x740: add to bag, checkout hold, order page, Studio orders and price edits.

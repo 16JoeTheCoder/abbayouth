@@ -11,6 +11,7 @@ export const bag = {
   set(lines) {
     store.set(BAG, lines);
     updateCount();
+    dispatchEvent(new Event('ay-cart'));
   },
   add(line) {
     const lines = bag.get();
@@ -26,11 +27,14 @@ export function updateCount() {
   const n = bag.count();
   for (const el of document.querySelectorAll('[data-bag-count]')) el.textContent = n;
   const a = document.querySelector('.sh .bag');
-  if (a) a.setAttribute('aria-label', `bag, ${n} item${n === 1 ? '' : 's'}`);
+  if (a) {
+    a.setAttribute('aria-label', `bag, ${n} item${n === 1 ? '' : 's'}`);
+    a.hidden = !n; // the bag only shows once something is in it
+  }
 }
 updateCount();
 addEventListener('storage', updateCount);
-for (const a of document.querySelectorAll('.sh nav a')) if (a.getAttribute('href') === location.pathname) a.setAttribute('aria-current', 'page');
+for (const a of document.querySelectorAll('.sh nav a')) if (location.pathname === a.getAttribute('href') || (a.getAttribute('href') === '/shop' && location.pathname.startsWith('/shop/') && !location.pathname.startsWith('/shop/bag'))) a.setAttribute('aria-current', 'page');
 
 const WIDTHS = [480, 960, 1600, 2400];
 export function picture(image, { sizes = '50vw', max = 2400, cls = '', eager = false } = {}) {

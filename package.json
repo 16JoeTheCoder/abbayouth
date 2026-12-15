@@ -19,6 +19,7 @@
   "dependencies": {
     "gsap": "^3.15.1",
     "jsqr": "^1.4.0",
+    "lenis": "1.1.13",
     "libphonenumber-js": "^1.13.17",
     "qrcode-generator": "^2.0.4"
   }
