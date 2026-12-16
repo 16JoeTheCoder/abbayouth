@@ -15,6 +15,12 @@ const fill=(el,ms)=>{ms=Math.max(0,ms);const s=Math.floor(ms/1e3);const v={d:Mat
 const tickAll=()=>{const now=Date.now();if(now>=SUN.getTime()){SUN=nextSun();setSunLabel()}fill($('#cdE'),EVENT-now);fill($('#cdS'),SUN.getTime()-now)};
 tickAll();setInterval(tickAll,1000);
 
+/* mini countdown in the nav: appears once the hero has scrolled away, gone after the event */
+const mcd=$('#mcd'),mcdB=$('[data-mcd]');
+const mcdTick=()=>{const ms=EVENT-Date.now();if(ms<=0){mcd.hidden=true;return}const s=Math.floor(ms/1e3);mcdB.textContent=`${Math.floor(s/86400)}d ${pad(Math.floor(s/3600)%24)}:${pad(Math.floor(s/60)%60)}:${pad(s%60)}`};
+if(mcd){mcdTick();setInterval(mcdTick,1000);
+  new IntersectionObserver(([e])=>{const on=!e.isIntersecting&&e.boundingClientRect.top<0;mcd.classList.toggle('on',on);$('#chap')?.classList.toggle('off',on)},{threshold:0}).observe($('#hero'))}
+
 /* serve teams (copy from the live site) */
 const TEAMS=[
  {t:'prophetic',n:'worship · sound',d:'sing, play an instrument, or run digital sound for worship.',c:'commitment: bring locked-in focus and an attitude that glorifies God',img:'s1',alt:'Two worship leaders in jerseys singing on stage'},
@@ -28,11 +34,11 @@ const setTeam=i=>{if(i===cur)return;cur=i;$$('#teams li').forEach((li,k)=>li.cla
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 setTeam(0);
 
-/* the drop: seven pieces, photo frames wait for the shoot */
+/* the drop: six pieces (the black and white tees are one tee with three prints) */
 const TG=(n,w)=>`/assets/tgbtg/${n}-${w}.webp`;
-const DROP=[['raglan tee',224,'raglan-tee','white-and-blue-horse-raglan-tee-female-front-full-body'],['jorts',229,'jorts','navy-2808-layered-longsleeve-tee-female-front-full-body','50% 84%',1.9],['longsleeve',249,'longsleeve','brown-9017-layered-longsleeve-tee-male-front-full-body'],['black tee',150,'black-tee','black-jesus-at-the-center-tee-male-back-closeup'],['white tee',150,'white-tee','white-gooddeeds-crossword-tee-male-back-seated'],['button up',229,'button-up','blue-pinstripe-button-up-shirt-female-front-full-body'],['cap',99,'cap','navy-tgbtg-cap-male-front-closeup-flash']].map(([n,k,slug,ph,pos,z])=>({n,slug,ph,pos,z,pr:'Rp '+k+'.000'}));
+const DROP=[['tgbtg tee',150,'tee','black-jesus-at-the-center-tee-male-back-closeup'],['raglan tee',224,'raglan-tee','white-and-blue-horse-raglan-tee-female-front-full-body'],['jorts',229,'jorts','navy-2808-layered-longsleeve-tee-female-front-full-body','50% 84%',1.9],['longsleeve',249,'longsleeve','brown-9017-layered-longsleeve-tee-male-front-full-body'],['button up',229,'button-up','blue-pinstripe-button-up-shirt-female-front-full-body'],['cap',99,'cap','navy-tgbtg-cap-male-front-closeup-flash']].map(([n,k,slug,ph,pos,z])=>({n,slug,ph,pos,z,pr:'Rp '+k+'.000'}));
 const ITEMS=DROP.map(x=>x.n);
-$('#track').innerHTML=DROP.map((x,i)=>`<a class="card${i?'':' on'}" href="/shop/tgbtg/${x.slug}" aria-label="TGBTG ${x.n}, ${x.pr}, piece ${i+1} of 7"><div class="frame"><img src="${TG(x.ph,640)}" srcset="${TG(x.ph,640)} 640w, ${TG(x.ph,1200)} 1200w" sizes="(max-width:760px) 70vw, 30vw" alt="" loading="lazy" decoding="async"${x.z?` style="object-position:${x.pos};transform:scale(${x.z});transform-origin:${x.pos}"`:''}><span class="no">${pad(i+1)}</span></div><p>${x.n}<span>${x.pr}</span></p></a>`).join('')+`<a class="card end" href="/shop"><div class="frame"><span class="go">all seven<br>at the shop →</span></div><p>&nbsp;</p></a>`;
+$('#track').innerHTML=DROP.map((x,i)=>`<a class="card${i?'':' on'}" href="/shop/tgbtg/${x.slug}" aria-label="TGBTG ${x.n}, ${x.pr}, piece ${i+1} of ${DROP.length}"><div class="frame"><img src="${TG(x.ph,640)}" srcset="${TG(x.ph,640)} 640w, ${TG(x.ph,1200)} 1200w" sizes="(max-width:760px) 70vw, 30vw" alt="" loading="lazy" decoding="async"${x.z?` style="object-position:${x.pos};transform:scale(${x.z});transform-origin:${x.pos}"`:''}><span class="no">${pad(i+1)}</span></div><p>${x.n}<span>${x.pr}</span></p></a>`).join('')+`<a class="card end" href="/shop"><div class="frame"><span class="go">all six<br>at the shop →</span></div><p>&nbsp;</p></a>`;
 
 /* follow the fire strips (each set twice so the loop never shows an edge) */
 const FA=['f1','f2','f3','f4','f5','f6'],FB=['f7','f8','f9','f10','f11','f12'];
@@ -54,7 +60,10 @@ const ROOM=[
  {i:'r7',ar:'2/3',d:[-40,-1,9,-6],dt:1},
  {i:'r8',ar:'2/3',d:[40,1,9,6],dt:1},
  {i:'r9',ar:'3/2',d:[15,34,14,3],dt:1}];
-$('#pile').innerHTML=ROOM.map(r=>`<figure class="${r.dt?'dt-only':''}" style="--ar:${r.ar}"><img decoding="async" src="/assets/home/${r.i}.webp" alt="" loading="lazy"></figure>`).join('');
+$('#pile').innerHTML=ROOM.map(r=>`<figure class="${r.dt?'dt-only':''}" style="--ar:${r.ar}"><img decoding="async" src="/assets/home/${r.i}.webp" alt=""></figure>`).join('');
+/* the pile stays inside the frame: photo widths are capped by the screen height, offsets scale to the room left under the nav */
+const pw=w=>`min(${w}vw,${(w*1.5).toFixed(1)}vh)`;
+const fitY=y=>y*(innerHeight-(innerWidth<=760?52:64)-Math.min(140,innerHeight*.16))/innerHeight;
 
 /* split chars for the hero blast */
 for(const ln of $$('#hero h1 .ln')){ln.setAttribute('aria-hidden','true');ln.innerHTML=[...ln.textContent].map(c=>c===' '?' ':`<span class="c"><span class="ci">${c}</span></span>`).join('')}
@@ -64,7 +73,7 @@ if(!window.gsap||!window.ScrollTrigger||reduce){
   $$('.scene').forEach(s=>{s.style.height='auto';s.style.minHeight='100svh'});
   $('#room').style.height='100svh';
   const mob=innerWidth<=760;
-  $$('#room figure').forEach((f,k)=>{const p=(mob&&ROOM[k].m)||ROOM[k].d;f.style.setProperty('--pw',p[2]+'vw');f.style.transform=`translate(-50%,-50%) translate(${p[0]}vw,${p[1]}vh) rotate(${p[3]}deg)`});
+  $$('#room figure').forEach((f,k)=>{const p=(mob&&ROOM[k].m)||ROOM[k].d;f.style.setProperty('--pw',pw(p[2]));f.style.transform=`translate(-50%,-50%) translate(${p[0]}vw,${fitY(p[1])}vh) rotate(${p[3]}deg)`});
   $$('#teams button').forEach((b,i)=>b.addEventListener('click',()=>setTeam(i)));
   $('#ig').style.display='none';
   return;
@@ -122,11 +131,11 @@ mm.add({dt:'(min-width:761px)',mo:'(max-width:760px)'},ctx=>{
 
   /* room: the pile of photos bursts out */
   const figs=$$('#room figure').filter(f=>getComputedStyle(f).display!=='none');
-  figs.forEach((f,k)=>{const p=(mob&&ROOM[k].m)||ROOM[k].d;f.style.setProperty('--pw',p[2]+'vw');gsap.set(f,{xPercent:-50,yPercent:-50,x:0,y:0,rotation:gsap.utils.random(-14,14),scale:.55})});
+  figs.forEach((f,k)=>{const p=(mob&&ROOM[k].m)||ROOM[k].d;f.style.setProperty('--pw',pw(p[2]));gsap.set(f,{xPercent:-50,yPercent:-50,x:0,y:0,rotation:gsap.utils.random(-14,14),scale:.55})});
   const rt=gsap.timeline({scrollTrigger:{trigger:'#room',start:'top top',end:'+=150%',pin:true,scrub:.7}});
   rt.from('#room .say h2',mob?{scale:.6,opacity:0,duration:.5,ease:'power3.out'}:{'--w':62,scale:.6,opacity:0,duration:.5,ease:'power3.out'},.32)
     .from('#room .say p',{opacity:0,y:20,duration:.2},.7);
-  figs.forEach((f,k)=>{const p=(mob&&ROOM[k].m)||ROOM[k].d;rt.to(f,{x:()=>p[0]*innerWidth/100,y:()=>p[1]*innerHeight/100,rotation:p[3],scale:1,duration:.55,ease:'expo.out'},.05+k*.03)});
+  figs.forEach((f,k)=>{const p=(mob&&ROOM[k].m)||ROOM[k].d;rt.to(f,{x:()=>p[0]*innerWidth/100,y:()=>fitY(p[1])*innerHeight/100,rotation:p[3],scale:1,duration:.55,ease:'expo.out'},.05+k*.03)});
 
   /* sundays: a fire wipe, then the photo drifts */
   gsap.timeline({scrollTrigger:{trigger:'#sun',start:'top 85%',end:'top top',scrub:.4}})
@@ -158,8 +167,8 @@ mm.add({dt:'(min-width:761px)',mo:'(max-width:760px)'},ctx=>{
   const tl=$$('#tg h2 .ln');
   const gt=gsap.timeline({scrollTrigger:{trigger:'#tg',start:'top top',end:'+=100%',pin:true,scrub:.6}});
   gt.to('#tg .glow',{scale:1.15,duration:1,ease:'none'},0)
-    .from(tl,mob?{x:(i)=>(i%2?1:-1)*innerWidth*.8,duration:.5,stagger:.1,ease:'expo.out'}:{x:(i)=>(i%2?1:-1)*innerWidth*.7,'--w':62,duration:.5,stagger:.1,ease:'expo.out'},0)
-    .to(tl,{y:(i)=>(i-1)*-18,opacity:0,duration:.3,stagger:.04,ease:'power2.in'},.78);
+    .from(tl,mob?{x:(i)=>(i%2?1:-1)*innerWidth*.8,duration:.34,stagger:.07,ease:'expo.out'}:{x:(i)=>(i%2?1:-1)*innerWidth*.7,'--w':62,duration:.34,stagger:.07,ease:'expo.out'},0)
+    .to(tl,{y:(i)=>(i-1)*-18,opacity:0,duration:.16,stagger:.03,ease:'power2.in'},.86);
 
   /* the drop: vertical scroll drives the rail sideways, the centre piece lights up */
   const track=$('#track'),cards=$$('#track .card:not(.end)');

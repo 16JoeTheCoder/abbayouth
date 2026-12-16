@@ -1,0 +1,39 @@
+/* Site nav shared by home (/) and the TGBTG shop pages: logo, chapter marker, mini countdown, cart, merch, register; phone dock. */
+.nav{position:fixed;inset:0 0 auto;z-index:50;height:var(--nav);display:flex;align-items:center;gap:28px;padding:0 var(--m);background:rgba(0,0,0,.86)}
+.nav .chap{font:700 13px/1 var(--fb);color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
+.nav .chap b{color:var(--fire);font-weight:700}
+.nav .logo{display:flex;align-items:center;gap:10px;text-decoration:none;font:700 15px/1 var(--fb)}
+.nav .logo svg{width:36px;height:36px}
+.ay-logo{border-radius:50%;display:block}.nav .logo img{width:40px;height:40px}
+.nav ul{display:flex;gap:26px;list-style:none;margin:0 0 0 auto;padding:0}
+.nav ul a{text-decoration:none;font:700 15px/1 var(--fb);color:var(--bone);opacity:.78;transition:opacity .2s linear}
+.nav ul a:hover{opacity:1}
+  .cart{position:relative;display:inline-flex;align-items:center}
+  .cart[hidden]{display:none!important}
+  .cart svg{width:24px;height:24px}
+  .cart .cartN{position:absolute;top:-8px;right:-11px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:var(--fire);color:#000;font:700 11px/18px var(--fb);text-align:center}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .nav ul a.cart{opacity:1}
+.nav .btn{height:40px;padding:0 18px;font-size:15px}
+.bar{position:fixed;left:0;top:0;height:3px;width:100%;background:var(--fire);transform-origin:0 50%;transform:scaleX(0);z-index:60}
+.dock{display:none}
+@media(max-width:760px){
+  :root{--nav:52px;--dock:calc(64px + env(safe-area-inset-bottom))}
+  .nav{gap:12px}.nav ul,.nav .btn,.nav .logo span{display:none}.nav .logo svg{width:32px;height:32px}.nav .chap{margin-left:auto}
+  .dock{display:flex;position:fixed;inset:auto 0 0;z-index:50;height:var(--dock);padding:8px 10px calc(8px + env(safe-area-inset-bottom));gap:4px;align-items:stretch;background:rgba(0,0,0,.92);border-top:1px solid var(--ash)}
+  .dock a{flex:1;display:flex;align-items:center;justify-content:center;font:700 14px/1 var(--fb);text-decoration:none;color:var(--bone);-webkit-tap-highlight-color:transparent}
+  .dock a:active{color:var(--signal)}
+  .dock a.btn,.dock a.btn:active{color:#000}
+  .dock .btn{flex:1.35;height:auto;padding:0 10px;font-size:15px}
+}
+
+
+/* mini countdown to Dwell in the Light: hidden until the page adds .on (home: after the first section) */
+.mcd{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 12px;border:1px solid var(--ash);border-radius:15px;font:700 12px/1 var(--fb);color:var(--mute);text-decoration:none;white-space:nowrap;font-variant-numeric:tabular-nums;opacity:0;visibility:hidden;translate:0 -6px;transition:opacity .35s var(--ease),translate .35s var(--ease),visibility 0s .35s,border-color .2s linear}
+.mcd.on{opacity:1;visibility:visible;translate:0 0;transition:opacity .35s var(--ease),translate .35s var(--ease),visibility 0s,border-color .2s linear}
+.mcd:hover{border-color:var(--fire);color:var(--bone)}
+.mcd i{width:6px;height:6px;border-radius:50%;background:var(--fire);animation:mcdP 2s ease-in-out infinite}
+.mcd b{color:var(--bone);font-weight:700}
+@keyframes mcdP{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.mcd i{animation:none}}
+@media(max-width:760px){.mcd{height:28px;padding:0 10px;font-size:11px;gap:6px}.mcd .w{display:none}.nav .chap.off{display:none}}

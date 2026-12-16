@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>TGBTG · To God Be The Glory · AbbaYouth XYZ merch</title>
-<meta name="description" content="TGBTG, the first AbbaYouth XYZ merch run: raglan tee, button up, longsleeve, black tee, white tee, jorts and cap.">
+<meta name="description" content="TGBTG, the first AbbaYouth XYZ merch run: tee, raglan tee, button up, longsleeve, jorts and cap.">
 <meta name="theme-color" content="#000000">
 <meta property="og:title" content="TGBTG · To God Be The Glory">
 <meta property="og:image" content="https://abbayouthpluit.com/assets/tgbtg/group-shot-four-models-capsule-outfits-1200.webp">
@@ -15,6 +15,7 @@
 <link rel="preload" as="image" href="/assets/tgbtg/group-shot-four-models-capsule-outfits-1200.webp">
 <link rel="stylesheet" href="/css/shop.css">
 <link rel="stylesheet" href="/css/tgbtg.css">
+<link rel="stylesheet" href="/css/nav.css">
 <script type="application/json" id="page-data"></script>
 <script src="/vendor/gsap.min.js" defer></script>
 <script src="/vendor/ScrollTrigger.min.js" defer></script>
@@ -22,22 +23,34 @@
 <script type="module" src="/js/banner.js"></script>
 </head>
 <body class="tg">
-<header class="sh"><a class="brand" href="/" aria-label="AbbaYouth XYZ home"><img src="/assets/brand/ay-logo-128.webp" alt="" width="40" height="40"><span>abbayouth xyz</span></a><nav aria-label="site"><a class="bag" href="/shop/bag" aria-label="bag" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 8h14l-1 13H6L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span data-bag-count>0</span></a><a class="nv" href="/shop">merch</a><a class="nv reg" href="/register">register</a></nav></header>
+<a class="skip" href="#main">skip to content</a>
+<div class="bar" aria-hidden="true"></div>
+<header class="nav">
+  <a class="logo" href="/" aria-label="AbbaYouth XYZ, home"><img class="ay-logo" src="/assets/brand/ay-logo-256.webp" alt="" width="44" height="44"><span>abbayouth xyz</span></a>
+  <p class="chap" id="chap" aria-hidden="true"></p>
+  <a class="mcd" id="mcd" href="/ditl" aria-label="Dwell in the Light countdown"><i aria-hidden="true"></i><span class="w">dwell in the light</span><b data-mcd>0d 00:00:00</b></a>
+  <ul>
+    <li><a class="cart" href="/shop/bag" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.4l2.2 11h10.8L21 7H7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="9.5" cy="19.5" r="1.6" fill="currentColor"/><circle cx="17" cy="19.5" r="1.6" fill="currentColor"/></svg><b class="cartN">0</b><span class="sr">items in cart</span></a></li>
+    <li><a href="/shop" aria-current="page">merch</a></li>
+  </ul>
+  <a class="btn" href="/ditl">register</a>
+</header>
+<nav class="dock" aria-label="Quick links"><a class="cart" href="/shop/bag" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.4l2.2 11h10.8L21 7H7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="9.5" cy="19.5" r="1.6" fill="currentColor"/><circle cx="17" cy="19.5" r="1.6" fill="currentColor"/></svg><b class="cartN">0</b><span class="sr">items in cart</span></a><a href="/shop">merch</a><a class="btn" href="/ditl">register</a></nav>
 <main id="main">
 
-<section class="hh" id="hh" aria-labelledby="hh-t">
+<section class="hh" id="hh" aria-labelledby="hh-t" data-chap="tgbtg">
   <div class="hh-type" aria-hidden="true"><span>to god</span><span>be the</span><span>glory</span></div>
   <div class="hh-fly" id="fly" aria-hidden="true"></div>
   <div class="hh-frame" id="hhf"></div>
   <div class="hh-copy">
     <p class="kick"><span class="dot"></span><span id="hh-state">drop 01</span></p>
     <h1 id="hh-t" class="disp">tgbtg</h1>
-    <p class="hh-sub">to god be the glory · <span id="hh-n">7</span> pieces</p>
+    <p class="hh-sub">to god be the glory · <span id="hh-n">6</span> pieces</p>
     <a class="cta" href="#drop">shop the drop <span aria-hidden="true">↓</span></a>
   </div>
 </section>
 
-<section class="drop" id="drop" aria-labelledby="drop-t">
+<section class="drop" id="drop" aria-labelledby="drop-t" data-chap="the drop">
   <div class="sec-top"><h2 id="drop-t" class="disp blast">the drop</h2><p class="mute" id="drop-meta"></p></div>
   <div class="tiles" id="tiles"></div>
   <p class="empty" id="empty" hidden data-c="shop.empty">Nothing live right now. The next drop is on its way.</p>
@@ -46,7 +59,12 @@
 
 <section class="mq" aria-hidden="true"><div class="mq-in" id="mq"></div></section>
 
-<section class="look" id="look" aria-labelledby="look-t">
+<section class="cat" id="list" aria-labelledby="list-t" data-chap="price list">
+  <div class="sec-top"><h2 id="list-t" class="disp blast">price list</h2><p class="mute" id="list-meta">every piece, colour and price</p></div>
+  <ol class="rows" id="rows"></ol>
+</section>
+
+<section class="look" id="look" aria-labelledby="look-t" data-chap="every look">
   <div class="look-pin">
     <h2 id="look-t" class="disp look-h">every look</h2>
     <div class="look-track" id="track"></div>
@@ -54,20 +72,20 @@
   </div>
 </section>
 
-<section class="how" aria-labelledby="how-t">
-  <h2 id="how-t" class="disp blast">how it works</h2>
-  <ol class="steps">
-    <li><b>01</b><span>pick your pieces</span><small>add them to your bag, then check out with your name, whatsapp and email.</small></li>
-    <li><b>02</b><span>pay within 60 min</span><small data-c="shop.payment">qris or bank transfer</small></li>
-    <li><b>03</b><span>pick up</span><small data-c="shop.pickup">at church, after payment is approved</small></li>
+<section class="how" id="how" aria-labelledby="how-t" data-chap="how to get it">
+  <h2 id="how-t" class="disp blast">how to get it</h2>
+  <ol class="steps" id="steps">
+    <li><b>01</b><span>pick your pieces</span><small>look through the drop and note the colour and size you want.</small></li>
+    <li><b>02</b><span>order in person</span><small>tell the merch team at church, or come to our booth at dwell in the light, sat 19.12, 4pm.</small></li>
+    <li><b>03</b><span>pay and wear it</span><small>pay the merch team and take it home the same day.</small></li>
   </ol>
-  <a class="how-find" href="/shop/find">find my order <span aria-hidden="true">→</span></a>
+  <div class="how-go" id="how-go"><a class="how-find" href="/ditl">dwell in the light <span aria-hidden="true">→</span></a></div>
 </section>
 
 </main>
 <footer class="tf">
   <div class="tf-word disp" aria-hidden="true">to god be the glory</div>
-  <div class="tf-row"><span data-c="shop.footer">abbayouth xyz · funds go to mission trips</span><span><a href="/shop/find">find my order</a> · <a href="/">abbayouth xyz</a> · <a href="/terms">terms</a></span></div>
+  <div class="tf-row"><span data-c="shop.footer">abbayouth xyz · to god be the glory</span><span><a href="/shop/find">find my order</a> · <a href="/">abbayouth xyz</a> · <a href="/terms">terms</a></span></div>
 </footer>
 </body>
 </html>

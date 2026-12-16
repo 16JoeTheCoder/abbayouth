@@ -321,3 +321,13 @@ Run in Windows PowerShell (or any terminal) in the repo folder, after pulling th
 
 Agentic deployment: a deployment agent with a Cloudflare API token (scopes in §2) can run steps 1–3 and 5 unattended. Step 4 needs a person's numbers. Firebase is not used by this site (§16); if an agent is pointed at Firebase, it should state which Firebase account and project it assumes and stop, because nothing here deploys there.
 
+
+## 18. TGBTG open in person (Dec 2026)
+
+Run in Windows PowerShell (or any terminal) in the repo folder, after pulling the branch. This replaces step 4 of §17.
+
+1. `npm ci` then `npm test`.
+2. `npx wrangler d1 migrations apply ditl --remote`. This applies 0004 (if not yet applied) and **0005, which publishes the TGBTG drop** with online orders off, merges the two tees into one, and sets descriptions. Safe to run twice.
+3. `npx wrangler deploy`.
+4. Smoke test: `/`, `/shop`, `/shop/tgbtg/tee`, `raglan-tee`, `button-up`, `longsleeve`, `jorts`, `cap`, and `/shop/tgbtg/black-tee` (should redirect to `tee`).
+5. Optional: Studio › Settings › manager WhatsApp number (shows a "message the merch team" button on /shop). Stock counts in Studio › Drops & stock › the drop are for the booth count only while online orders are off.

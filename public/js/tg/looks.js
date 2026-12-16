@@ -13,6 +13,15 @@ const JORTS = { pos: '50% 84%', z: 1.9 };
 export const GROUP = 'group-shot-four-models-capsule-outfits';
 
 export const LOOKS = {
+  tee: {
+    scene: 'tee',
+    word: 'tee',
+    colours: {
+      'black jesus': { name: 'black · jesus at the center', hex: '#111111', photos: ['black-jesus-at-the-center-tee-male-back-closeup', 'black-jesus-at-the-center-tee-female-back-full-body', 'black-jesus-at-the-center-tee-female-back-closeup-flash'] },
+      'black worship': { name: 'black · worship', hex: '#3E5B2A', photos: ['black-worship-tee-green-graphic-male-front-full-body', 'black-worship-tee-green-graphic-female-front-full-body'] },
+      'white crossword': { name: 'white · good deeds', hex: '#F4EDE1', photos: [WT + 'male-front-full-body', WT + 'male-back-seated', WT + 'female-back-closeup-flash', WT + 'male-front-closeup-flash', WT + 'male-back-full-body', WT + 'with-navy-cap-male-back-full-body'] },
+    },
+  },
   'raglan-tee': {
     scene: 'wipe',
     word: 'raglan',

@@ -18,6 +18,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png">
 <link rel="preload" href="/fonts/helvetica-world-bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/archivo-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/nav.css">
 <link rel="stylesheet" href="/css/ay.css">
 <script type="application/json" id="page-data"></script>
 <script defer src="/vendor/gsap.min.js"></script>
@@ -31,14 +32,15 @@
 <header class="nav">
   <a class="logo" href="#hero" aria-label="AbbaYouth Pluit, home"><img class="ay-logo" src="/assets/brand/ay-logo-256.webp" alt="" width="44" height="44"><span>abbayouth xyz</span></a>
   <p class="chap" id="chap" aria-hidden="true"><b>01</b> / 09 · dwell in the light</p>
+  <a class="mcd" id="mcd" href="/ditl" aria-label="Dwell in the Light countdown"><i aria-hidden="true"></i><span class="w">dwell in the light</span><b data-mcd>0d 00:00:00</b></a>
   <ul>
     <li><a class="cart" href="/shop/bag" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.4l2.2 11h10.8L21 7H7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="9.5" cy="19.5" r="1.6" fill="currentColor"/><circle cx="17" cy="19.5" r="1.6" fill="currentColor"/></svg><b class="cartN">0</b><span class="sr">items in cart</span></a></li>
-    <li><a href="#drop">merch</a></li>
+    <li><a href="/shop">merch</a></li>
   </ul>
   <a class="btn" href="/ditl">register</a>
 </header>
 
-<nav class="dock" aria-label="Quick links"><a class="cart" href="/shop/bag" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.4l2.2 11h10.8L21 7H7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="9.5" cy="19.5" r="1.6" fill="currentColor"/><circle cx="17" cy="19.5" r="1.6" fill="currentColor"/></svg><b class="cartN">0</b><span class="sr">items in cart</span></a><a href="#drop">merch</a><a class="btn" href="/ditl">register</a></nav>
+<nav class="dock" aria-label="Quick links"><a class="cart" href="/shop/bag" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.4l2.2 11h10.8L21 7H7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="9.5" cy="19.5" r="1.6" fill="currentColor"/><circle cx="17" cy="19.5" r="1.6" fill="currentColor"/></svg><b class="cartN">0</b><span class="sr">items in cart</span></a><a href="/shop">merch</a><a class="btn" href="/ditl">register</a></nav>
 <div id="ig" aria-hidden="true"><div class="h t"></div><div class="h b"></div><div class="ln"></div></div>
 
 <main>
@@ -131,11 +133,11 @@
 <section id="drop" class="scene" aria-labelledby="dropT">
   <div class="hd">
     <div class="top">
-      <p class="lbl">tgbtg · drop 01 · 7 pieces</p>
+      <p class="lbl">tgbtg · drop 01 · 6 pieces</p>
       <h2 class="d" id="dropT">the first drop.</h2>
     </div>
-    <div class="now" aria-live="polite"><span class="d num"><span class="sw" id="dN">01</span></span><span class="of">/ 07</span><span class="d nm"><span class="sw" id="dName">raglan tee</span></span></div>
-    <p class="b">Seven pieces. Every one funds our mission trips.<span>Pickup at church · QRIS or bank transfer</span></p>
+    <div class="now" aria-live="polite"><span class="d num"><span class="sw" id="dN">01</span></span><span class="of">/ 06</span><span class="d nm"><span class="sw" id="dName">tgbtg tee</span></span></div>
+    <p class="b">Six pieces, out now. Order in person or at our booth.<span>Dwell in the Light · Sat 19.12 · 4pm</span></p>
     <a class="btn" href="/shop">shop the drop →</a>
   </div>
   <div class="rail"><div class="track" id="track"></div></div>

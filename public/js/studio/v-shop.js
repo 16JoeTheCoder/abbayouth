@@ -162,7 +162,8 @@ export async function ordersView(v, [openId], params, alive) {
 }
 
 // ================================================================ drops & stock
-export async function dropsList(v, [id]) {
+export async function dropsList(v, [id, sub]) {
+  if (id && id !== 'new' && sub !== 'advanced') return (await import('./v-shopedit.js')).shopEditor(v, [id, sub]);
   if (id) return legacy((await import('./shop.js')).dropsView)(v, [id]);
   const r = await api('/api/studio/shop');
   const live = r.drops.filter((d) => ['live', 'upcoming', 'soldout'].includes(d.state)).length;

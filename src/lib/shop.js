@@ -36,7 +36,9 @@ export async function loadDrops(env, { drafts = false, now = Date.now() } = {}) 
     const act = x.products.filter((y) => y.active);
     x.available = act.reduce((s, y) => s + y.available, 0);
     x.total = act.reduce((s, y) => s + y.total, 0);
-    x.state = dropStatus(x, now, act.length ? x.available : null);
+    // copy.online === false: sold in person only. Stock then neither hides the drop nor sells it out.
+    x.online = x.copy?.online !== false;
+    x.state = dropStatus(x, now, x.online && act.length ? x.available : null);
     return x;
   });
 }
@@ -58,6 +60,7 @@ export function publicDrop(d) {
     available: d.available,
     total: d.total,
     is_sample: !!d.is_sample,
+    online: d.online !== false,
     slots: Object.keys(TEMPLATES[d.template]?.slots || {}),
     products: d.products.filter((p) => p.active).map((p) => ({
       id: p.id,
@@ -79,6 +82,7 @@ export async function refreshSoldOut(env, now = Date.now()) {
   const avail = `SELECT 1 FROM products p JOIN variants v ON v.product_id = p.id WHERE p.drop_id = drops.id AND p.active = 1 AND v.total - v.sold_paid - v.held - v.sold_onsite > 0`;
   await env.DB.batch([
     env.DB.prepare(`UPDATE drops SET sold_out_at = ?1 WHERE status = 'published' AND sold_out_at IS NULL AND archived_at IS NULL
+      AND COALESCE(json_extract(copy, '$.online'), 1) != 0
       AND (opens_at IS NULL OR opens_at <= ?1)
       AND EXISTS (SELECT 1 FROM products p WHERE p.drop_id = drops.id AND p.active = 1)
       AND NOT EXISTS (${avail})`).bind(now),

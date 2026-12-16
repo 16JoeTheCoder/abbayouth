@@ -9,4 +9,6 @@ buildSync({ entryPoints: ['scripts/phone-entry.mjs'], outfile: 'public/vendor/ph
 copyFileSync('node_modules/gsap/dist/gsap.min.js', 'public/vendor/gsap.min.js');
 copyFileSync('node_modules/gsap/dist/ScrollTrigger.min.js', 'public/vendor/ScrollTrigger.min.js');
 copyFileSync('node_modules/lenis/dist/lenis.min.js', 'public/vendor/lenis.min.js');
+// TGBTG piece pages: GSAP plugins (free since GSAP 3.13)
+for (const p of ['SplitText', 'Flip', 'Draggable', 'MotionPathPlugin', 'CustomEase']) copyFileSync(`node_modules/gsap/dist/${p}.min.js`, `public/vendor/${p}.min.js`);
 console.log('vendored');

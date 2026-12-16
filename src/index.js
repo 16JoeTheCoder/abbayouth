@@ -28,6 +28,7 @@ const R = {
   q: re('/q/([^/]{1,40})'),
   music: re('/music/([a-z0-9]{6,24})'),
   preview: re('/studio/preview/(home|ditl|register|pass|shop)'),
+  previewItem: re('/studio/preview/item/([a-z0-9][a-z0-9-]{0,39})/([a-z0-9][a-z0-9-]{0,59})'),
 };
 
 async function route(req, env, ctx) {
@@ -104,6 +105,12 @@ async function route(req, env, ctx) {
   if ((x = R.item.exec(p))) return shop.itemPage(req, env, x[1], x[2]);
 
   // ---- staff apps (Cloudflare Access in front; roles checked here and on every API call)
+  if ((x = R.previewItem.exec(p))) {
+    // A product page for the studio's shop editor, drafts included (iframe; the editor pushes unsaved edits by postMessage).
+    const user = await identify(req, env);
+    if (!can(user, 'shop')) return page(env, req, '/_pages/no-access.html', { status: 403, data: { email: user?.email || null } });
+    return shop.itemPage(req, env, x[1], x[2], { preview: true });
+  }
   if ((x = R.preview.exec(p))) {
     // Live preview of a page with its unpublished drafts, for the studio Pages editor (iframe).
     const user = await identify(req, env);

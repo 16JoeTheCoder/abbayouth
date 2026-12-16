@@ -37,19 +37,29 @@ export async function hubPage(req, env, { cfg, preview = false } = {}) {
   cfg = cfg || (await config(env));
   const f = (d) => withImages(d, cfg);
   // First merch run: no archive on the shop (Dec 2026). Archived drops stay in the studio.
-  return page(env, req, '/_pages/shop.html', { cfg, music: 'shop', frame: preview, data: { live: live.map(f), upcoming: upcoming.map(f), now: Date.now() } });
+  const s = cfg.settings;
+  return page(env, req, '/_pages/shop.html', { cfg, music: 'shop', frame: preview, data: { live: live.map(f), upcoming: upcoming.map(f), now: Date.now(), manager: (s.manager_whatsapp || '').replace(/\D/g, ''), eventAt: Number(s.event_at) || 0, preview } });
 }
 
-// One product's own page: /shop/<drop>/<product>. Hub drops (copy.hub) have no page of their own.
-export async function itemPage(req, env, dropSlug, slug) {
-  const drops = await loadDrops(env);
-  const d = drops.find((x) => x.slug === dropSlug && VISIBLE.includes(x.state));
+// One product's own page: /shop/<drop>/<product>. TGBTG pieces each have their own page design
+// (/_pages/tg/<slug>.html); any other product uses the plain item page.
+export const OWN_PAGES = ['tee', 'raglan-tee', 'button-up', 'longsleeve', 'jorts', 'cap'];
+const MOVED = { 'black-tee': 'tee', 'white-tee': 'tee' }; // merged into one tee (Dec 2026)
+
+export async function itemPage(req, env, dropSlug, slug, { preview = false } = {}) {
+  if (MOVED[slug]) return Response.redirect(new URL(`/shop/${dropSlug}/${MOVED[slug]}`, req.url).href, 301);
+  const drops = await loadDrops(env, { drafts: preview });
+  const d = drops.find((x) => x.slug === dropSlug && (preview || VISIBLE.includes(x.state)));
   const pub = d && publicDrop(d);
   const p = pub?.products.find((x) => x.slug === slug);
   if (!p) return page(env, req, '/_pages/404.html', { status: 404 });
   const cfg = await config(env);
-  const manager = (cfg.settings.manager_whatsapp || '').replace(/\D/g, '');
-  return page(env, req, '/_pages/item.html', { cfg, music: 'shop', data: { drop: pub, slug, now: Date.now(), manager } });
+  const s = cfg.settings;
+  const own = dropSlug === 'tgbtg' && OWN_PAGES.includes(slug);
+  return page(env, req, own ? `/_pages/tg/${slug}.html` : '/_pages/item.html', {
+    cfg, music: 'shop', frame: preview,
+    data: { drop: pub, slug, now: Date.now(), manager: (s.manager_whatsapp || '').replace(/\D/g, ''), eventAt: Number(s.event_at) || 0, preview },
+  });
 }
 
 export async function dropPage(req, env, slug) {
@@ -109,7 +119,7 @@ export async function checkout(req, env, ctx) {
   const variants = new Map();
   const products = new Map();
   for (const d of drops) {
-    if (d.state !== 'live') continue;
+    if (d.state !== 'live' || !d.online) continue; // in-person drops can't be bought online
     for (const p of d.products) {
       products.set(p.id, p);
       for (const v of p.variants) variants.set(v.id, v);
