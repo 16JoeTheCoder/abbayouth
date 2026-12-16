@@ -1,4 +1,4 @@
-// Shop group: Orders (Shopify-style list + detail panel), Drops & stock (inline stock per size),
+// Merch group: Merch (drop cards → piece cards → piece editor), Orders (Shopify-style list + detail panel),
 // Sales (online + on-site together). The drop editor, merch table and CSV import stay in shop.js.
 import { S, h, api, act, toast, confirmDlg, idr, fmtTime, img } from './ui.js';
 import { svg, ICON, reroute, legacy } from './app.js';
@@ -161,55 +161,38 @@ export async function ordersView(v, [openId], params, alive) {
   draw();
 }
 
-// ================================================================ drops & stock
+// ================================================================ merch: the drops as cards
+// Merch opens here: one card per drop (photo, state, pieces, how much is in stock). A card opens its pieces (v-shopedit.js).
 export async function dropsList(v, [id, sub]) {
   if (id && id !== 'new' && sub !== 'advanced') return (await import('./v-shopedit.js')).shopEditor(v, [id, sub]);
   if (id) return legacy((await import('./shop.js')).dropsView)(v, [id]);
   const r = await api('/api/studio/shop');
-  const live = r.drops.filter((d) => ['live', 'upcoming', 'soldout'].includes(d.state)).length;
   const STATE = { live: ['Live', 'okc'], upcoming: ['Scheduled', 'warn'], soldout: ['Sold out', 'bad'], draft: ['Draft', 'neu'], archived: ['Archived', 'neu'] };
-  const COLS = 'minmax(0,1.3fr) 110px minmax(0,2fr) 70px 70px';
-  const panel = (d) => {
+  const { leadPhoto, src: tgSrc } = await import('../tg/looks.js');
+  const cover = (d) => {
+    for (const p of d.products.filter((x) => x.active)) {
+      const ph = leadPhoto({ ...p, slug: p.slug || '' });
+      if (ph) return tgSrc(ph, 1200);
+    }
+    return cardImg(d);
+  };
+  const counting = !!S.boot?.config?.settings?.count_stock;
+  const card = (d) => {
     const [st, sc] = STATE[d.state] || [d.state, 'neu'];
-    const src = cardImg(d);
-    const prods = d.products.map((p) => {
-      const sold = p.variants.reduce((s, x) => s + x.sold_paid + x.sold_onsite, 0);
-      const leftEl = h('span.num.bold', String(p.variants.reduce((s, x) => s + available(x), 0)));
-      const sizes = p.variants.map((x) => {
-        const n = available(x);
-        const inp = h('input.stock' + (n === 0 ? '.out' : n <= 3 ? '.low' : ''), { type: 'number', min: 0, max: 100000, inputmode: 'numeric', value: n, 'aria-label': `${p.name} size ${x.label} left to sell` });
-        inp.onchange = async () => {
-          const val = Math.max(0, Math.floor(Number(inp.value) || 0));
-          try {
-            const res = await api(`/api/studio/variants/${x.id}/stock`, { method: 'POST', body: { op: 'set', n: val } });
-            Object.assign(x, res.variant);
-            inp.value = res.variant.available;
-            inp.className = 'stock' + (res.variant.available === 0 ? ' out' : res.variant.available <= 3 ? ' low' : '');
-            leftEl.textContent = String(p.variants.reduce((s, y) => s + available(y), 0));
-            toast(`${p.name} ${x.label.toUpperCase()}: ${res.variant.available} left`);
-          } catch (e) {
-            inp.value = available(x);
-            toast(e.message, { err: true });
-          }
-        };
-        return h('label', h('span', x.label.toUpperCase()), inp);
-      });
-      return h('div.tbl', { style: { gridTemplateColumns: COLS, paddingTop: '8px', paddingBottom: '8px' } },
-        h('span.row', { style: { gap: '10px', flexWrap: 'nowrap', minWidth: 0 } }, src ? h('img.thumb', { src, alt: '' }) : null, h('span.bold.ell', p.name, p.active ? null : h('span.chip.neu', { style: { marginLeft: '6px' } }, 'Hidden'), !String(p.description || '').trim() ? h('span.chip.warn', { style: { marginLeft: '6px' } }, 'No description') : null)),
-        h('span.num', idr(p.price)), h('span.sizes', sizes.length ? sizes : h('span.mute.small', 'No sizes yet')), leftEl, h('span.num.mute', String(sold)));
-    });
-    return h('section.panel.cards', { style: { overflow: 'hidden' } },
-      h('div.row', { style: { padding: '14px 16px', flexWrap: 'nowrap' } }, src ? h('img.thumb', { src, alt: '', style: { width: '48px', height: '48px' } }) : h('span.thumb', { style: { width: '48px', height: '48px' } }),
-        h('div', { style: { flex: 1, minWidth: 0 } }, h('div.row', { style: { gap: '8px' } }, h('h2', { style: { fontSize: '17px' } }, d.name), h('span.chip.' + sc, st), d.is_sample ? h('span.chip.warn', 'Sample') : null), h('div.mute.small', `${d.products.length} product${d.products.length === 1 ? '' : 's'} · ${d.template} template${d.opens_at ? ' · opens ' + fmtTime(d.opens_at) : ''}`)),
-        d.status === 'published' ? h('a.btn.ghost', { href: '/shop/' + d.slug, target: '_blank', rel: 'noopener' }, 'Preview') : null, h('a.btn', { href: '#/drops/' + d.id }, 'Edit drop')),
-      d.products.length ? h('div.tbl.th', { style: { gridTemplateColumns: COLS } }, h('span', 'Product'), h('span', 'Price'), h('span', 'Left to sell by size · type to change'), h('span', 'Left'), h('span', 'Sold')) : null,
-      prods.length ? prods : h('div.empty', 'No products yet. Edit the drop to add them.'));
+    const act_ = d.products.filter((p) => p.active);
+    const vs = act_.flatMap((p) => p.variants);
+    const inS = vs.filter((x) => x.in_stock !== 0 && x.in_stock !== false);
+    const line = counting ? `${inS.reduce((s, x) => s + available(x), 0)} left to sell` : `${inS.length} of ${vs.length} colours and sizes in stock`;
+    const src = cover(d);
+    return h('a.dc', { href: '#/drops/' + d.id },
+      h('span.dc-ph', src ? h('img', { src, alt: '', loading: 'lazy', decoding: 'async' }) : null, h('span.chip.' + sc, st)),
+      h('span.dc-t', h('span.mute.small', 'aboveall · ' + (d.number || 'drop')), h('b', d.name), h('span.small', `${act_.length} piece${act_.length === 1 ? '' : 's'} visible · ${line}`)));
   };
   // New drop: the legacy editor's create form, in a dialog.
   const create = h('a.btn.pri', { href: '#/drops/new' }, svg(ICON.plus, 14, 2.4), 'New drop');
   create.onclick = (e) => {
     e.preventDefault();
-    const name = h('input', { type: 'text', maxlength: 60, placeholder: 'e.g. Light tee' });
+    const name = h('input', { type: 'text', maxlength: 60, placeholder: 'e.g. light tee' });
     const slug = h('input', { type: 'text', maxlength: 40, placeholder: 'light-tee' });
     name.oninput = () => (slug.value = name.value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40));
     const tpl = h('select', Object.entries(r.templates).map(([k, t]) => h('option', { value: k }, t.label)));
@@ -222,10 +205,11 @@ export async function dropsList(v, [id, sub]) {
     name.focus();
   };
   const order = { live: 0, upcoming: 1, soldout: 2, draft: 3, archived: 4 };
+  const s = S.boot?.config?.settings || {};
   v.replaceChildren(h('div.page',
-    h('div.page-hd', h('h1', 'Drops & stock'), h('span.chip.neu', `${live} of ${r.maxLive} live`), h('div.acts', h('a.btn', { href: '#/import' }, 'Import CSV'), create)),
-    r.drops.length ? r.drops.slice().sort((a, b) => order[a.state] - order[b.state]).map(panel) : h('div.panel.empty', 'No drops yet.'),
-    h('p.mute.small', 'Orange outline: 3 or fewer left. Red: sold out. Typing a number sets how many are left to sell; sold and held items are never touched. A drop archives itself 7 days after it sells out.')));
+    h('div.page-hd', h('div', h('p.se-kick', 'aboveall'), h('h1', 'Merch')), h('div.acts', s.show_orders_menu ? h('a.btn', { href: '#/import' }, 'Import CSV') : null, create)),
+    r.drops.length ? h('div.dc-grid', r.drops.slice().sort((a, b) => order[a.state] - order[b.state]).map(card)) : h('div.panel.empty', 'No drops yet.'),
+    h('p.mute.small', s.online_orders ? 'Online orders are on. ' : 'People order in person or at the booth. ', counting ? 'Stock is counted. ' : 'Each colour and size is in stock or out of stock. ', h('a', { href: '#/settings' }, 'Change in Settings'), '.')));
 }
 
 // ================================================================ sales (online + on-site)

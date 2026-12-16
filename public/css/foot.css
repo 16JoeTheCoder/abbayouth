@@ -1,0 +1,35 @@
+/* The one site footer (src/foot.js). Self-contained: works on the home, the shop, piece pages, event and legal pages. */
+@font-face{font-family:"ArchivoV";src:url(/fonts/archivo-900w.woff2) format("woff2");font-weight:900;font-stretch:62% 125%;font-display:swap}
+@font-face{font-family:"Helvetica World";font-weight:700;font-display:swap;src:url(/fonts/helvetica-world-bold.woff2) format("woff2")}
+@font-face{font-family:"Helvetica World";font-weight:400;font-display:swap;src:url(/fonts/helvetica-world-regular.woff2) format("woff2")}
+.sitefoot{--sf-m:clamp(16px,4vw,64px);--sf-bone:#F4EDE1;--sf-ash:#2B2724;--sf-mute:#A39888;--sf-gold:#FFD27A;--sf-sig:#FFFC00;--sf-fire:#FF4D00;
+  display:flex;flex-direction:column;justify-content:flex-end;gap:clamp(20px,4vh,48px);padding:clamp(48px,9vh,96px) var(--sf-m) 28px;background:#0E0C0B;color:var(--sf-bone);
+  font:400 16px/1.5 "Helvetica World","Helvetica Neue",Helvetica,Arial,sans-serif;text-align:left;box-sizing:border-box;
+  text-transform:none;letter-spacing:normal;position:relative;z-index:5;isolation:isolate;width:100%;margin:0}
+.sitefoot *{box-sizing:border-box;text-transform:inherit;letter-spacing:inherit}
+.sitefoot p,.sitefoot h3{margin:0}
+.sitefoot .wm{font-family:"ArchivoV","Archivo","Arial Black",sans-serif;font-weight:900;letter-spacing:-.045em;text-transform:lowercase;font-variation-settings:"wdth" 125;
+  font-size:clamp(48px,9.6vw,190px);line-height:.86;white-space:nowrap;text-align:center;color:var(--sf-bone);text-shadow:-.03em 0 #FE011F,.03em 0 #19E0C8;transform-origin:50% 100%}
+.sitefoot .wm .x{color:var(--sf-fire)}
+.sitefoot .wm .ln{display:inline}
+.sitefoot .cols{display:grid;grid-template-columns:minmax(0,1.3fr) repeat(3,minmax(0,1fr));gap:28px;border-top:1px solid var(--sf-ash);padding-top:28px}
+.sitefoot .cols h3{font-weight:700;font-size:13px;line-height:1;color:var(--sf-gold);margin-bottom:12px}
+.sitefoot .cols p,.sitefoot .cols a{display:block;font:700 16px/1.45 "Helvetica World","Helvetica Neue",Helvetica,Arial,sans-serif;text-decoration:none;color:var(--sf-bone)}
+.sitefoot .cols a{padding:4px 0}
+@media(pointer:coarse){.sitefoot .cols a{display:flex;align-items:center;min-height:44px;padding:0}}
+.sitefoot .cols a:hover{color:var(--sf-sig)}
+.sitefoot .blurb{display:flex;gap:16px;align-items:flex-start}
+/* the badge is square art: never let the row squeeze it into an oval */
+.sitefoot .blurb .ay-logo{flex:none;width:96px;height:96px;aspect-ratio:1;object-fit:cover;border-radius:50%;display:block}
+.sitefoot .blurb p{color:#D9D0C2;max-width:26ch}
+.sitefoot .blurb p.id{margin-top:8px;font-weight:400;font-size:14px;color:var(--sf-mute)}
+.sitefoot .legal{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font:400 13px/1.4 "Helvetica World","Helvetica Neue",Helvetica,Arial,sans-serif;color:var(--sf-mute)}
+.sitefoot .legal a{color:inherit}
+.sitefoot a:focus-visible{outline:3px solid var(--sf-fire);outline-offset:3px}
+@media(max-width:760px){
+  .sitefoot{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+  .sitefoot .wm{font-size:14vw;white-space:normal}.sitefoot .wm .ln{display:block}
+  .sitefoot .cols{grid-template-columns:1fr 1fr;gap:18px 16px;padding-top:18px}
+  .sitefoot .blurb{grid-column:1/-1}.sitefoot .blurb .ay-logo{width:56px;height:56px}
+  .sitefoot .cols p,.sitefoot .cols a{font-size:14px}
+}

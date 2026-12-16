@@ -13,14 +13,18 @@ const parse = (s, d = {}) => {
 
 // All drops (optionally including drafts) with products, variants and derived status.
 export async function loadDrops(env, { drafts = false, now = Date.now() } = {}) {
-  const [d, p, v] = await env.DB.batch([
+  const [d, p, v, k] = await env.DB.batch([
     env.DB.prepare(`SELECT * FROM drops ${drafts ? '' : "WHERE status = 'published'"} ORDER BY sort, id`),
     env.DB.prepare('SELECT * FROM products ORDER BY sort, id'),
     env.DB.prepare('SELECT * FROM variants ORDER BY sort, id'),
+    env.DB.prepare("SELECT key, value FROM kv WHERE key IN ('set:online_orders', 'set:count_stock')"),
   ]);
+  const sw = shopSwitches(k.results);
   const byProduct = new Map();
   for (const x of v.results) {
-    x.available = available(x);
+    x.in_stock = x.in_stock == null ? 1 : x.in_stock ? 1 : 0;
+    // Counting off: a variant is simply in stock or not. Counting on: the numbers decide, and in_stock can still switch it off.
+    x.available = !x.in_stock ? 0 : sw.count ? available(x) : 1;
     (byProduct.get(x.product_id) || byProduct.set(x.product_id, []).get(x.product_id)).push(x);
   }
   const byDrop = new Map();
@@ -36,11 +40,25 @@ export async function loadDrops(env, { drafts = false, now = Date.now() } = {}) 
     const act = x.products.filter((y) => y.active);
     x.available = act.reduce((s, y) => s + y.available, 0);
     x.total = act.reduce((s, y) => s + y.total, 0);
-    // copy.online === false: sold in person only. Stock then neither hides the drop nor sells it out.
-    x.online = x.copy?.online !== false;
-    x.state = dropStatus(x, now, x.online && act.length ? x.available : null);
+    // Online orders are one site-wide switch (Settings › Shop). Off: sold in person only, and stock never hides the drop or sells it out.
+    x.online = sw.online;
+    x.counting = sw.count;
+    x.state = dropStatus(x, now, x.online && sw.count && act.length ? x.available : null);
     return x;
   });
+}
+
+// The two shop switches from kv rows (values are JSON). Both off unless set.
+export function shopSwitches(rows) {
+  const get = (key) => {
+    const r = (rows || []).find((x) => x.key === key);
+    try {
+      return r ? JSON.parse(r.value) === true : false;
+    } catch {
+      return false;
+    }
+  };
+  return { online: get('set:online_orders'), count: get('set:count_stock') };
 }
 
 // URL-safe product key. Seeded products carry products.slug; studio-made ones use their name.
@@ -60,7 +78,8 @@ export function publicDrop(d) {
     available: d.available,
     total: d.total,
     is_sample: !!d.is_sample,
-    online: d.online !== false,
+    online: d.online === true,
+    counting: !!d.counting,
     slots: Object.keys(TEMPLATES[d.template]?.slots || {}),
     products: d.products.filter((p) => p.active).map((p) => ({
       id: p.id,
@@ -72,17 +91,18 @@ export function publicDrop(d) {
       max_per_order: p.max_per_order,
       size_guide: p.size_guide,
       available: p.available,
-      total: p.total,
-      variants: p.variants.map((v) => ({ id: v.id, label: v.label, available: v.available, total: v.total })),
+      total: d.counting ? p.total : null,
+      variants: p.variants.map((v) => ({ id: v.id, label: v.label, in_stock: v.in_stock !== 0, available: v.available, total: d.counting ? v.total : null })),
     })),
   };
 }
 
 export async function refreshSoldOut(env, now = Date.now()) {
-  const avail = `SELECT 1 FROM products p JOIN variants v ON v.product_id = p.id WHERE p.drop_id = drops.id AND p.active = 1 AND v.total - v.sold_paid - v.held - v.sold_onsite > 0`;
+  const avail = `SELECT 1 FROM products p JOIN variants v ON v.product_id = p.id WHERE p.drop_id = drops.id AND p.active = 1 AND v.in_stock = 1 AND v.total - v.sold_paid - v.held - v.sold_onsite > 0`;
   await env.DB.batch([
     env.DB.prepare(`UPDATE drops SET sold_out_at = ?1 WHERE status = 'published' AND sold_out_at IS NULL AND archived_at IS NULL
-      AND COALESCE(json_extract(copy, '$.online'), 1) != 0
+      AND EXISTS (SELECT 1 FROM kv WHERE key = 'set:online_orders' AND value = 'true')
+      AND EXISTS (SELECT 1 FROM kv WHERE key = 'set:count_stock' AND value = 'true')
       AND (opens_at IS NULL OR opens_at <= ?1)
       AND EXISTS (SELECT 1 FROM products p WHERE p.drop_id = drops.id AND p.active = 1)
       AND NOT EXISTS (${avail})`).bind(now),

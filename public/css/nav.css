@@ -4,7 +4,7 @@
 .nav .chap b{color:var(--fire);font-weight:700}
 .nav .logo{display:flex;align-items:center;gap:10px;text-decoration:none;font:700 15px/1 var(--fb)}
 .nav .logo svg{width:36px;height:36px}
-.ay-logo{border-radius:50%;display:block}.nav .logo img{width:40px;height:40px}
+.ay-logo{border-radius:50%;display:block;flex:none;aspect-ratio:1;object-fit:cover}.nav .logo img{width:40px;height:40px}
 .nav ul{display:flex;gap:26px;list-style:none;margin:0 0 0 auto;padding:0}
 .nav ul a{text-decoration:none;font:700 15px/1 var(--fb);color:var(--bone);opacity:.78;transition:opacity .2s linear}
 .nav ul a:hover{opacity:1}
@@ -16,16 +16,17 @@
   .nav ul a.cart{opacity:1}
 .nav .btn{height:40px;padding:0 18px;font-size:15px}
 .bar{position:fixed;left:0;top:0;height:3px;width:100%;background:var(--fire);transform-origin:0 50%;transform:scaleX(0);z-index:60}
-.dock{display:none}
 @media(max-width:760px){
-  :root{--nav:52px;--dock:calc(64px + env(safe-area-inset-bottom))}
-  .nav{gap:12px}.nav ul,.nav .btn,.nav .logo span{display:none}.nav .logo svg{width:32px;height:32px}.nav .chap{margin-left:auto}
-  .dock{display:flex;position:fixed;inset:auto 0 0;z-index:50;height:var(--dock);padding:8px 10px calc(8px + env(safe-area-inset-bottom));gap:4px;align-items:stretch;background:rgba(0,0,0,.92);border-top:1px solid var(--ash)}
-  .dock a{flex:1;display:flex;align-items:center;justify-content:center;font:700 14px/1 var(--fb);text-decoration:none;color:var(--bone);-webkit-tap-highlight-color:transparent}
-  .dock a:active{color:var(--signal)}
-  .dock a.btn,.dock a.btn:active{color:#000}
-  .dock .btn{flex:1.35;height:auto;padding:0 10px;font-size:15px}
+  /* phone: one top bar with merch and register; no bottom dock, no chapter counter */
+  :root{--nav:52px;--dock:0px}
+  .nav{gap:10px;padding:0 max(14px,var(--m))}
+  .nav .chap,.nav .logo span{display:none}
+  .nav .logo img{width:34px;height:34px}
+  .nav ul{gap:16px}
+  .nav ul a{font-size:14px;opacity:1}
+  .nav .btn{height:36px;padding:0 14px;font-size:14px}
 }
+@media(max-width:350px){.nav .mcd{display:none}}
 
 
 /* mini countdown to Dwell in the Light: hidden until the page adds .on (home: after the first section) */

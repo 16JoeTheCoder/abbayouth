@@ -14,13 +14,13 @@ const COLS = coloursOf(p);
 const upcoming = drop.state === 'upcoming';
 let col = COLS.find((c) => p.variants.some((v) => colourOf(v.label) === c.key && v.available > 0)) || COLS[0];
 let vid = null;
-document.title = `${p.name} · TGBTG merch · AbbaYouth XYZ`;
+document.title = `${p.name} · aboveall · AbbaYouth XYZ`;
 document.body.dataset.scene = L.scene;
 
 // ---------------------------------------------------------------- scene
 const stage = document.getElementById('stage');
 document.getElementById('sc-t').textContent = p.name;
-document.getElementById('sc-k').textContent = `tgbtg · ${drop.number || 'drop 01'}`;
+document.getElementById('sc-k').textContent = `aboveall · ${drop.number || 'drop 01'}`;
 document.getElementById('sc-p').textContent = idr(p.price);
 const ph = (c, i = 0) => c?.photos[i] || c?.photos[0];
 const frame = (photo, cls = '') => h(`div.sf${cls}`, photo ? img(photo, { eager: true, sizes: '(max-width:760px) 100vw, 67svh' }) : h('div.noph', p.name));
@@ -153,7 +153,7 @@ function renderPanel() {
   const add = h('button.add', { type: 'button', disabled: upcoming || soldAll || (v && v.available <= 0) }, upcoming ? `opens ${new Date(drop.opens_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }).toLowerCase()}` : soldAll ? 'sold out' : v ? 'add to bag' : 'pick a size', h('span', { 'aria-hidden': 'true' }, '→'));
   add.addEventListener('click', addToBag);
   panel.replaceChildren(...[
-    h('p.kick', h('span.dot'), `tgbtg · ${drop.number || 'drop 01'}`),
+    h('p.kick', h('span.dot'), `aboveall · ${drop.number || 'drop 01'}`),
     h('h2.disp.pn', p.name),
     h('div.pp.num', idr(p.price), p.subtitle ? h('span.mute', p.subtitle) : null),
     COLS.length > 1 || COLS[0].key ? h('div.pick', h('span.lab', 'colour', h('b', col.name)), h('div.sw-row', { role: 'radiogroup', 'aria-label': 'colour' }, COLS.map((c) => h('button.swb', { type: 'button', role: 'radio', 'aria-checked': String(c === col), 'aria-label': c.name, onclick: () => { if (c === col) return; col = c; vid = null; msg.textContent = ''; renderPanel(); renderGallery(); dockText(); } }, h('i', { style: { background: c.hex } }), c.photos[0] ? img(c.photos[0], { sizes: '64px' }) : null)))) : null,
@@ -164,7 +164,7 @@ function renderPanel() {
     p.description ? h('p.desc', p.description) : null,
     p.size_guide ? h('details.sg', h('summary', 'size guide'), h('p', p.size_guide)) : null,
     h('dl.facts', [['pickup', copy('pickup', 'at church, after payment is approved')], ['payment', copy('payment', 'qris or bank transfer')]].map(([a, b]) => h('div', h('dt', a), h('dd', b)))),
-    D.manager ? h('a.wa', { href: `https://wa.me/${D.manager}?text=${encodeURIComponent(`hi! a question about the ${p.name} (TGBTG)`)}`, target: '_blank', rel: 'noopener' }, 'questions? message the shop manager') : null,
+    D.manager ? h('a.wa', { href: `https://wa.me/${D.manager}?text=${encodeURIComponent(`hi! a question about the ${p.name} (aboveall, to god be the glory)`)}`, target: '_blank', rel: 'noopener' }, 'questions? message the shop manager') : null,
   ].filter(Boolean));
 }
 

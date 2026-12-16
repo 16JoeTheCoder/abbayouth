@@ -4,6 +4,12 @@ import { config, imgSrc, srcset } from './lib/store.js';
 import { SLOTS, IMAGE_WIDTHS, CONTENT } from './defaults.js';
 import { secure, escapeHtml } from './lib/http.js';
 import { linkHtml } from '../public/js/shared/autolink.js';
+import { footHtml } from './foot.js';
+import { version } from './lib/edge.js';
+import { fileOf, textSwapper } from './lib/text.js';
+
+// One icon set for every page (the round AY badge), so Google and phones show the same mark.
+const ICONS = '<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest"><meta name="theme-color" content="#0E0C0B">';
 
 // Only same-site paths, anchors, https and wa.me/mailto links are ever written into an href.
 export function safeHref(v) {
@@ -43,16 +49,18 @@ const jsonForHtml = (data) => JSON.stringify(data).replace(/</g, '\\u003c').repl
 // path: asset path, e.g. "/index.html". data: object for <script id="page-data">.
 // music: page key for the studio music settings (home | ditl | register | pass | shop).
 // frame: true lets the studio preview show the page in an iframe (same origin only).
-export async function page(env, req, path, { data, status = 200, cfg, slotPrefix = '', music, frame = false } = {}) {
+export async function page(env, req, path, { data, status = 200, cfg, slotPrefix = '', music, frame = false, seo = null } = {}) {
   cfg = cfg || (await config(env));
   const url = new URL(path, req.url);
   const asset = await env.ASSETS.fetch(new Request(url, { headers: { Accept: 'text/html' } }));
   if (!asset.ok) return new Response('not found', { status: 404 });
   const { content, theme, sections, slots } = cfg;
+  const v = version(env);
   const widthsFor = (name) => {
     const max = SLOTS[name]?.w || 2400;
     return IMAGE_WIDTHS.filter((w) => w <= max);
   };
+  let hasCanon = false;
   const rw = new HTMLRewriter()
     .on('html', {
       element(el) {
@@ -64,7 +72,27 @@ export async function page(env, req, path, { data, status = 200, cfg, slotPrefix
     })
     .on('head', {
       element(el) {
-        el.append(`<style>${themeCss(theme)}</style>`, { html: true });
+        el.append(`<style>${themeCss(theme)}</style>${ICONS}${seo?.tags || ''}`, { html: true });
+        // a page that has no canonical link of its own gets the one seo gave it
+        if (seo?.canonical) el.onEndTag((end) => { if (!hasCanon) end.before(`<link rel="canonical" href="${escapeHtml(seo.canonical)}">`, { html: true }); });
+      },
+    })
+    .on('title', { element: (el) => (seo?.title ? el.setInnerContent(seo.title) : null) })
+    .on('meta[name="description"]', { element: (el) => (seo?.desc ? el.setAttribute('content', seo.desc) : null) })
+    .on('meta[property="og:title"]', { element: (el) => (seo?.title ? el.setAttribute('content', seo.title) : null) })
+    .on('meta[property="og:description"]', { element: (el) => (seo?.desc ? el.setAttribute('content', seo.desc) : null) })
+    .on('link[rel="canonical"]', { element: (el) => { hasCanon = true; if (seo?.canonical) el.setAttribute('href', seo.canonical); } })
+    .on('meta[property="og:url"]', { element: (el) => (seo?.canonical ? el.setAttribute('content', seo.canonical) : null) })
+    .on('link[rel~="icon"], link[rel="apple-touch-icon"], link[rel="manifest"], meta[name="theme-color"]', {
+      element(el) {
+        el.remove();
+      },
+    })
+    // CSS carries the deployed version, so browsers can keep it a day and still get each deploy at once.
+    // Scripts don't: a module loaded as app.js?v=x and imported as ./app.js would run twice. /js is revalidated instead (see _headers).
+    .on('link[href^="/css/"]', {
+      element(el) {
+        el.setAttribute('href', el.getAttribute('href').split('?')[0] + '?v=' + v);
       },
     })
     .on('[data-c]', {
@@ -142,11 +170,21 @@ export async function page(env, req, path, { data, status = 200, cfg, slotPrefix
         el.setAttribute('data-order', String(s.order.indexOf(id)));
       },
     })
+    .on('footer[data-foot]', {
+      // the one abbayouth xyz footer, same on every public page (src/foot.js)
+      element(el) {
+        el.setAttribute('class', ((el.getAttribute('class') || '') + ' sitefoot').trim());
+        el.setInnerContent(footHtml(content, { home: el.getAttribute('data-foot') === 'home' }), { html: true });
+      },
+    })
     .on('script#page-data', {
       element(el) {
         el.setInnerContent(jsonForHtml(data || {}), { html: true });
       },
     });
+  // words edited from studio Ctrl+K (src/lib/text.js); nothing to do on a page nobody has edited
+  const words = cfg.text?.[fileOf(path)];
+  if (words && Object.keys(words).length) rw.on('body', textSwapper(words));
   const out = rw.transform(asset);
   const res = new Response(out.body, { status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
   return secure(res, { html: true, frame });

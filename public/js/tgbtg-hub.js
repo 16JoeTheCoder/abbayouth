@@ -14,7 +14,7 @@ const date = (t) => new Date(t).toLocaleString('en-GB', { day: 'numeric', month:
 
 // ---------------- hero
 const hf = document.getElementById('hhf');
-hf.append(img(GROUP, { eager: true, sizes: '(max-width:760px) 100vw, 67svh', alt: 'Four models wearing the TGBTG capsule' }));
+hf.append(img(GROUP, { eager: true, sizes: '(max-width:760px) 100vw, 67svh', alt: 'Four models wearing aboveall drop 01, to god be the glory' }));
 const flyPhotos = ['white-and-blue-horse-raglan-tee-female-front-closeup-flash', 'blue-pinstripe-button-up-shirt-season-the-world-back-male-closeup', 'navy-2808-layered-longsleeve-tee-sleeve-text-detail-flash', 'navy-tgbtg-cap-male-front-closeup-flash'];
 const fly = document.getElementById('fly');
 for (const n of flyPhotos) fly.append(h('div.fp', img(n, { sizes: '20vw', eager: true })));

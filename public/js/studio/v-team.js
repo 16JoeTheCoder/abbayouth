@@ -130,7 +130,34 @@ export async function settingsView(v) {
   const close = h('input', { type: 'datetime-local', value: toLocalInput(s.reg_close) });
   const ev = h('input', { type: 'datetime-local', value: toLocalInput(s.event_at) });
   const saveBtn = (fn) => h('button.btn.pri', { type: 'button', style: { alignSelf: 'flex-start' }, onclick: (e) => act(e.currentTarget, fn, 'Saved') }, 'Save');
+  // Shop switches: each saves the moment it flips. Off by default; the code behind each stays and comes back when switched on.
+  const shopSw = (key, title, onText, offText, after) => {
+    const hint = h('span.hint');
+    const b = h('button.sw', { type: 'button', role: 'switch', 'aria-checked': String(!!s[key]), 'aria-label': title }, h('span'));
+    const draw = () => (hint.textContent = s[key] ? onText : offText);
+    draw();
+    b.onclick = async () => {
+      const next = !s[key];
+      b.setAttribute('aria-checked', String(next));
+      try {
+        await api('/api/studio/settings', { method: 'PUT', body: { [key]: next } });
+        s[key] = next;
+        if (S.boot.config?.settings) S.boot.config.settings[key] = next;
+        draw();
+        toast(`${title}: ${next ? 'on' : 'off'}`);
+        after?.();
+      } catch (e) {
+        b.setAttribute('aria-checked', String(!next));
+        toast(e.message, { err: true });
+      }
+    };
+    return h('label.se-sw.set-sw', b, h('span', h('b', title), hint));
+  };
   const sections = [
+    h('section.panel', { style: { padding: '18px', display: 'flex', flexDirection: 'column', gap: '16px' } }, h('h2', 'Shop'),
+      shopSw('count_stock', 'Count stock', 'On: each colour and size has a number left to sell, and sold-out sizes close by themselves.', 'Off: each colour and size is just in stock or out of stock. You flip it in Merch.'),
+      shopSw('online_orders', 'Online orders', 'On: people can add to bag and pay online (bank transfer or QRIS), and orders come to Orders.', 'Off: people order in person or at the booth. The bag and checkout are hidden on the whole site.'),
+      shopSw('show_orders_menu', 'Show orders and sales in the menu', 'On: Orders, Sales and Import / export show under Merch in the menu.', 'Off: the menu shows only Merch.', () => reroute())),
     h('section.panel', { style: { padding: '18px', display: 'flex', flexDirection: 'column', gap: '14px' } }, h('h2', 'Alerts and contact'), field('Send new payment proofs to', alert, 'Separate several emails with commas.'), field('Shop manager WhatsApp', wa, 'Used by the “message the manager” buttons.'), saveBtn(() => api('/api/studio/settings', { method: 'PUT', body: { alert_email: alert.value, manager_whatsapp: wa.value } }))),
     h('section.panel', { style: { padding: '18px', display: 'flex', flexDirection: 'column', gap: '14px' } }, h('h2', 'Payments'), field('Bank transfer details', bank, 'Shown on the order page, exactly as typed.'), h('div.row', qprev, h('button.btn', { type: 'button', onclick: async () => { const id = await pickMedia('QRIS image'); if (id) { qris = id; drawQ(); } } }, 'Replace QRIS image')), saveBtn(() => api('/api/studio/settings', { method: 'PUT', body: { bank_details: bank.value, qris_media: qris } }))),
   ];

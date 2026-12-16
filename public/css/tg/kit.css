@@ -1,6 +1,6 @@
 /* TGBTG piece pages: shared tokens (same as home), type, section frame, buy block, rest of the drop, footer.
    Each page sets --bg/--fg/--acc on body and adds its own p-<slug>.css. nav.css supplies the home menu. */
-@font-face{font-family:"ArchivoV";src:url(/fonts/archivo-var.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap}
+@font-face{font-family:"ArchivoV";src:url(/fonts/archivo-900w.woff2) format("woff2");font-weight:900;font-stretch:62% 125%;font-display:swap}
 @font-face{font-family:"Helvetica World";font-weight:700;font-display:swap;src:url(/fonts/helvetica-world-bold.woff2) format("woff2")}
 @font-face{font-family:"Helvetica World";font-weight:400;font-display:swap;src:url(/fonts/helvetica-world-regular.woff2) format("woff2")}
 :root{
@@ -58,6 +58,7 @@ main>section+section{margin-top:clamp(24px,5vh,64px)}
 .sw button[aria-pressed=true]{border-color:var(--acc)}
 .sz{display:flex;flex-wrap:wrap;gap:8px}
 .sz span,.sz button{min-width:48px;height:44px;padding:0 12px;display:inline-grid;place-items:center;border:1.5px solid var(--line);font:700 14px/1 var(--fb);background:transparent}
+.sz span.out{opacity:.4;text-decoration:line-through}
 .sz button{cursor:pointer}.sz button[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}.sz button:disabled{opacity:.35;text-decoration:line-through;cursor:not-allowed}
 .how{display:grid;gap:12px;padding-top:clamp(14px,2.4vh,22px);border-top:1px solid var(--line)}
 .how .row{display:flex;flex-wrap:wrap;gap:10px}

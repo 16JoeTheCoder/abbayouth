@@ -69,7 +69,7 @@ export const CONTENT = {
   'ay.merch.body': C('merch', 'Merch: text', 'The first AbbaYouth drop. Every piece funds our mission trips.', 200, true),
   'ay.merch.cta': C('merch', 'Merch: button', 'shop the drop', 24),
   'ay.foot.blurb': C('foot', 'Footer: about line', 'Teens and students in Pluit, figuring out faith together.', 140, true),
-  'ay.foot.ig': C('foot', 'Instagram link', 'https://instagram.com/abbayouth.xyz', 200, false, { link: true }),
+  'ay.foot.ig': C('foot', 'Instagram link', 'https://www.instagram.com/abbayouthxyz/', 200, false, { link: true }),
   'ay.foot.yt': C('foot', 'YouTube link', '', 200, false, { link: true }),
   'ay.foot.give': C('foot', 'Give link', '', 200, false, { link: true }),
   'ay.foot.credit': C('foot', 'Footer: credit', 'built by josef', 40),
@@ -211,6 +211,11 @@ export const SETTINGS = {
   reg_close: Date.UTC(2026, 11, 19, 16, 59, 59), // 19 Dec 2026 23:59:59 WIB
   event_at: Date.UTC(2026, 11, 19, 9, 0, 0), // 19 Dec 2026 16:00 WIB: home countdown + "register · Nd" pill
   music_on: false,
+  // Shop switches (Studio › Settings › Shop). Off: merch is in stock / out of stock per variant, people order in person,
+  // and the menu shows only Merch. The cart, checkout and counting code stay and come back when switched on.
+  count_stock: false,
+  online_orders: false,
+  show_orders_menu: false,
 };
 
 export const HEX = /^#[0-9a-fA-F]{6}$/;

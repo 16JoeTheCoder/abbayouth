@@ -1,6 +1,6 @@
 /* TGBTG shop + item pages. Night ground, bone type, signal buttons, one fire accent, one cream flash section.
    Tokens shared with the home redesign (design/DESIGN.md). Only transform/opacity/clip-path/font-variation move. */
-@font-face{font-family:"ArchivoV";src:url(/fonts/archivo-var.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap}
+@font-face{font-family:"ArchivoV";src:url(/fonts/archivo-900w.woff2) format("woff2");font-weight:900;font-stretch:62% 125%;font-display:swap}
 @property --w{syntax:"<number>";inherits:true;initial-value:100}
 .tg{--night:#000;--coal:#0E0C0B;--ash:#2B2724;--bone:#F4EDE1;--ink:#16120E;--mute:#A39888;--mute-ink:#5E5348;--signal:#FFFC00;--fire:#FF4D00;--fire-deep:#BF3A00;--teal:#19E0C8;--red:#FE011F;--m:clamp(16px,4vw,64px);--ease:cubic-bezier(.16,1,.3,1);background:var(--night);color:var(--bone);overflow-x:clip}
 .tg body,.tg{text-transform:lowercase}
@@ -39,6 +39,7 @@ img.crop{transform:scale(var(--z,1))}
 .fp:nth-child(4){margin:8svh 0 0 22vw;transform:rotate(-5deg)}
 .hh-copy{position:absolute;left:var(--m);bottom:clamp(20px,5svh,56px);z-index:3;display:flex;flex-direction:column;gap:12px;max-width:min(560px,90vw)}
 .hh-copy h1{font-size:clamp(84px,11vw,180px);color:var(--signal)}
+.hh-copy .kick,.hh-sub{text-shadow:0 1px 2px rgba(0,0,0,.9),0 0 18px rgba(0,0,0,.75)}
 .hh-sub{margin:0;font-size:clamp(15px,1.3vw,19px)}
 .cta{display:inline-flex;align-items:center;justify-content:space-between;gap:18px;min-height:56px;padding:0 22px;background:var(--signal);color:#000;text-decoration:none;font-size:17px;width:max-content;transition:background-color .3s var(--ease),transform .5s var(--ease)}
 .cta:hover{background:#fff;color:#000;transform:translateY(-2px)}
