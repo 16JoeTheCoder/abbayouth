@@ -47,7 +47,13 @@ export async function config(env, fresh = false) {
   for (const f of fq.results) (faqs[f.page] ||= []).push(f);
   const music = {};
   for (const r of pm.results) music[r.page] = { track: r.track_id, name: r.name, volume: r.volume, loop: !!r.loop };
-  const data = { content, settings, theme, sections, slots, lists, faqs, music };
+  // word edits from studio Ctrl+K: text['ay']['1a2b3c4d'] = 'new words' (src/lib/text.js)
+  const text = {};
+  for (const [k, v] of raw) {
+    const m = /^t:(.+)#([0-9a-f]{8})$/.exec(k);
+    if (m && typeof v === 'string') (text[m[1]] ||= {})[m[2]] = v;
+  }
+  const data = { content, settings, theme, sections, slots, lists, faqs, music, text };
   cache = { at: Date.now(), data };
   return data;
 }

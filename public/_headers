@@ -1,0 +1,23 @@
+# Browser caching for the files the Worker doesn't touch (see run_worker_first in wrangler.jsonc).
+# Fonts and vendor libraries never change under the same name: a new version gets a new file name.
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+/vendor/*
+  Cache-Control: public, max-age=31536000, immutable
+# Photos: a week, then refreshed in the background.
+/assets/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+/scenes/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+# Pages link CSS with ?v=<deployed version>, so a deploy is picked up at once.
+/css/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+# Scripts import each other by plain path, so they're checked on every visit (a cheap 304).
+/js/*
+  Cache-Control: public, max-age=0, must-revalidate
+/favicon.ico
+  Cache-Control: public, max-age=86400
+/favicon.svg
+  Cache-Control: public, max-age=86400
+/site.webmanifest
+  Cache-Control: public, max-age=86400

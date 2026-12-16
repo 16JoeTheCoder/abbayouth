@@ -1,7 +1,9 @@
-// Shop editor for one drop: three panes. Left, every piece (photo, price, left to sell, visible switch).
-// Middle, the selected piece: name, subtitle, price, description, colour × size stock grid. Right, the
-// piece's real page in a live preview; unsaved edits are pushed into it by postMessage as you type.
-// Top bar: published / draft, and online orders (off = people order in person; bag and checkout hidden).
+// Merch editor for one drop.
+//   #/drops/<id>          the drop's pieces as cards (photo, price, how many colours and sizes are in stock, visible switch)
+//   #/drops/<id>/<piece>  one piece: pieces list | name, short line, price, description, colours × sizes | live preview
+// Colours × sizes: each cell is an in-stock switch (plus a count when Settings › Shop › Count stock is on).
+// Rename a colour or a size once and every variant follows; add or remove a colour or a size in one click.
+// Text edits show in the preview as you type and save with one bar that appears only when something changed.
 import { S, h, api, act, toast, idr } from './ui.js';
 import { svg, ICON } from './app.js';
 import { available } from '../shared/stock.js';
@@ -9,8 +11,16 @@ import { leadPhoto, src as tgSrc, colourOf, sizeOf } from '../tg/looks.js';
 
 const slugify = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'item';
 const OPEN = 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6';
+const SIDE = 'M3 4h18v16H3zM15 4v16';
 const STATE = { live: ['Live', 'okc'], upcoming: ['Scheduled', 'warn'], soldout: ['Sold out', 'bad'], draft: ['Draft', 'neu'], archived: ['Archived', 'neu'] };
-const left = (p) => p.variants.reduce((s, x) => s + available(x), 0);
+const sets = () => S.boot?.config?.settings || {};
+const inStock = (x) => x.in_stock !== 0 && x.in_stock !== false;
+const stockLine = (p) => {
+  const n = p.variants.filter(inStock).length;
+  if (sets().count_stock) return `${p.variants.filter(inStock).reduce((s, x) => s + available(x), 0)} left to sell`;
+  return p.variants.length ? `${n} of ${p.variants.length} in stock` : 'no colours or sizes yet';
+};
+const label = (c, z) => (c ? `${c} · ${z}` : z);
 const thumb = (d, p) => {
   const ph = leadPhoto({ ...p, slug: p.slug || slugify(p.name) });
   if (ph) return tgSrc(ph, 640);
@@ -18,98 +28,118 @@ const thumb = (d, p) => {
   const k = Object.keys(s).find((x) => x.startsWith(`drop:${d.slug}:`));
   return k ? `/img/${s[k].media}/480.webp` : '';
 };
-const sw = (on, label, onchange) => {
-  const b = h('button.sw', { type: 'button', role: 'switch', 'aria-checked': String(!!on), 'aria-label': label }, h('span'));
-  b.onclick = async () => {
+const sw = (on, lbl, onchange) => {
+  const b = h('button.sw', { type: 'button', role: 'switch', 'aria-checked': String(!!on), 'aria-label': lbl }, h('span'));
+  b.onclick = async (e) => {
+    e.preventDefault();
     const next = b.getAttribute('aria-checked') !== 'true';
     b.setAttribute('aria-checked', String(next));
     try {
       await onchange(next);
-    } catch (e) {
+    } catch (err) {
       b.setAttribute('aria-checked', String(!next));
-      toast(e.message, { err: true });
+      toast(err.message, { err: true });
     }
   };
   return b;
 };
 
+function topBar(d, back, extra) {
+  const chip = h('span.chip');
+  const draw = () => {
+    const [t, c] = STATE[d.state] || [d.state, 'neu'];
+    chip.className = 'chip ' + c;
+    chip.textContent = t;
+  };
+  draw();
+  const pub = sw(d.status === 'published', 'Published', async (on) => {
+    const x = await api(`/api/studio/drops/${d.id}/switch`, { method: 'POST', body: { published: on } });
+    d.status = x.status;
+    d.state = on ? 'live' : 'draft';
+    draw();
+    toast(on ? 'Drop published. Everyone can see it.' : 'Drop is a draft now. Only the studio can see it.');
+  });
+  const s = sets();
+  return h('div.se-top',
+    h('a.btn.ghost.sm', { href: back.href, 'aria-label': back.label }, '←'),
+    h('div.se-t', h('div', h('p.se-kick', 'aboveall · ' + (d.number || 'drop')), h('h1', d.name)), chip),
+    h('label.se-sw', pub, h('span', h('b', 'Published'), h('span.hint', 'Visible on the shop'))),
+    h('span.hint.se-mode', s.online_orders ? 'Online orders are on.' : 'People order in person.', ' ', h('a', { href: '#/settings' }, 'Shop settings')),
+    h('div.acts', ...(extra || []), h('a.btn.sm', { href: `/shop`, target: '_blank', rel: 'noopener' }, svg(OPEN, 14), 'Open shop')));
+}
+
+// ------------------------------------------------------------------ the drop's pieces as cards
+function pieceCards(v, d) {
+  const prods = d.products.slice().sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0) || (a.sort ?? 0) - (b.sort ?? 0) || a.id - b.id);
+  const add = h('button.btn.pri.sm', { type: 'button' }, svg(ICON.plus, 14, 2.4), 'Add a piece');
+  add.onclick = () => act(add, async () => {
+    const x = await api('/api/studio/products', { method: 'POST', body: { drop_id: d.id, name: 'new piece', price: 0, active: false } });
+    for (const [i, z] of ['s', 'm', 'l', 'xl'].entries()) await api('/api/studio/variants', { method: 'POST', body: { product_id: x.id, label: z, total: 0, sort: i } });
+    location.hash = `#/drops/${d.id}/${x.id}`;
+  }, 'Piece added. It stays hidden until you switch it on.');
+  const card = (p) => {
+    const t = thumb(d, p);
+    const el = h('li.mc' + (p.active ? '' : '.off'),
+      h('a.mc-a', { href: `#/drops/${d.id}/${p.id}` },
+        h('span.mc-ph', t ? h('img', { src: t, alt: '', loading: 'lazy', decoding: 'async' }) : h('span.noimg', p.name)),
+        h('span.mc-t', h('b', p.name), h('span', idr(p.price)), h('span.mute.small', stockLine(p)))),
+      h('label.mc-sw', sw(p.active, `${p.name} visible on the shop`, async (on) => {
+        await api(`/api/studio/products/${p.id}`, { method: 'PUT', body: { active: on } });
+        p.active = on ? 1 : 0;
+        el.classList.toggle('off', !on);
+        toast(on ? `${p.name} is visible` : `${p.name} is hidden from the shop`);
+      }), h('span.small', 'Visible')));
+    return el;
+  };
+  v.replaceChildren(h('div.se',
+    topBar(d, { href: '#/drops', label: 'Back to merch' }, [h('a.btn.ghost.sm', { href: `#/drops/${d.id}/advanced` }, 'Drop details')]),
+    h('div.page.mc-page',
+      h('div.page-hd', h('h2', `${prods.length} piece${prods.length === 1 ? '' : 's'}`), h('div.acts', add)),
+      prods.length ? h('ul.mc-grid', prods.map(card)) : h('div.panel.empty', 'No pieces yet. Add the first one.'),
+      h('p.mute.small', 'Click a piece to edit its name, price, description, colours and sizes. Hidden pieces don’t show on the shop.'))));
+}
+
 export async function shopEditor(v, [id, pick]) {
   const r = await api('/api/studio/shop');
   const d = r.drops.find((x) => String(x.id) === String(id));
   if (!d) {
-    v.replaceChildren(h('div.page', h('h1', 'Drop not found'), h('a.btn', { href: '#/drops' }, 'Back to drops')));
+    v.replaceChildren(h('div.page', h('h1', 'Drop not found'), h('a.btn', { href: '#/drops' }, 'Back to merch')));
     return;
   }
+  if (!pick) return pieceCards(v, d);
   const prods = d.products.slice().sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0) || (a.sort ?? 0) - (b.sort ?? 0) || a.id - b.id);
-  let cur = prods.find((p) => String(p.id) === String(pick)) || prods.find((p) => p.active) || prods[0];
+  let cur = prods.find((p) => String(p.id) === String(pick)) || prods[0];
   let dirty = false;
-
-  // ---------------------------------------------------------------- top bar
-  const stateChip = h('span.chip');
-  const drawState = () => {
-    const [t, c] = STATE[d.state] || [d.state, 'neu'];
-    stateChip.className = 'chip ' + c;
-    stateChip.textContent = t;
-  };
-  drawState();
-  const onlineNote = h('span.hint');
-  const drawOnline = () => (onlineNote.textContent = d.online ? 'People can add to bag and check out online.' : 'Off: people order in person or at the booth. The bag and checkout are hidden.');
-  drawOnline();
-  const pubSw = sw(d.status === 'published', 'Published', async (on) => {
-    const x = await api(`/api/studio/drops/${d.id}/switch`, { method: 'POST', body: { published: on } });
-    d.status = x.status;
-    d.state = on ? 'live' : 'draft';
-    drawState();
-    toast(on ? 'Drop published. Everyone can see it.' : 'Drop is a draft now. Only the studio can see it.');
-  });
-  const onSw = sw(d.online, 'Online orders', async (on) => {
-    const x = await api(`/api/studio/drops/${d.id}/switch`, { method: 'POST', body: { online: on } });
-    d.online = x.online;
-    drawOnline();
-    reload();
-    toast(on ? 'Online orders are on' : 'Online orders are off. In-person only.');
-  });
-  const top = h('div.se-top',
-    h('a.btn.ghost.sm', { href: '#/drops', 'aria-label': 'Back to drops' }, '←'),
-    h('div.se-t', h('h1', d.name), stateChip),
-    h('label.se-sw', pubSw, h('span', h('b', 'Published'), h('span.hint', 'Visible on the shop')) ),
-    h('label.se-sw', onSw, h('span', h('b', 'Online orders'), onlineNote)),
-    h('div.acts',
-      h('a.btn.sm', { href: `/shop`, target: '_blank', rel: 'noopener' }, svg(OPEN, 14), 'Open shop'),
-      h('a.btn.ghost.sm', { href: `#/drops/${d.id}/advanced` }, 'Advanced')));
+  const counting = !!sets().count_stock;
 
   // ---------------------------------------------------------------- left: pieces
   const list = h('ol.se-list');
   const drawList = () => {
     list.replaceChildren(...prods.map((p) => {
       const t = thumb(d, p);
-      const n = left(p);
-      const row = h('li.se-i' + (p === cur ? '.on' : '') + (p.active ? '' : '.off'),
+      return h('li.se-i' + (p === cur ? '.on' : '') + (p.active ? '' : '.off'),
         h('button.se-pick', { type: 'button', 'aria-current': p === cur ? 'true' : 'false', onclick: () => choose(p) },
           t ? h('img', { src: t, alt: '', loading: 'lazy' }) : h('span.noimg'),
-          h('span.se-n', h('b.ell', p.name), h('span.mute.small', idr(p.price), ' · ', h('span' + (n === 0 ? '.out' : n <= 3 ? '.low' : ''), `${n} left`)))),
-        sw(p.active, `${p.name} visible on the shop`, async (on) => {
-          await api(`/api/studio/products/${p.id}`, { method: 'PUT', body: { active: on } });
-          p.active = on ? 1 : 0;
-          row.classList.toggle('off', !on);
-          toast(on ? `${p.name} is visible` : `${p.name} is hidden from the shop`);
-        }));
-      return row;
+          h('span.se-n', h('b.ell', p.name), h('span.mute.small', idr(p.price), ' · ', stockLine(p)))));
     }));
   };
 
-  // ---------------------------------------------------------------- right: live preview
+  // ---------------------------------------------------------------- right: live preview (collapsible, opens on the buy block)
   const frame = h('iframe.ed-frame', { title: 'Live preview of the piece page' });
   const box = h('div.ed-frame-box', frame);
   let size = 'phone';
+  let shut = false;
   try {
     size = localStorage.getItem('studio.spv') || 'phone';
+    shut = localStorage.getItem('studio.spshut') === '1';
   } catch {}
   const segD = h('button.seg', { type: 'button' }, svg(ICON.desk, 15), 'Desktop');
   const segP = h('button.seg', { type: 'button' }, svg(ICON.phone, 15), 'Phone');
   const fit = () => {
+    if (shut) return;
     const W = box.clientWidth - 40;
     const H = box.clientHeight - 24;
+    if (W <= 0) return;
     const w = size === 'desk' ? 1366 : 390;
     const s = Math.min(1, W / w);
     frame.style.width = w + 'px';
@@ -121,26 +151,146 @@ export async function shopEditor(v, [id, pick]) {
   segD.onclick = () => { size = 'desk'; localStorage.setItem('studio.spv', size); fit(); };
   segP.onclick = () => { size = 'phone'; localStorage.setItem('studio.spv', size); fit(); };
   new ResizeObserver(fit).observe(box);
-  const reload = () => (frame.src = `/studio/preview/item/${d.slug}/${cur.slug || slugify(cur.name)}?t=${Date.now()}`);
-  const push = (p) => frame.contentWindow?.postMessage({ type: 'tg-preview', product: p }, location.origin);
+  const reload = () => { if (!shut && cur) frame.src = `/studio/preview/item/${d.slug}/${cur.slug || slugify(cur.name)}?t=${Date.now()}#buy`; };
   let ready = false;
+  let read = () => ({});
+  const push = () => ready && frame.contentWindow?.postMessage({ type: 'tg-preview', product: { ...read(), variants: cur.variants.map((x) => ({ id: x.id, label: x.label, in_stock: inStock(x), available: inStock(x) ? (counting ? available(x) : 1) : 0 })) } }, location.origin);
   const onMsg = (e) => {
     if (!frame.isConnected) return removeEventListener('message', onMsg);
     if (e.origin !== location.origin || e.source !== frame.contentWindow) return;
     if (e.data?.type === 'tg-preview-ready') {
       ready = true;
-      if (dirty) push(read());
+      if (dirty) push();
     }
   };
   addEventListener('message', onMsg);
+  const right = h('div.ed-r');
+  const hide = h('button.btn.ghost.sm', { type: 'button', 'aria-label': 'Hide the preview' }, svg(SIDE, 15), 'Hide');
+  const showBtn = h('button.btn.sm.se-show', { type: 'button' }, svg(ICON.eye, 15), 'Show preview');
+  const body = h('div.se-body');
+  const setShut = (on) => {
+    shut = on;
+    try { localStorage.setItem('studio.spshut', on ? '1' : '0'); } catch {}
+    body.classList.toggle('noprev', on);
+    right.hidden = on;
+    showBtn.hidden = !on;
+    if (!on) { ready = false; reload(); requestAnimationFrame(fit); }
+  };
+  hide.onclick = () => setShut(true);
+  showBtn.onclick = () => setShut(false);
+  right.append(h('div.ed-bar', h('span.mute.bold', 'Live preview'), h('div.segs', { role: 'group', 'aria-label': 'Preview size' }, segD, segP), hide), box);
+
+  // ---------------------------------------------------------------- save bar: only while something changed
+  const bar = h('div.se-bar', { hidden: true });
+  let saveFn = null;
+  let undoFn = null;
+  const barSave = h('button.btn.pri', { type: 'button' }, 'Save changes');
+  const barUndo = h('button.btn.ghost', { type: 'button' }, 'Discard');
+  bar.append(h('span', h('b', 'Unsaved changes'), h('span.hint', ' The preview shows them already.')), barUndo, barSave);
+  barSave.onclick = () => saveFn && act(barSave, saveFn, 'Saved. The shop shows it now.');
+  barUndo.onclick = () => undoFn && undoFn();
+  const setDirty = (on) => {
+    dirty = on;
+    bar.hidden = !on;
+  };
+
+  // colours (rows) × sizes (columns); every change saves at once and shows in the preview
+  const variantsBox = (p) => {
+    const box = h('fieldset.vt');
+    const run = async (fn, ok) => {
+      try {
+        await fn();
+        if (ok) toast(ok);
+      } catch (e) {
+        toast(e.message, { err: true });
+      }
+      drawList();
+      push();
+      paint();
+    };
+    const paint = () => {
+      const cols = [...new Set(p.variants.map((x) => colourOf(x.label)))];
+      const sizes = [...new Set(p.variants.map((x) => sizeOf(x.label)))];
+      const find = (c, z) => p.variants.find((x) => colourOf(x.label) === c && sizeOf(x.label) === z);
+      const rename = (kind, from, to) => run(async () => {
+        to = to.trim().toLowerCase();
+        if (!to || to === from) return;
+        for (const x of p.variants.filter((y) => (kind === 'c' ? colourOf(y.label) : sizeOf(y.label)) === from)) {
+          const nl = kind === 'c' ? label(to, sizeOf(x.label)) : label(colourOf(x.label), to);
+          await api(`/api/studio/variants/${x.id}`, { method: 'PUT', body: { label: nl } });
+          x.label = nl;
+        }
+      }, 'Renamed everywhere');
+      const remove = (kind, key) => run(async () => {
+        const gone = p.variants.filter((y) => (kind === 'c' ? colourOf(y.label) : sizeOf(y.label)) === key);
+        for (const x of gone) {
+          await api(`/api/studio/variants/${x.id}`, { method: 'DELETE' });
+          p.variants = p.variants.filter((y) => y !== x);
+        }
+      }, kind === 'c' ? `Removed ${key || 'the colour'}` : `Removed size ${key}`);
+      const addRow = (kind) => run(async () => {
+        const name = (prompt(kind === 'c' ? 'New colour (e.g. navy)' : 'New size (e.g. xxl)') || '').trim().toLowerCase();
+        if (!name) return;
+        const pairs = kind === 'c' ? (sizes.length ? sizes : ['one size']).map((z) => label(name, z)) : (cols.length ? cols : ['']).map((c) => label(c, name));
+        let sort = Math.max(0, ...p.variants.map((x) => x.sort ?? 0)) + 1;
+        for (const lbl of pairs) {
+          if (p.variants.some((x) => x.label === lbl)) continue;
+          const x = await api('/api/studio/variants', { method: 'POST', body: { product_id: p.id, label: lbl, total: 0, sort } });
+          p.variants.push({ id: x.id, label: lbl, total: 0, sold_paid: 0, held: 0, sold_onsite: 0, in_stock: 1, sort: sort++ });
+        }
+      }, kind === 'c' ? 'Colour added, in stock in every size' : 'Size added, in stock in every colour');
+      const nameIn = (kind, val) => {
+        const i = h('input.vt-name', { type: 'text', maxlength: kind === 'c' ? 14 : 6, value: val, 'aria-label': kind === 'c' ? `Colour name ${val}` : `Size ${val}` });
+        i.onkeydown = (e) => e.key === 'Enter' && i.blur();
+        i.onchange = () => rename(kind, val, i.value);
+        return i;
+      };
+      const x_ = (kind, key, n) => h('button.ico.vt-x', { type: 'button', 'aria-label': `Remove ${kind === 'c' ? 'colour' : 'size'} ${key}`, title: 'Remove', onclick: () => confirm(`Remove ${kind === 'c' ? `the colour “${key || 'one colour'}”` : `size ${key}`} (${n} variant${n === 1 ? '' : 's'})?`) && remove(kind, key) }, svg(ICON.x, 13));
+      const cell = (c, z) => {
+        const x = find(c, z);
+        if (!x) {
+          return h('button.btn.ghost.sm.vt-add', { type: 'button', title: 'Add this one', 'aria-label': `Add ${label(c, z)}`, onclick: () => run(async () => {
+            const lbl = label(c, z);
+            const r2 = await api('/api/studio/variants', { method: 'POST', body: { product_id: p.id, label: lbl, total: 0, sort: p.variants.length } });
+            p.variants.push({ id: r2.id, label: lbl, total: 0, sold_paid: 0, held: 0, sold_onsite: 0, in_stock: 1 });
+          }) }, '+');
+        }
+        const t = sw(inStock(x), `${label(c || p.name, z)} in stock`, async (on) => {
+          await api(`/api/studio/variants/${x.id}`, { method: 'PUT', body: { in_stock: on } });
+          x.in_stock = on ? 1 : 0;
+          drawList();
+          push();
+          note.textContent = stockLine(p);
+        });
+        if (!counting) return h('span.vt-c', t);
+        const n = available(x);
+        const inp = h('input.stock' + (n === 0 ? '.out' : n <= 3 ? '.low' : ''), { type: 'number', min: 0, max: 100000, inputmode: 'numeric', value: n, 'aria-label': `${label(c || p.name, z)} left to sell` });
+        inp.onchange = () => run(async () => {
+          const res = await api(`/api/studio/variants/${x.id}/stock`, { method: 'POST', body: { op: 'set', n: Math.max(0, Math.floor(Number(inp.value) || 0)) } });
+          Object.assign(x, res.variant);
+        });
+        return h('span.vt-c', t, inp);
+      };
+      const note = h('span.mute.small', stockLine(p));
+      const grid = h('div.vt-grid', { style: { gridTemplateColumns: `minmax(130px,2.6fr) repeat(${sizes.length}, minmax(${counting ? 64 : 50}px,1fr))` } },
+        h('span.vt-h.vt-l', 'colour'), ...sizes.map((z) => h('span.vt-h', nameIn('z', z), x_('z', z, p.variants.filter((y) => sizeOf(y.label) === z).length))),
+        ...cols.flatMap((c) => [h('span.vt-r', c ? nameIn('c', c) : h('span.mute.small', 'one colour'), x_('c', c, p.variants.filter((y) => colourOf(y.label) === c).length)), ...sizes.map((z) => cell(c, z))]));
+      box.replaceChildren(
+        h('legend', 'Colours and sizes'),
+        h('p.hint', counting ? 'Switch a size off when it’s out. The number is how many are left to sell; sold and held items are never touched.' : 'Switch a size off when it’s out of stock. Type over a colour or a size to rename it everywhere.'),
+        sizes.length ? h('div.vt-wrap', grid) : h('p.mute.small', 'No sizes yet.'),
+        h('div.row', h('button.btn.sm', { type: 'button', onclick: () => addRow('c') }, svg(ICON.plus, 13, 2.4), 'Add colour'), h('button.btn.sm', { type: 'button', onclick: () => addRow('z') }, svg(ICON.plus, 13, 2.4), 'Add size'), note));
+    };
+    paint();
+    return box;
+  };
 
   // ---------------------------------------------------------------- middle: the piece
   const form = h('div.se-form');
-  let read = () => ({});
   const draw = () => {
     const p = cur;
     if (!p) {
-      form.replaceChildren(h('div.empty', 'This drop has no pieces yet. Add them in the advanced editor.'));
+      form.replaceChildren(h('div.empty', 'This drop has no pieces yet.'));
       return;
     }
     const name = h('input', { type: 'text', maxlength: 60, value: p.name });
@@ -148,75 +298,47 @@ export async function shopEditor(v, [id, pick]) {
     const price = h('input', { type: 'number', min: 0, step: 1000, inputmode: 'numeric', value: p.price });
     const desc = h('textarea', { rows: 5, maxlength: 600, placeholder: 'What it is, the print, the fit.' }, p.description || '');
     const count = h('span.hint');
-    const maxp = h('input', { type: 'number', min: 1, max: 99, inputmode: 'numeric', value: p.max_per_order ?? '', placeholder: 'No limit' });
     read = () => ({ name: name.value.trim() || p.name, subtitle: sub.value.trim(), description: desc.value.trim(), price: Math.max(0, Math.round(Number(price.value) || 0)) });
-    const save = h('button.btn.pri', { type: 'button', disabled: true }, 'Save changes');
-    const undo = h('button.btn.ghost', { type: 'button', disabled: true }, 'Discard');
-    const state = h('span.hint', 'Saved');
     const touch = () => {
-      dirty = true;
-      save.disabled = undo.disabled = false;
-      state.textContent = 'Unsaved changes. The preview shows them already.';
+      setDirty(true);
       count.textContent = `${desc.value.length} / 600`;
-      if (ready) push(read());
+      push();
     };
-    for (const el of [name, sub, price, desc, maxp]) el.addEventListener('input', touch);
+    for (const el of [name, sub, price, desc]) el.addEventListener('input', touch);
     count.textContent = `${desc.value.length} / 600`;
-    save.onclick = () => act(save, async () => {
-      const body = { ...read(), max_per_order: maxp.value === '' ? '' : Number(maxp.value) };
-      await api(`/api/studio/products/${p.id}`, { method: 'PUT', body });
-      Object.assign(p, body, { max_per_order: body.max_per_order === '' ? null : body.max_per_order });
-      dirty = false;
-      save.disabled = undo.disabled = true;
-      state.textContent = 'Saved';
+    const title = h('h2', p.name);
+    saveFn = async () => {
+      const b = read();
+      await api(`/api/studio/products/${p.id}`, { method: 'PUT', body: b });
+      Object.assign(p, b);
+      setDirty(false);
       drawList();
-    }, 'Saved. The shop shows it now.');
-    undo.onclick = () => { dirty = false; draw(); reload(); };
-
-    // colour × size stock grid ("left to sell"; sold and held items are never touched)
-    const cols = [...new Set(p.variants.map((x) => colourOf(x.label)))];
-    const sizes = [...new Set(p.variants.map((x) => sizeOf(x.label)))];
-    const cell = (x) => {
-      if (!x) return h('span.mute', '–');
-      const n = available(x);
-      const inp = h('input.stock' + (n === 0 ? '.out' : n <= 3 ? '.low' : ''), { type: 'number', min: 0, max: 100000, inputmode: 'numeric', value: n, 'aria-label': `${p.name} ${x.label} left to sell` });
-      inp.onchange = async () => {
-        const val = Math.max(0, Math.floor(Number(inp.value) || 0));
-        try {
-          const res = await api(`/api/studio/variants/${x.id}/stock`, { method: 'POST', body: { op: 'set', n: val } });
-          Object.assign(x, res.variant);
-          inp.value = res.variant.available;
-          inp.className = 'stock' + (res.variant.available === 0 ? ' out' : res.variant.available <= 3 ? ' low' : '');
-          tot.textContent = `${left(p)} left to sell`;
-          drawList();
-          toast(`${p.name} ${x.label}: ${res.variant.available} left`);
-        } catch (e) {
-          inp.value = available(x);
-          toast(e.message, { err: true });
-        }
-      };
-      return inp;
+      title.textContent = p.name;
     };
-    const tot = h('span.mute.small', `${left(p)} left to sell`);
-    const grid = h('div.se-grid', { style: { gridTemplateColumns: `minmax(90px,1fr) repeat(${sizes.length}, 64px)` } },
-      h('span'), ...sizes.map((z) => h('span.se-h', z.toUpperCase())),
-      ...cols.flatMap((c) => [h('span.se-c', c || 'one colour'), ...sizes.map((z) => cell(p.variants.find((x) => colourOf(x.label) === c && sizeOf(x.label) === z)))]));
-
+    undoFn = () => { setDirty(false); draw(); ready = false; reload(); };
+    const visHint = h('span.hint', p.active ? 'People can see this piece.' : 'Hidden. The preview can’t show it until it’s on.');
+    const vis = h('label.se-sw', sw(p.active, 'Visible on the shop', async (on) => {
+      await api(`/api/studio/products/${p.id}`, { method: 'PUT', body: { active: on } });
+      p.active = on ? 1 : 0;
+      visHint.textContent = on ? 'People can see this piece.' : 'Hidden. The preview can’t show it until it’s on.';
+      drawList();
+      toast(on ? `${p.name} is visible` : `${p.name} is hidden from the shop`);
+      ready = false;
+      reload();
+    }), h('span', h('b', 'Visible on the shop'), visHint));
     form.replaceChildren(
-      h('div.se-head', h('h2', p.name), h('a.btn.ghost.sm', { href: `/shop/${d.slug}/${p.slug || slugify(p.name)}`, target: '_blank', rel: 'noopener' }, svg(OPEN, 14), 'Open page')),
+      h('div.se-head', title, h('a.btn.ghost.sm', { href: `/shop/${d.slug}/${p.slug || slugify(p.name)}`, target: '_blank', rel: 'noopener' }, svg(OPEN, 14), 'Open page')),
+      vis,
       h('label.f', h('span', 'Name'), name),
       h('label.f', h('span', 'Short line under the name'), sub),
-      h('div.se-two', h('label.f', h('span', 'Price (Rp)'), price), h('label.f', h('span', 'Max per order'), maxp)),
+      h('label.f', h('span', 'Price (Rp)'), price),
       h('label.f', h('span', 'Description'), desc, count),
-      h('div.se-save', save, undo, state),
-      ...(p.active ? [] : [h('p.hint', 'This piece is hidden, so the preview cannot show it. Switch it on in the list to see it.')]),
-      h('fieldset', h('legend', 'Stock by colour and size'), sizes.length ? grid : h('p.mute.small', 'No sizes yet. Add them in the advanced editor.'), h('div.row', tot),
-        h('p.hint', d.online ? 'Type how many are left to sell. Sold and held items are never touched.' : 'Online orders are off, so stock is for your own count at the booth. It does not hide anything on the shop.')));
+      variantsBox(p));
   };
 
   const choose = (p) => {
     if (dirty && !confirm('Leave this piece without saving?')) return;
-    dirty = false;
+    setDirty(false);
     cur = p;
     history.replaceState(null, '', `#/drops/${d.id}/${p.id}`);
     drawList();
@@ -227,12 +349,11 @@ export async function shopEditor(v, [id, pick]) {
 
   drawList();
   draw();
-  v.replaceChildren(h('div.se',
-    top,
-    h('div.se-body',
-      h('nav.se-l.scroll', { 'aria-label': 'Pieces' }, h('p.se-cap', `${prods.filter((p) => p.active).length} visible · ${prods.filter((p) => !p.active).length} hidden`), list),
-      h('div.se-m.scroll', form),
-      h('div.ed-r', h('div.ed-bar', h('span.mute.bold', 'Live preview'), h('div.segs', { role: 'group', 'aria-label': 'Preview size' }, segD, segP)), box))));
-  if (cur) reload();
+  body.append(
+    h('nav.se-l.scroll', { 'aria-label': 'Pieces' }, h('p.se-cap', h('a', { href: `#/drops/${d.id}` }, 'All pieces'), ` · ${prods.filter((p) => p.active).length} visible`), list),
+    h('div.se-m.scroll', form, bar),
+    right);
+  v.replaceChildren(h('div.se', topBar(d, { href: `#/drops/${d.id}`, label: 'Back to the pieces' }, [showBtn]), body));
+  setShut(shut);
   fit();
 }

@@ -8,6 +8,8 @@ import { normalizeEmail, normalizePhone } from '../../public/js/shared/form.js';
 import { signToken, verifyToken, randomId } from '../lib/sign.js';
 import { orderPlacedEmail, alertEmail } from '../lib/email.js';
 import { TEMPLATES } from '../defaults.js';
+import { SITE, seoHead, productLd, crumbsLd } from '../seo.js';
+import { leadPhoto, src as photoSrc } from '../../public/js/tg/looks.js';
 
 const VISIBLE = ['upcoming', 'live', 'soldout'];
 
@@ -38,7 +40,7 @@ export async function hubPage(req, env, { cfg, preview = false } = {}) {
   const f = (d) => withImages(d, cfg);
   // First merch run: no archive on the shop (Dec 2026). Archived drops stay in the studio.
   const s = cfg.settings;
-  return page(env, req, '/_pages/shop.html', { cfg, music: 'shop', frame: preview, data: { live: live.map(f), upcoming: upcoming.map(f), now: Date.now(), manager: (s.manager_whatsapp || '').replace(/\D/g, ''), eventAt: Number(s.event_at) || 0, preview } });
+  return page(env, req, '/_pages/shop.html', { cfg, music: 'shop', frame: preview, seo: seoHead({ canonical: (env.SITE_URL || SITE) + '/shop', ld: [crumbsLd([['AbbaYouth XYZ', '/'], ['Merch', '/shop']], env.SITE_URL || SITE)] }), data: { live: live.map(f), upcoming: upcoming.map(f), now: Date.now(), manager: (s.manager_whatsapp || '').replace(/\D/g, ''), eventAt: Number(s.event_at) || 0, preview } });
 }
 
 // One product's own page: /shop/<drop>/<product>. TGBTG pieces each have their own page design
@@ -46,18 +48,27 @@ export async function hubPage(req, env, { cfg, preview = false } = {}) {
 export const OWN_PAGES = ['tee', 'raglan-tee', 'button-up', 'longsleeve', 'jorts', 'cap'];
 const MOVED = { 'black-tee': 'tee', 'white-tee': 'tee' }; // merged into one tee (Dec 2026)
 
-export async function itemPage(req, env, dropSlug, slug, { preview = false } = {}) {
+export async function itemPage(req, env, dropSlug, slug, { preview = false, cfg: cfgIn = null } = {}) {
   if (MOVED[slug]) return Response.redirect(new URL(`/shop/${dropSlug}/${MOVED[slug]}`, req.url).href, 301);
   const drops = await loadDrops(env, { drafts: preview });
   const d = drops.find((x) => x.slug === dropSlug && (preview || VISIBLE.includes(x.state)));
   const pub = d && publicDrop(d);
   const p = pub?.products.find((x) => x.slug === slug);
   if (!p) return page(env, req, '/_pages/404.html', { status: 404 });
-  const cfg = await config(env);
+  const cfg = cfgIn || (await config(env));
   const s = cfg.settings;
   const own = dropSlug === 'tgbtg' && OWN_PAGES.includes(slug);
+  const base = env.SITE_URL || SITE;
+  const lead = own ? leadPhoto(p) : null;
+  const price = (Number(p.price) || 0).toLocaleString('id-ID');
+  const seo = seoHead({
+    title: `${p.name} · aboveall ${pub.number || 'drop 01'} · AbbaYouth XYZ`,
+    desc: `${p.name}, Rp ${price}. ${p.subtitle ? p.subtitle + '. ' : ''}aboveall ${pub.number || 'drop 01'}, ${pub.name}. Order in person at AbbaYouth XYZ, Pluit.`.slice(0, 300),
+    canonical: `${base}/shop/${dropSlug}/${slug}`,
+    ld: [productLd(pub, p, { base, image: lead ? photoSrc(lead, 1200) : '' }), crumbsLd([['AbbaYouth XYZ', '/'], ['Merch', '/shop'], [p.name, `/shop/${dropSlug}/${slug}`]], base)],
+  });
   return page(env, req, own ? `/_pages/tg/${slug}.html` : '/_pages/item.html', {
-    cfg, music: 'shop', frame: preview,
+    cfg, music: 'shop', frame: preview, seo,
     data: { drop: pub, slug, now: Date.now(), manager: (s.manager_whatsapp || '').replace(/\D/g, ''), eventAt: Number(s.event_at) || 0, preview },
   });
 }
@@ -125,7 +136,10 @@ export async function checkout(req, env, ctx) {
       for (const v of p.variants) variants.set(v.id, v);
     }
   }
-  const cart = checkCart(b.lines, variants, products);
+  // Counting off: an out-of-stock variant can't be bought, an in-stock one always can, and nothing is held.
+  const counting = drops.some((d) => d.counting);
+  for (const [id, x] of variants) if (!x.in_stock) variants.delete(id);
+  const cart = checkCart(b.lines, variants, products, { ignoreStock: !counting });
   if (cart.errors.length) fail(409, cart.errors[0], { errors: cart.errors });
 
   const id = orderId();
@@ -133,12 +147,13 @@ export async function checkout(req, env, ctx) {
   const holdUntil = now + HOLD_MS;
   try {
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO orders (id, name, whatsapp, email, status, subtotal, created_at, hold_until, ip) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, ?)")
-        .bind(id, name, whatsapp, email, total, now, holdUntil, ip(req)),
+      // stock_state 'released' when not counting: approving or expiring the order then never touches the counts
+      env.DB.prepare("INSERT INTO orders (id, name, whatsapp, email, status, subtotal, created_at, hold_until, ip, stock_state) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)")
+        .bind(id, name, whatsapp, email, total, now, holdUntil, ip(req), counting ? 'held' : 'released'),
       ...cart.lines.map((l) =>
         env.DB.prepare('INSERT INTO order_items (order_id, variant_id, qty, price, product_name, variant_label) VALUES (?, ?, ?, ?, ?, ?)').bind(id, l.variant_id, l.qty, l.price, l.product_name, l.variant_label),
       ),
-      ...cart.lines.map((l) => env.DB.prepare('UPDATE variants SET held = held + ? WHERE id = ?').bind(l.qty, l.variant_id)),
+      ...(counting ? cart.lines.map((l) => env.DB.prepare('UPDATE variants SET held = held + ? WHERE id = ?').bind(l.qty, l.variant_id)) : []),
     ]);
   } catch (err) {
     if (isConstraint(err)) fail(409, 'someone just took the last one. check your bag and try again', { refresh: true });

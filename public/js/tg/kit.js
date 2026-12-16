@@ -22,7 +22,7 @@ export const ONLINE = drop.online !== false;
 export const COLS = coloursOf(p);
 export const LOOK = LOOKS[p.slug] || { colours: {} };
 export const EVENT = Number(D.eventAt) || Date.UTC(2026, 11, 19, 9, 0, 0);
-document.title = `${p.name} · TGBTG · AbbaYouth XYZ`;
+document.title = `${p.name} · aboveall ${drop.number || 'drop 01'} · AbbaYouth XYZ`;
 
 // <div class="ph"> with a shoot photo inside.
 export const frame = (photo, cls = '', o = {}) => h(`div.ph${cls ? '.' + cls : ''}`, photo ? img(photo, { sizes: o.sizes || '(max-width:760px) 100vw, 50vw', eager: !!o.eager, alt: o.alt || '' }) : h('div.noph', p.name));
@@ -114,7 +114,7 @@ function drawBuy(first) {
   const multi = COLS.length > 1 || !!COLS[0].key;
   const v = vs.find((x) => x.id === vid);
   const info = h('div.info',
-    h('p.lbl.acc', `tgbtg · ${drop.number || 'drop 01'}`),
+    h('p.lbl.acc', `aboveall · ${drop.number || 'drop 01'}`),
     h('h2.d', { style: `--n:${Math.max(5, ...p.name.split(/\s+/).map((w) => w.length))}` }, p.name),
     p.subtitle ? h('p.sub', p.subtitle) : null,
     h('p.pr', idr(p.price)),
@@ -122,14 +122,14 @@ function drawBuy(first) {
     multi ? h('div.opt', h('p.lbl', 'colour · ', h('b', col.name)), h('div.sw', { role: 'group', 'aria-label': 'colour' }, COLS.map((c) => h('button', { type: 'button', 'aria-pressed': String(c === col), style: { '--c': c.hex }, onclick: () => setColour(c.key) }, h('i'), c.name)))) : null,
     vs.length ? h('div.opt', h('p.lbl', ONLINE ? 'size' : 'sizes'), h('div.sz', ONLINE
       ? vs.map((x) => h('button', { type: 'button', 'aria-pressed': String(x.id === vid), disabled: x.available <= 0, onclick: () => { vid = x.id; drawBuy(); } }, sizeOf(x.label)))
-      : [...new Set(vs.map((x) => sizeOf(x.label)))].map((s) => h('span', s)))) : null,
+      : vs.map((x) => h('span' + (x.in_stock === false ? '.out' : ''), { title: x.in_stock === false ? 'out of stock' : null }, sizeOf(x.label))))) : null,
     ONLINE ? online(v) : inPerson(),
   );
   $('.info', box)?.remove();
   box.append(info);
 }
 function inPerson() {
-  const link = wa(`hi! i'd like to order the ${p.name}${col.key ? ` (${col.name})` : ''} from TGBTG.`);
+  const link = wa(`hi! i'd like to order the ${p.name}${col.key ? ` (${col.name})` : ''} from aboveall (to god be the glory).`);
   return h('div.how',
     h('p.lbl', 'how to get it'),
     h('div.row',
@@ -143,8 +143,8 @@ function online(v) {
   add.onclick = () => {
     if (!v) { msg.textContent = 'pick a size first'; return; }
     const same = bag.get().find((l) => l.variant_id === v.id)?.qty || 0;
-    if (same >= v.available) { msg.textContent = `only ${v.available} left in ${sizeOf(v.label)}`; return; }
-    bag.add({ variant_id: v.id, qty: 1, product_id: p.id, name: p.name, label: v.label, price: p.price, slug: drop.slug, item: p.slug, img: col.photos[0] ? src(col.photos[0], 640) : null, max: p.max_per_order || null, avail: v.available });
+    if (drop.counting && same >= v.available) { msg.textContent = `only ${v.available} left in ${sizeOf(v.label)}`; return; }
+    bag.add({ variant_id: v.id, qty: 1, product_id: p.id, name: p.name, label: v.label, price: p.price, slug: drop.slug, item: p.slug, img: col.photos[0] ? src(col.photos[0], 640) : null, max: p.max_per_order || null, avail: drop.counting ? v.available : 99 });
     cart();
     msg.replaceChildren('added. ', h('a', { href: '/shop/bag' }, 'view bag'));
   };
@@ -168,6 +168,7 @@ function preview() {
     const x = e.data.product || {};
     for (const k of ['name', 'subtitle', 'description']) if (typeof x[k] === 'string') p[k] = x[k];
     if (Number.isFinite(+x.price)) p.price = +x.price;
+    if (Array.isArray(x.variants)) p.variants = x.variants;
     for (const el of $$('[data-p]')) { const k = el.dataset.p; el.textContent = k === 'price' ? idr(p.price) : p[k] || ''; }
     drawBuy();
   });

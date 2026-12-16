@@ -11,6 +11,7 @@ import { qrSvg } from '../lib/qrsvg.js';
 import { randomId } from '../lib/sign.js';
 import { loadDrops } from '../lib/shop.js';
 import { salesSummary } from '../../public/js/shared/stock.js';
+import { TEXT_FILES, pageIndex } from '../lib/text.js';
 import { toCsv, localTime, localDate } from '../../public/js/shared/csv.js';
 
 const need = (user, cap) => {
@@ -30,6 +31,7 @@ export function pageOf(entity, key) {
   if (entity === 'content') return CONTENT[key]?.page || null;
   if (entity === 'faq') return has(PAGES, key) ? key : null;
   if (entity === 'list') return LISTS[key]?.page || null;
+  if (entity === 'text') return TEXT_FILES[String(key).split('#')[0]] || null;
   return null;
 }
 const pageCap = (pg) => (pg === 'shop' ? 'shop' : 'site');
@@ -77,6 +79,14 @@ export async function cleanValue(env, entity, key, value) {
     }
     return out;
   }
+  if (entity === 'text') {
+    const [file, id] = String(key).split('#');
+    const hit = (await pageIndex(env, file)).find((x) => x.id === id);
+    if (!hit) fail(400, 'those words are no longer on the page');
+    const v = String(value ?? '').replace(/\s+/g, ' ').trim();
+    if (v.length > 400) fail(400, 'keep it under 400 characters');
+    return v;
+  }
   fail(400, 'unknown kind of edit');
 }
 
@@ -90,6 +100,10 @@ async function liveValue(env, entity, key) {
     const { results } = await env.DB.prepare('SELECT question, answer, visible FROM faqs WHERE page = ? ORDER BY position, id').bind(key).all();
     return results.map((f) => ({ question: f.question, answer: f.answer, visible: !!f.visible }));
   }
+  if (entity === 'text') {
+    const r = await env.DB.prepare('SELECT value FROM kv WHERE key = ?').bind('t:' + key).first();
+    return r ? parse(r.value) : null;
+  }
   return null;
 }
 
@@ -99,6 +113,10 @@ function applyStatements(env, entity, key, value, actor, now) {
     const k = (entity === 'content' ? 'c:' : 'list:') + key;
     if (value == null || (entity === 'content' && value === CONTENT[key].def)) return [env.DB.prepare('DELETE FROM kv WHERE key = ?').bind(k)];
     return [env.DB.prepare('INSERT INTO kv (key, value, updated_at, updated_by) VALUES (?, ?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, updated_by = excluded.updated_by').bind(k, JSON.stringify(value), now, actor)];
+  }
+  if (entity === 'text') {
+    if (value == null) return [env.DB.prepare('DELETE FROM kv WHERE key = ?').bind('t:' + key)];
+    return [env.DB.prepare('INSERT INTO kv (key, value, updated_at, updated_by) VALUES (?, ?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, updated_by = excluded.updated_by').bind('t:' + key, JSON.stringify(value), now, actor)];
   }
   if (entity === 'faq') {
     const list = Array.isArray(value) ? value : [];
@@ -137,6 +155,11 @@ export async function draftConfig(env, pg) {
     if (d.entity === 'content') cfg.content[d.key] = d.value;
     if (d.entity === 'list') cfg.lists[d.key] = d.value;
     if (d.entity === 'faq') cfg.faqs[d.key] = d.value.map((f, i) => ({ ...f, id: i, position: i }));
+    if (d.entity === 'text') {
+      const [file, id] = d.key.split('#');
+      if (d.value == null) delete cfg.text[file]?.[id];
+      else (cfg.text[file] ||= {})[id] = d.value;
+    }
   }
   return cfg;
 }
@@ -191,10 +214,16 @@ async function draftApi(req, env, user) {
   const pg = pageOf(entity, key);
   if (!pg) fail(400, 'unknown field');
   need(user, pageCap(pg));
-  const value = await cleanValue(env, entity, key, v.value);
+  let value = await cleanValue(env, entity, key, v.value);
   // An edit that matches what's live is not a change: drop the draft instead of storing it.
   const cfg = await config(env, true);
-  const live = entity === 'content' ? cfg.content[key] : entity === 'list' ? cfg.lists[key] : (cfg.faqs[key] || []).map((f) => ({ question: f.question, answer: f.answer, visible: !!f.visible }));
+  let live;
+  if (entity === 'text') {
+    const [file, id] = key.split('#');
+    const orig = (await pageIndex(env, file)).find((x) => x.id === id).text;
+    if (value === orig) value = null; // back to the words in the page file
+    live = cfg.text?.[file]?.[id] ?? null;
+  } else live = entity === 'content' ? cfg.content[key] : entity === 'list' ? cfg.lists[key] : (cfg.faqs[key] || []).map((f) => ({ question: f.question, answer: f.answer, visible: !!f.visible }));
   if (JSON.stringify(live) === JSON.stringify(value)) await env.DB.prepare('DELETE FROM drafts WHERE entity = ? AND key = ?').bind(entity, key).run();
   else await env.DB.prepare('INSERT INTO drafts (entity, key, value_json, author, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(entity, key) DO UPDATE SET value_json = excluded.value_json, author = excluded.author, updated_at = excluded.updated_at').bind(entity, key, JSON.stringify(value), user.email, Date.now()).run();
   const { results } = await env.DB.prepare('SELECT entity, key FROM drafts').all();
@@ -366,18 +395,18 @@ export const TABS = [
   ['Photos & music', 'media', 'site', 'Website'],
   ['QR codes', 'qr', 'site', 'Website'],
   ['Look', 'look', 'site', 'Website'],
-  ['Orders', 'orders', 'shop', 'Shop'],
-  ['Drops & stock', 'drops', 'shop', 'Shop'],
-  ['Sales', 'sales', 'shop', 'Shop'],
-  ['Merch table', 'merch', 'shop', 'Shop'],
-  ['Import / export', 'import', 'shop', 'Shop'],
+  ['Merch', 'drops', 'shop', 'Merch'],
+  ['Orders', 'orders', 'shop', 'Merch'],
+  ['Sales', 'sales', 'shop', 'Merch'],
+  ['Merch table', 'merch', 'shop', 'Merch'],
+  ['Import / export', 'import', 'shop', 'Merch'],
   ['People & roles', 'people', 'roles', 'Team'],
   ['Activity', 'activity', 'audit', 'Team'],
   ['Settings', 'settings', 'shopSettings', 'Team'],
 ];
 const tabAllowed = (user, cap) => (cap === 'shopSettings' ? can(user, 'settings') || can(user, 'shopSettings') : can(user, cap));
 
-export async function search(env, user, raw) {
+export async function search(env, user, raw, origin) {
   const q = String(raw || '').trim().slice(0, 60);
   const groups = [];
   if (!q) return groups;
@@ -387,6 +416,8 @@ export async function search(env, user, raw) {
   for (const [k, p] of Object.entries(PAGES)) if (can(user, pageCap(k)) && p.label.toLowerCase().includes(lq)) tabs.push({ l: p.label + ' page', sub: 'Pages', href: '#/pages/' + k });
   if (tabs.length) groups.push({ t: 'Go to', items: tabs.slice(0, 6) });
   if (q.length < 2) return groups;
+  const words = await searchWords(env, user, q, 12, origin);
+  if (words.length) groups.push({ t: 'Words on the site', items: words });
   const like = '%' + q.replace(/[\\%_]/g, (c) => '\\' + c) + '%';
   const digits = q.replace(/\D/g, '');
   const stmts = [];
@@ -399,7 +430,7 @@ export async function search(env, user, raw) {
     kinds.push('orders', 'drops', 'products');
     stmts.push(env.DB.prepare("SELECT id, name, status, subtotal FROM orders WHERE id LIKE ?1 ESCAPE '\\' OR name LIKE ?1 ESCAPE '\\' OR email LIKE ?1 ESCAPE '\\' OR (length(?2) >= 4 AND whatsapp LIKE ?3) ORDER BY created_at DESC LIMIT 5").bind(like, digits, '%' + digits + '%'));
     stmts.push(env.DB.prepare("SELECT id, name, slug, status FROM drops WHERE name LIKE ?1 ESCAPE '\\' OR slug LIKE ?1 ESCAPE '\\' LIMIT 4").bind(like));
-    stmts.push(env.DB.prepare("SELECT p.id, p.name, d.name AS drop_name, d.id AS drop_id FROM products p JOIN drops d ON d.id = p.drop_id WHERE p.name LIKE ?1 ESCAPE '\\' LIMIT 4").bind(like));
+    stmts.push(env.DB.prepare("SELECT p.id, p.name, d.name AS drop_name, d.id AS drop_id, CASE WHEN p.name LIKE ?1 ESCAPE '\\' THEN '' ELSE coalesce(p.subtitle, '') || ' ' || coalesce(p.description, '') END AS hit FROM products p JOIN drops d ON d.id = p.drop_id WHERE p.name LIKE ?1 ESCAPE '\\' OR p.description LIKE ?1 ESCAPE '\\' OR p.subtitle LIKE ?1 ESCAPE '\\' LIMIT 5").bind(like));
   }
   if (can(user, 'site')) {
     kinds.push('qr', 'faq');
@@ -415,11 +446,70 @@ export async function search(env, user, raw) {
     if (k === 'people') groups.push({ t: 'People', items: rows.map((x) => ({ l: x.name, sub: 'Registration · ' + x.code, href: '#/reg/' + x.id })) });
     if (k === 'orders') groups.push({ t: 'Orders', items: rows.map((x) => ({ l: x.id + ' · ' + x.name, sub: STATUS[x.status] || x.status, href: '#/orders/' + x.id })) });
     if (k === 'drops') groups.push({ t: 'Drops', items: rows.map((x) => ({ l: x.name, sub: x.status === 'published' ? 'Drop · published' : 'Drop · draft', href: '#/drops/' + x.id })) });
-    if (k === 'products') groups.push({ t: 'Products', items: rows.map((x) => ({ l: x.name, sub: x.drop_name, href: '#/drops/' + x.drop_id })) });
+    if (k === 'products') groups.push({ t: 'Products', items: rows.map((x) => ({ l: x.name, sub: x.hit.trim() ? `${x.drop_name} · “${around(x.hit, q, 60)}”` : x.drop_name, href: '#/drops/' + x.drop_id + '/' + x.id })) });
     if (k === 'qr') groups.push({ t: 'QR codes', items: rows.map((x) => ({ l: x.label, sub: '/q/' + x.slug, href: '#/qr/' + x.id })) });
     if (k === 'faq') groups.push({ t: 'FAQ questions', items: rows.map((x) => ({ l: x.question, sub: PAGES[x.page]?.label || x.page, href: '#/pages/' + x.page })) });
   });
   return groups;
+}
+
+// A short piece of `text` around the first match of `q`, for search results.
+export function around(text, q, n = 80) {
+  const t = String(text || '').replace(/\s+/g, ' ').trim();
+  const i = t.toLowerCase().indexOf(String(q).toLowerCase());
+  if (i < 0 || t.length <= n) return t.slice(0, n) + (t.length > n ? '…' : '');
+  const start = Math.max(0, Math.min(i - Math.floor((n - q.length) / 2), t.length - n));
+  return (start > 0 ? '…' : '') + t.slice(start, start + n).trim() + (start + n < t.length ? '…' : '');
+}
+
+// Ctrl+K over every editable word on the site: each content field's label and its text (the unpublished draft
+// when there is one). Each hit carries what the inline editor needs; saving goes through the normal draft → publish.
+export async function searchWords(env, user, q, limit = 12, origin) {
+  const lq = q.toLowerCase();
+  const cfg = await config(env, true);
+  const { results } = await env.DB.prepare("SELECT entity, key, value_json FROM drafts WHERE entity IN ('content', 'text')").all();
+  const drafts = new Map(results.filter((r) => r.entity === 'content').map((r) => [r.key, parse(r.value_json)]));
+  const tdrafts = new Map(results.filter((r) => r.entity === 'text').map((r) => [r.key, parse(r.value_json)]));
+  const out = [];
+  for (const [key, d] of Object.entries(CONTENT)) {
+    if (!d.page || !can(user, pageCap(d.page))) continue;
+    const draft = drafts.has(key);
+    const value = String(draft ? drafts.get(key) : cfg.content[key] ?? '');
+    const inText = value.toLowerCase().includes(lq);
+    if (!inText && !d.label.toLowerCase().includes(lq) && !key.toLowerCase().includes(lq)) continue;
+    out.push({
+      l: value ? around(value, inText ? q : value.slice(0, 1), 70) : '(empty)',
+      sub: `${PAGES[d.page]?.label || d.page} · ${d.label}${draft ? ' · not published yet' : ''}`,
+      href: '#/pages/' + d.page,
+      edit: { entity: 'content', key, page: d.page, label: d.label, value, def: d.def, max: d.max, multiline: !!d.multiline, link: !!d.link, choices: d.choices || null, draft },
+      score: inText ? 0 : 1,
+    });
+  }
+  // every other word in the page files
+  const FILE_LABEL = (f) => (f.startsWith('tg/') ? `${f.slice(3).replace(/-/g, ' ')} page` : PAGES[TEXT_FILES[f]]?.label || f);
+  for (const [file, pg] of Object.entries(TEXT_FILES)) {
+    if (!can(user, pageCap(pg))) continue;
+    for (const x of await pageIndex(env, file, origin)) {
+      const key = `${file}#${x.id}`;
+      const draft = tdrafts.has(key);
+      const live = cfg.text?.[file]?.[x.id];
+      const value = draft ? (tdrafts.get(key) ?? x.text) : live ?? x.text;
+      const lv = value.toLowerCase();
+      if (!lv.includes(lq) && !x.text.toLowerCase().includes(lq)) continue;
+      out.push({
+        l: value ? around(value, lv.includes(lq) ? q : value.slice(0, 1), 70) : `(removed: ${around(x.text, q, 50)})`,
+        sub: `${FILE_LABEL(file)}${x.near ? ' · ' + x.near : ''}${draft ? ' · not published yet' : live !== undefined ? ' · edited' : ''}`,
+        href: '#/pages/' + pg,
+        edit: { entity: 'text', key, page: pg, label: `Words on the ${FILE_LABEL(file)}${file.startsWith('tg/') ? '' : ' page'}`, value, def: x.text, max: 400, multiline: false, link: false, choices: null, draft, path: file.startsWith('tg/') ? `/shop/tgbtg/${file.slice(3)}` : PAGES[pg]?.path },
+        score: 2,
+      });
+    }
+  }
+  // a field whose words also sit loose in the page is not what the page shows (the page has its own copy): keep the page's
+  const flat = (v) => String(v).replace(/\s+/g, ' ').trim().toLowerCase();
+  const loose = new Set(out.filter((x) => x.edit.entity === 'text').map((x) => x.edit.page + '|' + flat(x.edit.def)));
+  const keep = out.filter((x) => x.edit.entity === 'text' || !loose.has(x.edit.page + '|' + flat(x.edit.value)));
+  return keep.sort((a, b) => a.score - b.score).slice(0, limit).map(({ score, ...x }) => x);
 }
 
 // ================================================================ sales (online + on-site)
@@ -536,7 +626,7 @@ export async function handleV2(req, env, ctx, user, a, seg) {
   if (a === 'music') return musicApi(req, env, ctx, user, seg);
   if (a === 'search' && req.method === 'GET') {
     need(user, 'studio');
-    return json({ groups: await search(env, user, new URL(req.url).searchParams.get('q')) });
+    return json({ groups: await search(env, user, new URL(req.url).searchParams.get('q'), new URL(req.url).origin) });
   }
   if (a === 'sales-all') return salesAllApi(req, env, user, seg);
   if (a === 'dashboard' && req.method === 'GET') return dashboard(env, user);

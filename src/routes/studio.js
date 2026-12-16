@@ -597,7 +597,18 @@ async function variants(req, env, ctx, user, seg) {
   const x = await env.DB.prepare('SELECT * FROM variants WHERE id = ?').bind(int(id, { min: 1 })).first();
   if (!x) fail(404, 'size not found');
   if (!action && m === 'PUT') {
-    await env.DB.prepare('UPDATE variants SET label = ?, sort = ? WHERE id = ?').bind(str(v.label, 20) || x.label, int(v.sort, { min: -999, max: 999, def: x.sort }), x.id).run();
+    const inStock = typeof v.in_stock === 'boolean' ? (v.in_stock ? 1 : 0) : x.in_stock ?? 1;
+    await env.DB.prepare('UPDATE variants SET label = ?, sort = ?, in_stock = ? WHERE id = ?').bind(str(v.label, 20) || x.label, int(v.sort, { min: -999, max: 999, def: x.sort }), inStock, x.id).run();
+    await audit(env, user.email, 'variant.edit', x.id, { label: v.label, in_stock: v.in_stock });
+    await refreshSoldOut(env);
+    return json({ ok: true, variant: { ...x, label: str(v.label, 20) || x.label, in_stock: inStock } });
+  }
+  if (!action && m === 'DELETE') {
+    // Only a variant nobody has bought or ordered can go; otherwise switch it out of stock.
+    const used = x.sold_paid + x.held + x.sold_onsite > 0 || (await env.DB.prepare('SELECT 1 FROM order_items WHERE variant_id = ? LIMIT 1').bind(x.id).first());
+    if (used) fail(409, 'this one is already in an order or a sale, so it stays. switch it out of stock instead');
+    await env.DB.prepare('DELETE FROM variants WHERE id = ?').bind(x.id).run();
+    await audit(env, user.email, 'variant.delete', x.id, { label: x.label });
     return json({ ok: true });
   }
   if (action === 'stock' && m === 'POST') {
@@ -836,7 +847,8 @@ async function exportCsv(req, env, user, what) {
 }
 
 // ===================================================================== settings / roles
-const SHOP_SETTINGS = new Set(['manager_whatsapp', 'bank_details', 'qris_media', 'alert_email']);
+const SHOP_SETTINGS = new Set(['manager_whatsapp', 'bank_details', 'qris_media', 'alert_email', 'count_stock', 'online_orders', 'show_orders_menu']);
+const SWITCHES = new Set(['count_stock', 'online_orders', 'show_orders_menu']);
 
 async function settings(req, env, user) {
   if (!can(user, 'settings') && !can(user, 'shopSettings')) fail(403, 'your account can’t do that');
@@ -857,6 +869,9 @@ async function settings(req, env, user) {
     else if (k === 'qris_media') {
       val = str(x, 40);
       if (val && !(await env.DB.prepare('SELECT id FROM media WHERE id = ?').bind(val).first())) fail(400, 'that QRIS image is missing');
+    } else if (SWITCHES.has(k)) {
+      if (typeof x !== 'boolean') fail(400, 'that switch is on or off');
+      val = x;
     } else if (k === 'reg_close' || k === 'event_at') {
       val = ts(x);
       if (!val) fail(400, 'pick a date and time');

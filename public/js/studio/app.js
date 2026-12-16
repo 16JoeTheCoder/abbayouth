@@ -48,9 +48,9 @@ export const svg = (d, size = 16, sw = 2) => {
 // ------------------------------------------------------------------ navigation
 // [label, route, capability]; the server applies the same rules to every API call and to search.
 const GROUPS = [
+  { k: 'shop', name: 'Merch', items: [['Merch', 'drops', 'shop'], ['Orders', 'orders', 'shop', 'more'], ['Sales', 'sales', 'shop', 'more'], ['Import / export', 'import', 'shop', 'more']] },
   { k: 'event', name: 'Event', items: [['Registrations', 'reg', 'attendees'], ['Form', 'form', 'form'], ['Door scanner', 'door', 'door']] },
   { k: 'website', name: 'Website', items: [['Pages', 'pages', 'site'], ['Photos & music', 'media', 'site'], ['QR codes', 'qr', 'site'], ['Look', 'look', 'site']] },
-  { k: 'shop', name: 'Shop', items: [['Orders', 'orders', 'shop'], ['Drops & stock', 'drops', 'shop'], ['Sales', 'sales', 'shop'], ['Import / export', 'import', 'shop']] },
   { k: 'team', name: 'Team', items: [['People & roles', 'people', 'roles'], ['Activity', 'activity', 'audit'], ['Settings', 'settings', 'shopSettings']] },
 ];
 const HIDDEN = [['Merch table', 'merch', 'shop', 'shop']]; // reachable from Sales, not in the sidebar
@@ -91,10 +91,12 @@ function drawNav(route) {
   const cur = route.split('/')[0];
   const dash = h('a.grp', { href: '#/', 'aria-current': cur === '' ? 'page' : 'false', title: 'Dashboard' }, svg(ICON.dash, 18), h('span.nav-t', 'Dashboard'));
   const groups = GROUPS.map((g) => {
-    const items = g.items.filter((i) => allowed(i[2]));
+    // Orders, Sales and Import / export show only when Settings › Shop › "Show orders and sales in the menu" is on (or you're on one).
+    const more = !!S.boot.config?.settings?.show_orders_menu;
+    const items = g.items.filter((i) => allowed(i[2]) && (i[3] !== 'more' || more || i[1] === cur));
     if (!items.length) return null;
     const has = items.some((i) => i[1] === cur) || (cur === 'merch' && g.k === 'shop');
-    const exp = open[g.k] ?? (has || g.k === 'event' || g.k === 'website');
+    const exp = open[g.k] ?? (has || g.k === 'shop' || g.k === 'event' || g.k === 'website');
     const btn = h('button.grp', { type: 'button', 'aria-expanded': String(exp), title: g.name }, svg(ICON[g.k], 18), h('span.nav-t', g.name), h('span.nav-chev', svg(ICON.chev, 14, 2.4)));
     const list = h('div.nav-items', { hidden: !exp }, items.map(([t, r]) => h('a.nav', { href: '#/' + r, 'aria-current': r === cur || (cur === 'merch' && r === 'sales') ? 'page' : 'false' }, t, r === 'orders' && S.counts?.proof ? h('span.chip.warn.badge', String(S.counts.proof)) : null)));
     btn.onclick = () => {
@@ -232,20 +234,26 @@ let sel = 0;
 let ctl = null;
 let timer = 0;
 if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) $('#kbd').textContent = '⌘ K';
+let lastQuery = '';
 function drawResults(groups, query) {
   items = [];
+  lastQuery = query;
   const kids = [];
+  // two or more places with these words: offer to replace them all at once
+  const words = groups.find((g) => g.t === 'Words on the site');
+  const hits = words ? words.items.filter((x) => x.edit && x.edit.value.toLowerCase().includes(query.toLowerCase())) : [];
+  if (hits.length >= 2) words.items = [{ l: `Replace “${query}” in ${hits.length} places…`, sub: 'Change every match at once', replaceAll: hits }, ...words.items];
   for (const g of groups) {
     kids.push(h('div.qg', { role: 'presentation' }, g.t));
     for (const it of g.items) {
       const i = items.length;
-      const b = h('button.qi', { type: 'button', role: 'option', id: 'qo' + i, 'aria-selected': String(i === sel), tabindex: -1, onmousedown: (e) => e.preventDefault(), onclick: () => go(i) }, h('span.qi-l', it.l), h('span.qi-s', it.sub || ''));
+      const b = h('button.qi', { type: 'button', role: 'option', id: 'qo' + i, 'aria-selected': String(i === sel), tabindex: -1, onmousedown: (e) => e.preventDefault(), onclick: () => go(i) }, h('span.qi-l', it.l), h('span.qi-s', it.sub || ''), it.edit ? h('span.qi-e', 'edit') : null);
       items.push({ ...it, el: b });
       kids.push(b);
     }
   }
   if (!items.length) kids.push(h('div.qnone', `Nothing you can open matches “${query}”.`));
-  kids.push(h('div.qfoot', h('span', '↑ ↓ to move · Enter to open · Esc to close'), h('span', 'Only shows what your role can open')));
+  kids.push(h('div.qfoot', h('span', '↑ ↓ to move · Enter to open or edit · Esc to close'), h('span', 'Searches pages, words, people, orders and merch')));
   res.replaceChildren(...kids);
   res.hidden = false;
   q.setAttribute('aria-expanded', 'true');
@@ -267,6 +275,8 @@ function go(i) {
   q.value = '';
   closeSearch();
   q.blur();
+  if (it.edit) return import('./words.js').then((m) => m.wordEditor(it.edit, lastQuery));
+  if (it.replaceAll) return import('./words.js').then((m) => m.replaceAll(it.replaceAll, lastQuery));
   if (location.hash === it.href) route();
   else location.hash = it.href;
 }
@@ -356,11 +366,13 @@ async function boot() {
   const initials = b.email.split('@')[0].split(/[._-]/).map((x) => x[0]).join('').slice(0, 2).toUpperCase();
   const roleName = { creator: 'Creator', admin: 'Admin', shop_manager: 'Shop manager', registration: 'Door scanner' };
   $('#me').replaceChildren(h('span.avatar', { 'aria-hidden': 'true' }, initials), h('div.me-t', h('b', b.email), h('span.mute.xs', b.roles.map((r) => roleName[r] || r).join(', '))), h('a.ico', { href: '/cdn-cgi/access/logout', 'aria-label': 'Sign out', title: 'Sign out' }, svg(ICON.out, 18)));
-  if (b.caps.shop) api('/api/studio/orders?status=proof').then((r) => {
+  if (b.caps.shop && b.config?.settings?.show_orders_menu) api('/api/studio/orders?status=proof').then((r) => {
     S.counts = r.counts;
     drawNav(location.hash.replace(/^#\/?/, '').split(/[/?]/)[0]);
   }).catch(() => {});
   addEventListener('hashchange', route);
+  // The studio opens on Merch for anyone who can edit it.
+  if (!location.hash.replace(/^#\/?/, '') && b.caps.shop) history.replaceState(null, '', '#/drops');
   route();
 }
 addEventListener('unhandledrejection', (e) => e.preventDefault());

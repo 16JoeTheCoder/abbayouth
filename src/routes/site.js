@@ -5,6 +5,8 @@ import { page, safeHref } from '../render.js';
 import { loadDrops } from '../lib/shop.js';
 import { checkAll, normalizeEmail, normalizePhone, DEFAULT_SERVE_FORM } from '../../public/js/shared/form.js';
 import { IMAGE_WIDTHS } from '../defaults.js';
+import { SITE, seoHead, churchLd, eventLd } from '../seo.js';
+import { OWN_PAGES } from './shop.js';
 
 const idr = (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
 const W = (max) => IMAGE_WIDTHS.filter((w) => w <= max);
@@ -87,6 +89,7 @@ export async function homePage(req, env, { cfg, preview = false } = {}) {
     cfg,
     music: 'home',
     frame: preview,
+    seo: seoHead({ ld: [churchLd(cfg, env.SITE_URL || SITE), eventLd(cfg, env.SITE_URL || SITE)] }),
     data: { eventAt: Number(cfg.settings.event_at), mode, hasDrop, sunday: sun },
   });
   const maps = safeHref(cfg.content['ay.sun.maps']) || `https://maps.google.com/?q=${encodeURIComponent(cfg.content['ay.sun.address'].replace(/\n/g, ', '))}`;
@@ -105,11 +108,27 @@ export async function homePage(req, env, { cfg, preview = false } = {}) {
     .transform(res);
 }
 
+// /ditl: the event page, with its Event structured data while the event is still ahead.
+export async function ditlPage(req, env) {
+  const cfg = await config(env);
+  const base = env.SITE_URL || SITE;
+  return page(env, req, '/_pages/home.html', { cfg, music: 'ditl', seo: seoHead({ canonical: base + '/ditl', ld: [eventLd(cfg, base)] }) });
+}
+
 // ---------------------------------------------------------------- sitemap / robots
-export function sitemap(env, req) {
+export async function sitemap(env, req) {
   const base = env.SITE_URL || new URL(req.url).origin;
-  const urls = ['/', '/ditl', '/register', '/shop', '/serve', '/privacy', '/terms'];
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${base}${u}</loc></url>`).join('\n')}\n</urlset>\n`;
+  const day = new Date().toISOString().slice(0, 10);
+  const urls = [['/', 'weekly', '1.0'], ['/shop', 'weekly', '0.8'], ['/ditl', 'weekly', '0.7'], ['/register', 'weekly', '0.6'], ['/serve', 'monthly', '0.6'], ['/privacy', 'yearly', '0.2'], ['/terms', 'yearly', '0.2']];
+  // every visible piece page, so each one can be found on its own
+  try {
+    const drops = await loadDrops(env);
+    for (const d of drops) {
+      if (!['live', 'upcoming', 'soldout'].includes(d.state)) continue;
+      for (const p of d.products) if (p.active && p.slug && (d.slug !== 'tgbtg' || OWN_PAGES.includes(p.slug))) urls.push([`/shop/${d.slug}/${p.slug}`, 'weekly', '0.7']);
+    }
+  } catch { /* the fixed pages still go out */ }
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(([u, f, pr]) => `  <url><loc>${base}${u}</loc><lastmod>${day}</lastmod><changefreq>${f}</changefreq><priority>${pr}</priority></url>`).join('\n')}\n</urlset>\n`;
   return new Response(xml, { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
 }
 export function robots(env, req) {

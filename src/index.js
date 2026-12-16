@@ -11,6 +11,7 @@ import * as site from './routes/site.js';
 import { draftConfig } from './routes/studio-v2.js';
 import { PAGES } from './defaults.js';
 import { scheduled } from './cron.js';
+import { edgeKey, edgeGet, edgePut, edgePurge } from './lib/edge.js';
 
 const TOKEN = '([A-Za-z0-9-]{4,40}\\.[A-Za-z0-9_-]{22})';
 const re = (s) => new RegExp('^' + s + '$');
@@ -70,7 +71,12 @@ async function route(req, env, ctx) {
       if (p === '/api/scan/door' && m === 'POST') return scan.door(req, env, user);
       if (p === '/api/scan/collect/lookup' && m === 'POST') return scan.collectLookup(req, env, user);
       if (p === '/api/scan/collect/mark' && m === 'POST') return scan.collectMark(req, env, user);
-      if (p.startsWith('/api/studio/')) return studio.handle(req, env, ctx, user, p.slice('/api/studio/'.length));
+      if (p.startsWith('/api/studio/')) {
+        const res = await studio.handle(req, env, ctx, user, p.slice('/api/studio/'.length));
+        // any saved change: drop this data centre's cached pages so the change shows at once
+        if (m !== 'GET' && res.status < 400) ctx.waitUntil(edgePurge(env, url.origin));
+        return res;
+      }
     }
     return json({ error: 'not found' }, 404);
   }
@@ -79,7 +85,7 @@ async function route(req, env, ctx) {
 
   // ---- community home + event pages
   if (p === '/') return site.homePage(req, env);
-  if (p === '/ditl') return page(env, req, '/_pages/home.html', { music: 'ditl' });
+  if (p === '/ditl') return site.ditlPage(req, env);
   if (p === '/register') return ev.registerPage(req, env);
   // old addresses: the form lives at /register; the event page at /ditl
   if (p === '/ditl/register') return Response.redirect(new URL('/register' + url.search, req.url).href, 301);
@@ -109,7 +115,7 @@ async function route(req, env, ctx) {
     // A product page for the studio's shop editor, drafts included (iframe; the editor pushes unsaved edits by postMessage).
     const user = await identify(req, env);
     if (!can(user, 'shop')) return page(env, req, '/_pages/no-access.html', { status: 403, data: { email: user?.email || null } });
-    return shop.itemPage(req, env, x[1], x[2], { preview: true });
+    return shop.itemPage(req, env, x[1], x[2], { preview: true, cfg: await draftConfig(env, 'shop') });
   }
   if ((x = R.preview.exec(p))) {
     // Live preview of a page with its unpublished drafts, for the studio Pages editor (iframe).
@@ -148,6 +154,12 @@ async function route(req, env, ctx) {
 export default {
   async fetch(req, env, ctx) {
     try {
+      const key = edgeKey(req, env);
+      if (key) {
+        const hit = await edgeGet(key);
+        if (hit) return hit;
+        return edgePut(key, secure(await route(req, env, ctx)), ctx);
+      }
       const res = await route(req, env, ctx);
       return secure(res);
     } catch (err) {

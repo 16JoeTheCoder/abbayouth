@@ -331,3 +331,14 @@ Run in Windows PowerShell (or any terminal) in the repo folder, after pulling th
 3. `npx wrangler deploy`.
 4. Smoke test: `/`, `/shop`, `/shop/tgbtg/tee`, `raglan-tee`, `button-up`, `longsleeve`, `jorts`, `cap`, and `/shop/tgbtg/black-tee` (should redirect to `tee`).
 5. Optional: Studio › Settings › manager WhatsApp number (shows a "message the merch team" button on /shop). Stock counts in Studio › Drops & stock › the drop are for the booth count only while online orders are off.
+
+## 19. PR 7: speed, Merch admin, SEO (Dec 2026)
+
+Run in Windows PowerShell in the repo folder, after merging.
+
+1. `git pull`, `npm ci`, `npm test`, `npm run budget`.
+2. `npx wrangler d1 migrations apply ditl --remote`. This applies **0006** (`variants.in_stock`, every colour and size starts in stock). Safe to run twice.
+3. `npx wrangler deploy`.
+4. Smoke test: `/`, `/shop`, `/shop/tgbtg/tee`, `/ditl`, `/sitemap.xml`, and Studio: Merch opens on drop cards; Ctrl+K "order in person" lists words to edit.
+5. Settings › Shop holds the three switches (Count stock, Online orders, Show orders and sales in the menu). Leave them off for in-person sales.
+6. Search: add the site to Google Search Console and submit `/sitemap.xml`; claim the Google Business Profile for the church with the same name and address; import into Bing Webmaster Tools.

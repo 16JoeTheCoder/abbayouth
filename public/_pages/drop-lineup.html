@@ -9,6 +9,7 @@
 <link rel="preload" href="/fonts/helvetica-world-bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/archivo-expanded-900.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/shop.css">
+<link rel="stylesheet" href="/css/foot.css">
 <script type="application/json" id="page-data"></script>
 <script src="/vendor/gsap.min.js" defer></script>
 <script type="module" src="/js/drop-lineup.js"></script>
@@ -17,7 +18,7 @@
 <body>
 <header class="sh"><a class="brand" href="/" aria-label="AbbaYouth XYZ home"><img src="/assets/brand/ay-logo-128.webp" alt="" width="40" height="40"><span>abbayouth xyz</span></a><nav aria-label="site"><a class="bag" href="/shop/bag" aria-label="bag" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 8h14l-1 13H6L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span data-bag-count>0</span></a><a class="nv" href="/shop">merch</a><a class="nv reg" href="/register">register</a></nav></header>
 <main class="pm" id="drop"><section class="view studio" id="view" aria-label="product view"><div class="rail" id="rail" aria-hidden="true"></div><div class="burst" id="burst" aria-hidden="true" style="left:30%;top:14%;width:40%;height:70%;opacity:.25"></div><div class="lineup" id="lineup"></div><div class="fade" aria-hidden="true"></div><div class="cap" id="cap" aria-live="polite"></div><div class="ctrl"><button class="icon" type="button" id="prev" aria-label="previous"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><button class="icon" type="button" id="next" aria-label="next"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div></section><aside class="panel" id="panel" aria-label="product details"></aside></main>
-<footer class="sf"><span data-c="shop.footer">abbayouth xyz · funds go to mission trips</span><span><a href="/shop/find">find my order</a> · <a href="/ditl">dwell in the light</a></span></footer>
+<footer data-foot aria-label="Footer"></footer>
 <template id="copy"><span data-k="pickup" data-c="shop.pickup"></span><span data-k="payment" data-c="shop.payment"></span><span data-k="empty" data-c="shop.empty"></span><span data-k="checkoutNote" data-c="shop.checkout.note"></span><span data-k="howto" data-c="shop.pay.howto"></span><span data-k="ticketNote" data-c="shop.ticket.note"></span><span data-k="findBody" data-c="shop.find.body"></span></template>
 </body>
 </html>
