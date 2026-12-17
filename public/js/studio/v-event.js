@@ -76,6 +76,7 @@ export async function regView(v, [id]) {
   const search = h('input', { type: 'search', placeholder: 'Name, school, email or number', 'aria-label': 'Search registrations' });
   search.addEventListener('input', () => { q = search.value.trim().toLowerCase(); page = 0; draw(); });
   const bulkBtn = S.boot.caps.bulk ? h('button.btn.pri', { type: 'button', onclick: () => bulkDialog(cur, () => regView(v, [])) }, 'Bulk Add') : null;
+  const portalsBtn = (S.boot.caps.bulk || S.boot.caps.attendees) ? h('button.btn', { type: 'button', onclick: () => portalsDialog() }, 'QR Portals') : null;
   const exp = h('button.btn', { type: 'button' }, 'Export CSV');
   exp.onclick = () => {
     const rows = visibleRows();
@@ -84,7 +85,7 @@ export async function regView(v, [id]) {
     toast(`Downloaded ${rows.length} rows`);
   };
   v.replaceChildren(h('div.page',
-    h('div.page-hd', h('h1', 'Registrations'), chip, h('div.acts', bulkBtn, exp, S.boot.caps.door ? h('a.btn', { href: '#/door' }, svg(ICON.scan, 16), 'Door scanner') : null)),
+    h('div.page-hd', h('h1', 'Registrations'), chip, h('div.acts', bulkBtn, portalsBtn, exp, S.boot.caps.door ? h('a.btn', { href: '#/door' }, svg(ICON.scan, 16), 'Door scanner') : null)),
     tabsEvent('reg'),
     h('div.panel.cards', { style: { overflow: 'hidden' } },
       h('div.row', { style: { padding: '10px 12px' } }, h('div', { style: { flex: '1 1 260px' } }, search)),
@@ -143,6 +144,7 @@ function bulkDialog(cur, after) {
   const multi = q8.type === 'multi';
   const emptyChoice = () => (multi ? [] : '');
   const state = {
+    label: '',
     email: S.boot?.email || '',
     rows: [{ name: '', value: emptyChoice() }],
     step: 1,
@@ -176,6 +178,8 @@ function bulkDialog(cur, after) {
   }
 
   function drawStep1(message = '') {
+    const labelInput = h('input', { type: 'text', maxlength: 120, value: state.label, placeholder: 'e.g. Pluit Cell Group / SMA 12 Youth' });
+    labelInput.addEventListener('input', () => { state.label = labelInput.value; });
     const emailInput = h('input', { type: 'email', maxlength: 160, value: state.email, placeholder: 'name@email.com', required: true });
     emailInput.addEventListener('input', () => { state.email = emailInput.value; });
     const pasteArea = h('textarea', { rows: 3, placeholder: 'Paste names, one per line…', 'aria-label': 'Paste attendee names' });
@@ -231,8 +235,9 @@ function bulkDialog(cur, after) {
     drawRows();
     body.replaceChildren(
       h('h2', 'Bulk Add Attendees'),
-      h('p.mute.small', 'Register people without email or smartphone. Everyone in this batch shares one delivery email; each person still gets their own pass, code and QR. Only name, community answer and delivery email are needed.'),
-      field('Shared delivery email (required)', emailInput, 'One bundled email with every pass will be sent here.'),
+      h('p.mute.small', 'Register people without email or smartphone. Generates one phone-first QR Portal link (/b/...) and emails it to the shared delivery email.'),
+      field('Batch label (optional)', labelInput, 'Shown at the top of the shareable QR Portal.'),
+      field('Shared delivery email (required)', emailInput, 'One clean email with the QR Portal link and attendee list will be sent here.'),
       h('div.panel', { style: { padding: '12px', display: 'flex', flexDirection: 'column', gap: '10px' } },
         h('div.row', { style: { alignItems: 'flex-end', gap: '8px', flexWrap: 'wrap' } },
           h('label.f', { style: { flex: '1 1 260px', margin: 0 } }, h('span', 'Quick add: paste names, one per line'), pasteArea),
@@ -259,16 +264,16 @@ function bulkDialog(cur, after) {
     confirm.onclick = () => act(confirm, async () => {
       const res = await api('/api/studio/attendees/bulk', {
         method: 'POST',
-        body: { sharedEmail: state.email.trim(), attendees: state.rows.map((r) => ({ name: r.name.trim(), community: r.value })) },
+        body: { label: state.label.trim() || undefined, sharedEmail: state.email.trim(), attendees: state.rows.map((r) => ({ name: r.name.trim(), community: r.value })) },
       });
-      dialog.close();
-      await after();
+      drawStep3(res);
       return res;
     }, `Registered ${n} attendees`).catch(() => {});
     body.replaceChildren(
       h('h2', 'Confirm Bulk Registration'),
       h('p.mute.small', 'Nothing has been saved or emailed yet. Check the details below before confirming.'),
       h('div.panel', { style: { padding: '12px', display: 'flex', flexDirection: 'column', gap: '4px' } },
+        state.label.trim() ? h('div', h('b', 'Batch label: '), state.label.trim()) : null,
         h('div', h('b', 'Total attendees: '), String(n)),
         h('div', h('b', 'Shared delivery email: '), state.email.trim())),
       h('table', { style: { width: '100%', borderCollapse: 'collapse' } },
@@ -277,9 +282,76 @@ function bulkDialog(cur, after) {
       h('div.row', { style: { justifyContent: 'flex-end', gap: '8px', marginTop: '12px' } }, back, confirm));
   }
 
+  function drawStep3(res) {
+    const urlInput = h('input', { type: 'text', readonly: true, value: res.portalUrl || '', onclick: (e) => e.currentTarget.select() });
+    const copyBtn = h('button.btn.pri', {
+      type: 'button',
+      onclick: async () => {
+        try {
+          await navigator.clipboard.writeText(res.portalUrl);
+          toast('Copied QR Portal link');
+        } catch {
+          urlInput.select();
+        }
+      },
+    }, 'Copy Portal Link');
+    const doneBtn = h('button.btn', {
+      type: 'button',
+      onclick: async () => {
+        dialog.close();
+        await after();
+      },
+    }, 'Done');
+    body.replaceChildren(
+      h('h2', `QR Portal Ready (${res.count} passes)`),
+      h('p.mute.small', 'Share this link in WhatsApp or open it now. Because you are signed into Admin, you will see Admin Mode edit & .zip download tools automatically.'),
+      field('Shareable QR Portal Link', urlInput),
+      h('div.row', { style: { justifyContent: 'flex-end', gap: '8px', marginTop: '12px', flexWrap: 'wrap' } },
+        h('a.btn', { href: res.portalUrl, target: '_blank', rel: 'noopener' }, 'Open QR Portal ↗'),
+        copyBtn,
+        doneBtn));
+  }
+
   document.body.append(dialog);
   dialog.showModal();
   drawStep1();
+}
+
+async function portalsDialog() {
+  const body = h('div.col', h('h2', 'QR Portals'), h('p.mute.small', 'Loading past bulk QR portals…'));
+  const dialog = h('dialog', { 'aria-label': 'QR Portals', style: { maxWidth: '680px', width: 'calc(100vw - 32px)' } }, body);
+  dialog.addEventListener('close', () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+  try {
+    const r = await api('/api/studio/attendees/batches');
+    const list = r.batches || [];
+    const rows = list.length
+      ? list.map((b) => h('div.row', { style: { justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '10px 12px', border: '1px solid var(--line, #ddd)', borderRadius: '8px', flexWrap: 'wrap' } },
+          h('div', { style: { minWidth: 0, flex: '1 1 220px' } },
+            h('div.bold', b.label || `Batch ${b.id}`, b.revoked ? h('span.chip.warn', { style: { marginLeft: '8px' } }, 'Revoked') : null),
+            h('div.mute.xs', `${b.count} pass${b.count === 1 ? '' : 'es'} · ${fmtTime(b.created_at)}${b.created_by ? ' · ' + b.created_by : ''}`)),
+          h('div.row', { style: { gap: '6px' } },
+            h('button.btn.sm', {
+              type: 'button',
+              onclick: async () => {
+                try {
+                  await navigator.clipboard.writeText(b.portalUrl);
+                  toast('Copied portal link');
+                } catch {
+                  prompt('Copy portal link:', b.portalUrl);
+                }
+              },
+            }, 'Copy link'),
+            h('a.btn.sm.pri', { href: b.portalUrl, target: '_blank', rel: 'noopener' }, 'Open ↗'))))
+      : [h('div.empty', 'No bulk QR portals yet. Use Bulk Add to generate one.')];
+    body.replaceChildren(
+      h('div.row', { style: { justifyContent: 'space-between', alignItems: 'center' } }, h('h2', 'QR Portals'), h('button.btn.sm', { type: 'button', onclick: () => dialog.close() }, 'Close')),
+      h('p.mute.small', 'Reopen or copy any past bulk registration QR portal link. Opening while signed in unlocks Admin Mode automatically.'),
+      h('div.col', { style: { gap: '8px', maxHeight: '55vh', overflow: 'auto' } }, rows));
+  } catch (err) {
+    body.replaceChildren(h('h2', 'QR Portals'), h('p', err.message), h('button.btn', { type: 'button', onclick: () => dialog.close() }, 'Close'));
+  }
 }
 
 async function serveView(v) {

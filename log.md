@@ -35,12 +35,12 @@ Scripture override active: **ESV** (English Standard Version) for all 6 `/abovea
 ---
 
 ## Phase 3 — Instant Phone-First QR Portal (`/b/<token>`) + Shared Cloudflare Access Admin Editing
-- [ ] Shared Cloudflare Access cookie auth in `src/lib/auth.js` (`Cf-Access-Jwt-Assertion` → `CF_Authorization` cookie fallback)
-- [ ] Schema `migrations/0007_bulk_qr_batches.sql`, hyphen-only `batchId` token safety, updated `bulkAdd()` & `bulkPassEmail()`
-- [ ] Phone-first QR portal (`public/_pages/batch.html`, `public/css/batch.css`, `public/js/batch.js`, `src/routes/batch.js`) with sticky search, 1-tap `<canvas>` Save QR Image, privacy hygiene, Admin Mode bar, pure-JS `.zip` export, CRUD + revoke endpoints, Studio UI updates in `v-event.js`
-- [ ] **GATE:** `test/batch-portal.test.js` passes (token regex, privacy, 401/403 unauth, `CF_Authorization` cookie admin CRUD + revoke)
-- [ ] **GATE:** `npm test` passes 100%
-- [ ] Atomic git commit
+- [x] Shared Cloudflare Access cookie auth in `src/lib/auth.js` (`Cf-Access-Jwt-Assertion` → `CF_Authorization` cookie fallback with `decodeURIComponent` + RS256 JWKS verification)
+- [x] Schema `migrations/0007_bulk_qr_batches.sql`, hyphen-only `b-${randomId(10)}` token safety, updated `bulkAdd()` (returning `batchId`, `portalUrl`, `GET /api/studio/attendees/batches`) & clean single-link `bulkPassEmail()` (zero PNG attachments)
+- [x] Phone-first QR portal (`public/_pages/batch.html`, `public/css/batch.css`, `public/js/batch.js`, `src/routes/batch.js`) with sticky search, 1-tap 1080×1440 branded `<canvas>` Save QR Image, strict PII hygiene, Admin Mode bar, pure-JS uncompressed `.zip` export, CRUD + revoke endpoints, Studio UI updates in `v-event.js` (batch label + portal result dialog + QR Portals drawer)
+- [x] **GATE:** `test/batch-portal.test.js` passes (TOKEN regex, zero PII leak, 401 unauth / 403 non-bulk, real RS256 `CF_Authorization` cookie admin CRUD & revoke)
+- [x] **GATE:** `npm test` — 63 pass, 0 fail (297ms)
+- [x] Atomic git commit
 
 ---
 

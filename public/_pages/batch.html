@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>QR Pass Portal · AbbaYouth XYZ</title>
+<meta name="description" content="Find your name and save your AbbaYouth XYZ QR pass in one tap.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0E0C0B">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+<link rel="preload" href="/fonts/archivo-900w.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/helvetica-world-bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/batch.css">
+<script type="application/json" id="page-data"></script>
+<script type="module" src="/js/batch.js"></script>
+</head>
+<body>
+<div class="adm-bar" id="adm-bar" hidden>
+  <div class="adm-bar-in">
+    <div class="adm-who">
+      <span class="adm-dot" aria-hidden="true"></span>
+      <span>Admin Mode · <strong id="adm-email"></strong></span>
+      <span class="adm-rev-pill" id="adm-rev-pill" hidden>Revoked</span>
+    </div>
+    <div class="adm-acts">
+      <button type="button" class="abtn" id="btn-copy-link">Copy Portal Link</button>
+      <button type="button" class="abtn pri" id="btn-add-member">+ Add Member</button>
+      <button type="button" class="abtn" id="btn-zip">Download All QRs (.zip)</button>
+      <button type="button" class="abtn warn" id="btn-revoke">Revoke Link</button>
+    </div>
+  </div>
+</div>
+
+<header class="bh">
+  <div class="bh-in">
+    <a class="bh-brand" href="/" aria-label="AbbaYouth XYZ home">
+      <img src="/assets/brand/ay-logo-128.webp" alt="" width="40" height="40">
+      <div>
+        <span class="bh-kicker" id="ev-meta">abbayouth xyz</span>
+        <h1 class="bh-title" id="batch-title">QR Pass Portal</h1>
+      </div>
+    </a>
+    <span class="bh-count num" id="batch-count">0 passes</span>
+  </div>
+</header>
+
+<div class="search-wrap" id="search-wrap">
+  <div class="search-in">
+    <label class="sr" for="q">Search by name or 5-digit code</label>
+    <svg class="s-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+    <input id="q" type="search" inputmode="search" autocomplete="off" spellcheck="false" placeholder="Search your name or code…">
+    <button type="button" class="s-clear" id="q-clear" aria-label="Clear search" hidden>×</button>
+  </div>
+  <p class="s-meta num" id="q-meta" aria-live="polite"></p>
+</div>
+
+<main class="bm" id="main">
+  <section class="revoked" id="revoked-box" hidden>
+    <h2>This QR portal link has been revoked</h2>
+    <p>Ask your youth leader or AbbaYouth XYZ admin for an updated pass link.</p>
+    <a class="btn-save" href="/lost">Find my pass instead →</a>
+  </section>
+
+  <div class="grid" id="grid" aria-live="polite"></div>
+  <p class="empty" id="empty" hidden>No matching name found. Check the spelling or clear the search.</p>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<dialog class="dlg" id="member-dlg" aria-labelledby="dlg-title">
+  <form id="member-form" method="dialog">
+    <h2 id="dlg-title">Add Member</h2>
+    <label class="fld">
+      <span>Full Name</span>
+      <input id="f-name" type="text" maxlength="120" required autocomplete="off" placeholder="e.g. Joshua Pratama">
+    </label>
+    <div class="fld" id="f-comm-wrap" hidden>
+      <span id="f-comm-label">Community</span>
+      <div id="f-comm-slot"></div>
+    </div>
+    <p class="dlg-err" id="dlg-err" role="alert" hidden></p>
+    <div class="dlg-acts">
+      <button type="button" class="abtn" id="dlg-cancel">Cancel</button>
+      <button type="submit" class="abtn pri" id="dlg-submit">Save</button>
+    </div>
+  </form>
+</dialog>
+</body>
+</html>

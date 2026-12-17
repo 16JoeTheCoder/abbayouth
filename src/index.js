@@ -6,6 +6,7 @@ import * as ev from './routes/event.js';
 import * as shop from './routes/shop.js';
 import * as scan from './routes/scan.js';
 import * as studio from './routes/studio.js';
+import * as batch from './routes/batch.js';
 import { serveImage, serveProof } from './routes/media.js';
 import * as site from './routes/site.js';
 import { draftConfig } from './routes/studio-v2.js';
@@ -17,6 +18,11 @@ const TOKEN = '([A-Za-z0-9-]{4,40}\\.[A-Za-z0-9_-]{22})';
 const re = (s) => new RegExp('^' + s + '$');
 const R = {
   pass: re(`/p/${TOKEN}`),
+  batchPage: re(`/b/${TOKEN}`),
+  batchApi: re(`/api/batch/${TOKEN}`),
+  batchMembers: re(`/api/batch/${TOKEN}/members`),
+  batchMember: re(`/api/batch/${TOKEN}/members/([A-Za-z0-9-]{4,30})`),
+  batchRevoke: re(`/api/batch/${TOKEN}/revoke`),
   ticket: re(`/o/${TOKEN}`),
   qr: re(`/qr/(p|o)/${TOKEN}\\.png`),
   img: re('/img/([a-z0-9-]{4,40})/(\\d{3,4})\\.webp'),
@@ -62,6 +68,11 @@ async function route(req, env, ctx) {
     if (p === '/api/shop/find' && m === 'POST') return shop.find(req, env, ctx);
     if ((x = R.proofApi.exec(p)) && m === 'POST') return shop.uploadProof(req, env, ctx, x[1]);
     if ((x = R.orderApi.exec(p)) && m === 'GET') return shop.orderStatus(req, env, x[1]);
+    if ((x = R.batchApi.exec(p)) && m === 'GET') return batch.getBatch(req, env, x[1]);
+    if ((x = R.batchMembers.exec(p)) && m === 'POST') return batch.addMember(req, env, x[1]);
+    if ((x = R.batchMember.exec(p)) && m === 'PUT') return batch.updateMember(req, env, x[1], x[2]);
+    if ((x = R.batchMember.exec(p)) && m === 'DELETE') return batch.deleteMember(req, env, x[1], x[2]);
+    if ((x = R.batchRevoke.exec(p)) && m === 'POST') return batch.toggleRevoke(req, env, x[1]);
 
     if (p.startsWith('/api/scan/') || p.startsWith('/api/studio/') || p.startsWith('/api/admin/')) {
       const user = await identify(req, env);
@@ -99,6 +110,7 @@ async function route(req, env, ctx) {
   if ((x = R.music.exec(p))) return site.serveMusic(req, env, x[1]);
   if (p === '/lost') return ev.lostPage(req, env);
   if ((x = R.pass.exec(p))) return ev.passPage(req, env, x[1]);
+  if ((x = R.batchPage.exec(p))) return batch.portalPage(req, env, x[1]);
   if ((x = R.ticket.exec(p))) return shop.ticketPage(req, env, x[1]);
 
   // ---- aboveall pages (301 redirect legacy /shop & /shop/* preserving subpath and query)

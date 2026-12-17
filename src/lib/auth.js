@@ -61,8 +61,27 @@ function devEmail(req, env) {
   return (req.headers.get('X-Dev-Email') || env.DEV_AUTH_EMAIL).toLowerCase();
 }
 
+function accessCookie(req) {
+  const raw = req.headers.get('Cookie') || '';
+  const m = /(?:^|;\s*)CF_Authorization=([^;]+)/.exec(raw);
+  if (!m) return null;
+  try {
+    return decodeURIComponent(m[1].trim());
+  } catch {
+    return m[1].trim();
+  }
+}
+
 export async function identify(req, env) {
-  const email = devEmail(req, env) || (await verifyAccessJwt(req.headers.get('Cf-Access-Jwt-Assertion'), env).catch(() => null));
+  let email = devEmail(req, env);
+  if (!email) {
+    const hdr = req.headers.get('Cf-Access-Jwt-Assertion');
+    if (hdr) email = await verifyAccessJwt(hdr, env).catch(() => null);
+  }
+  if (!email) {
+    const ck = accessCookie(req);
+    if (ck) email = await verifyAccessJwt(ck, env).catch(() => null);
+  }
   if (!email) return null;
   const { results } = await env.DB.prepare('SELECT role FROM roles WHERE email = ?').bind(email).all();
   const roles = new Set(results.map((r) => r.role));

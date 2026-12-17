@@ -182,6 +182,26 @@ async function attendees(req, env, user, seg, ctx) {
     need(user, 'bulk');
     return bulkAdd(req, env, ctx, user);
   }
+  if (id === 'batches' && m === 'GET') {
+    const { results } = await env.DB.prepare(
+      'SELECT b.id, b.label, b.created_by, b.created_at, b.revoked_at, COUNT(r.id) AS count FROM bulk_batches b LEFT JOIN registrations r ON r.batch_id = b.id GROUP BY b.id ORDER BY b.created_at DESC LIMIT 60',
+    ).all();
+    const origin = env.SITE_URL || new URL(req.url).origin;
+    const batches = [];
+    for (const row of results || []) {
+      const token = await signToken(env.PASS_SECRET, 'b', row.id);
+      batches.push({
+        id: row.id,
+        label: row.label || '',
+        created_by: row.created_by || '',
+        created_at: row.created_at,
+        revoked: !!row.revoked_at,
+        count: Number(row.count) || 0,
+        portalUrl: `${origin}/b/${token}`,
+      });
+    }
+    return json({ batches });
+  }
   if (!id && m === 'GET') {
     const { results } = await env.DB.prepare('SELECT id, code, name, email, whatsapp, answers, form_version, registered_at, checked_in_at FROM registrations ORDER BY registered_at DESC').all();
     const versions = await formVersions(env);
@@ -293,16 +313,26 @@ async function bulkAdd(req, env, ctx, user) {
     row.code = code;
   }
   const now = Date.now();
-  await env.DB.batch(rows.map((row) => env.DB.prepare(
-    'INSERT INTO registrations (id, code, name, email, whatsapp, answers, form_version, registered_at, source, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-  ).bind(row.id, row.code, row.name, sharedEmail, null, JSON.stringify(row.answers), form.id, now, 'admin_bulk', user.email)));
+  // Hyphen-only batch id so signed token always matches TOKEN regex ([A-Za-z0-9-]{4,40})
+  const batchId = 'b-' + randomId(10);
+  const label = str(b.label, 120) || null;
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO bulk_batches (id, label, shared_email, created_by, created_at) VALUES (?, ?, ?, ?, ?)')
+      .bind(batchId, label, sharedEmail, user.email, now),
+    ...rows.map((row) => env.DB.prepare(
+      'INSERT INTO registrations (id, code, name, email, whatsapp, answers, form_version, registered_at, source, created_by, batch_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    ).bind(row.id, row.code, row.name, sharedEmail, null, JSON.stringify(row.answers), form.id, now, 'admin_bulk', user.email, batchId)),
+  ]);
 
   const cfg = await config(env);
   const passes = [];
   for (const row of rows) passes.push({ name: row.name, code: row.code, token: await signToken(env.PASS_SECRET, 'p', row.id) });
-  ctx.waitUntil(bulkPassEmail(env, cfg, sharedEmail, passes).catch((e) => console.error('bulk pass email', e?.message)));
-  await audit(env, user.email, 'attendees.bulk_add', null, { count: rows.length, email: sharedEmail, ids: rows.map((r) => r.id) });
-  return json({ ok: true, count: rows.length, attendees: rows.map((r) => ({ id: r.id, code: r.code, name: r.name })) });
+  const batchToken = await signToken(env.PASS_SECRET, 'b', batchId);
+  const origin = env.SITE_URL || new URL(req.url).origin;
+  const portalUrl = `${origin}/b/${batchToken}`;
+  ctx.waitUntil(bulkPassEmail(env, cfg, sharedEmail, { label, portalUrl, regs: passes }).catch((e) => console.error('bulk pass email', e?.message)));
+  await audit(env, user.email, 'attendees.bulk_add', batchId, { count: rows.length, label, email: sharedEmail, ids: rows.map((r) => r.id) });
+  return json({ ok: true, count: rows.length, batchId, label, portalUrl, attendees: rows.map((r) => ({ id: r.id, code: r.code, name: r.name })) });
 }
 
 async function purge(req, env, user) {
