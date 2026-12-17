@@ -2,6 +2,8 @@
 // - Instant search by name / code / community
 // - 1-tap high-res branded <canvas> QR card save (or native Web Share on mobile)
 // - Auto-enabled Admin Mode (Cloudflare Access header/cookie): add/rename/delete members, revoke, pure-JS .zip export
+import { bootMotion } from './motion-boot.js';
+
 const $ = (s) => document.querySelector(s);
 const D = JSON.parse($('#page-data')?.textContent || '{}');
 
@@ -78,14 +80,14 @@ async function renderCardBlob(member) {
   x.font = '900 54px "ArchivoV", "Helvetica World", sans-serif';
   x.fillText(String(ev.name || 'dwell in the light').toLowerCase(), 224, 202);
 
-  // Crisp white QR frame
+  // Crisp yellow-framed QR matching the generated /qr/p/*.png palette seamlessly
   const qrBox = 660;
   const qrX = (W - qrBox) / 2;
   const qrY = 264;
-  x.fillStyle = '#FFFFFF';
+  x.fillStyle = '#FFFC00';
   x.fillRect(qrX, qrY, qrBox, qrBox);
   x.imageSmoothingEnabled = false;
-  x.drawImage(qrImg, qrX + 36, qrY + 36, qrBox - 72, qrBox - 72);
+  x.drawImage(qrImg, qrX + 24, qrY + 24, qrBox - 48, qrBox - 48);
   x.imageSmoothingEnabled = true;
 
   // Member name (auto-fit width)
@@ -505,3 +507,12 @@ qClear?.addEventListener('click', () => {
 
 drawHeader();
 drawList();
+
+// Universal GSAP + Lenis smooth scrolling on QR Portal
+bootMotion().then(({ gsap, rm }) => {
+  if (!gsap || rm) return;
+  const cards = [...document.querySelectorAll('.card')];
+  if (cards.length) {
+    gsap.fromTo(cards, { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.55, ease: 'expo.out', stagger: { each: 0.04, max: 0.4 } });
+  }
+});

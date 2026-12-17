@@ -46,6 +46,7 @@ export function edgePut(key, res, ctx) {
 
 // Drops this data centre's copies of every public page (called after any studio change).
 export async function edgePurge(env, origin) {
+  if (typeof caches === 'undefined' || !caches?.default) return;
   const paths = ['/', '/ditl', '/serve', '/privacy', '/terms', '/aboveall'];
   try {
     const { results } = await env.DB.prepare('SELECT d.slug AS d, p.slug AS p FROM products p JOIN drops d ON d.id = p.drop_id WHERE p.slug IS NOT NULL').all();

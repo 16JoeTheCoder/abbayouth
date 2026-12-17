@@ -72,7 +72,7 @@ button,input,select{font:inherit;color:inherit}
 .tag{font:700 11px/1 var(--fb);letter-spacing:.06em;text-transform:uppercase;padding:4px 8px;border:1px solid var(--line);color:var(--mute)}
 .tag.in{border-color:rgba(54,211,124,.45);color:var(--ok)}
 .card-code{font:700 14px/1 var(--fb);letter-spacing:.14em;color:var(--signal);padding:6px 10px;border:1px solid var(--line);background:var(--bg);flex:none}
-.qr-box{background:#fff;padding:14px;display:flex;align-items:center;justify-content:center;aspect-ratio:1;width:100%;max-width:260px;margin:0 auto}
+.qr-box{background:var(--signal);border:1px solid var(--line);padding:10px;display:flex;align-items:center;justify-content:center;aspect-ratio:1;width:100%;max-width:260px;margin:0 auto}
 .qr-box img{width:100%;height:100%;display:block;image-rendering:pixelated}
 .card-foot{display:flex;flex-direction:column;gap:8px;margin-top:auto}
 .btn-save{width:100%;min-height:48px;padding:0 16px;background:var(--signal);color:#000;border:0;font:700 15px/1 var(--fb);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;transition:background-color .2s linear}

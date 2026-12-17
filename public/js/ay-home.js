@@ -80,31 +80,44 @@ addEventListener('storage',e=>{if(e.key==='ditl.bag')cartSync()});addEventListen
 if(!(window.CSS&&CSS.supports('animation-timeline: scroll()'))){const bar=$('.bar');let q=0;addEventListener('scroll',()=>{if(q)return;q=requestAnimationFrame(()=>{q=0;const m=root.scrollHeight-innerHeight;bar.style.transform=`scaleX(${m>0?scrollY/m:0})`})},{passive:true})}
 
 if(!DESK){
-  /* phone (and reduced motion): native scroll, nothing pinned, tap a team to switch */
+  /* phone (or reduced motion): tap teams, horizontal drop rail + universal GSAP & Lenis smooth scroll */
   $$('#teams button').forEach((b,i)=>b.addEventListener('click',()=>setTeam(i)));
-  for(const a of $$('a[href^="#"]'))a.addEventListener('click',e=>{const t=$(a.getAttribute('href'));if(!t)return;e.preventDefault();t.scrollIntoView({behavior:reduce?'auto':'smooth'})});
-  /* the drop rail: swipe sideways, the counter follows the card in front */
   const rail=$('#drop .rail'),cards=$$('#track .card:not(.end)'),dBar=$('#dBar');let di=0,rq=0;
   const swap=(el,txt)=>{el.classList.add('out');el.textContent=txt;requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.remove('out')))};
   rail.addEventListener('scroll',()=>{if(rq)return;rq=requestAnimationFrame(()=>{rq=0;const max=rail.scrollWidth-rail.clientWidth;dBar.style.transform=`scaleX(${max>0?rail.scrollLeft/max:0})`;
     const x=rail.scrollLeft+rail.clientWidth*.3;let i=0;cards.forEach((c,k)=>{if(c.offsetLeft-cards[0].offsetLeft<=x)i=k});
     if(i!==di){di=i;cards.forEach((c,k)=>c.classList.toggle('on',k===i));swap($('#dN'),pad(i+1));swap($('#dName'),ITEMS[i])}})},{passive:true});
-  /* reduced motion on a big screen: let the flow sections grow instead of clipping */
-  if(reduce&&innerWidth>760)['#serve','#drop','#sun'].forEach(id=>{const s=$(id);s.style.height='auto';s.style.minHeight='100vh'});
+  if(reduce){
+    for(const a of $$('a[href^="#"]'))a.addEventListener('click',e=>{const t=$(a.getAttribute('href'));if(!t)return;e.preventDefault();t.scrollIntoView({behavior:'auto'})});
+    if(innerWidth>760)['#serve','#drop','#sun'].forEach(id=>{const s=$(id);s.style.height='auto';s.style.minHeight='100vh'});
+    return;
+  }
+  const loadM=src=>new Promise((ok,no)=>{const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});
+  loadM('/vendor/gsap.min.js').then(()=>loadM('/vendor/ScrollTrigger.min.js')).then(()=>loadM('/vendor/lenis.min.js').catch(()=>null)).then(()=>{
+    if(!window.gsap||!window.ScrollTrigger)return;
+    gsap.registerPlugin(ScrollTrigger);
+    ScrollTrigger.config({ignoreMobileResize:true});
+    const lenis=window.Lenis?new Lenis({lerp:.11,smoothWheel:true,syncTouch:true}):null;
+    if(lenis){window.__ayLenis=lenis;lenis.on('scroll',ScrollTrigger.update);gsap.ticker.add(t=>lenis.raf(t*1000));gsap.ticker.lagSmoothing(0)}
+    for(const a of $$('a[href^="#"]'))a.addEventListener('click',e=>{const t=$(a.getAttribute('href'));if(!t)return;e.preventDefault();lenis?lenis.scrollTo(t,{duration:1.15}):t.scrollIntoView({behavior:'smooth'})});
+    gsap.utils.toArray('main section h2, #fin .wm').forEach(el=>gsap.from(el,{y:28,opacity:0,duration:.75,ease:'expo.out',scrollTrigger:{trigger:el,start:'top 88%',once:true}}));
+    gsap.utils.toArray('#track .card').forEach((c,i)=>gsap.from(c,{y:20,opacity:0,duration:.6,delay:Math.min(i*.05,.25),ease:'expo.out',scrollTrigger:{trigger:'#drop',start:'top 82%',once:true}}));
+    ScrollTrigger.refresh();
+  }).catch(()=>{});
   return;
 }
 
-/* laptop/desktop: fetch the motion engine after first paint, then build the show. If it never arrives the page simply stays as it is. */
+/* laptop/desktop: fetch the motion engine after first paint, then build the show. */
 const load=src=>new Promise((ok,no)=>{const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});
 const fine=matchMedia('(pointer:fine)').matches;
-load('/vendor/gsap.min.js').then(()=>load('/vendor/ScrollTrigger.min.js')).then(()=>fine?load('/vendor/lenis.min.js').catch(()=>null):null).then(show).catch(()=>{});
+load('/vendor/gsap.min.js').then(()=>load('/vendor/ScrollTrigger.min.js')).then(()=>load('/vendor/lenis.min.js').catch(()=>null)).then(show).catch(()=>{});
 
 function show(){
 root.classList.add('gs');
 gsap.registerPlugin(ScrollTrigger);
 ScrollTrigger.config({ignoreMobileResize:true});
-const lenis=(window.Lenis&&fine)?new Lenis({lerp:.11}):null;
-if(lenis){lenis.on('scroll',ScrollTrigger.update);gsap.ticker.add(t=>lenis.raf(t*1000));gsap.ticker.lagSmoothing(0)}
+const lenis=window.Lenis?new Lenis({lerp:.11,smoothWheel:true,syncTouch:true}):null;
+if(lenis){window.__ayLenis=lenis;lenis.on('scroll',ScrollTrigger.update);gsap.ticker.add(t=>lenis.raf(t*1000));gsap.ticker.lagSmoothing(0)}
 for(const a of $$('a[href^="#"]'))a.addEventListener('click',e=>{const t=$(a.getAttribute('href'));if(!t)return;e.preventDefault();lenis?lenis.scrollTo(t,{duration:1.4}):t.scrollIntoView({behavior:'smooth'})});
 
 const chars=$$('#hero .ht .c');

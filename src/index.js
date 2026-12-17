@@ -7,6 +7,7 @@ import * as shop from './routes/shop.js';
 import * as scan from './routes/scan.js';
 import * as studio from './routes/studio.js';
 import * as batch from './routes/batch.js';
+import { handleMcp } from './routes/mcp.js';
 import { serveImage, serveProof } from './routes/media.js';
 import * as site from './routes/site.js';
 import { draftConfig } from './routes/studio-v2.js';
@@ -48,6 +49,7 @@ async function route(req, env, ctx) {
     return Response.redirect(url.toString(), 301);
   }
   if (p.length > 1 && p.endsWith('/')) p = p.slice(0, -1);
+  if (p === '/api/mcp') return handleMcp(req, env, ctx);
   if (p.startsWith('/_pages')) return new Response('not found', { status: 404 });
   if (m !== 'GET' && m !== 'HEAD' && !sameOrigin(req)) return json({ error: 'cross-site request blocked' }, 403);
 

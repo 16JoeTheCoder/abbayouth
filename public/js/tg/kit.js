@@ -64,8 +64,8 @@ export async function boot() {
   gsap.registerPlugin(...plug);
   ST.config({ ignoreMobileResize: true });
   if (window.CustomEase) { CustomEase.create('ay', '0.16,1,0.3,1'); CustomEase.create('slam', 'M0,0 C0.2,0 0.3,1.14 0.5,1.06 0.62,1 0.7,0.98 1,1'); }
-  const lenis = window.Lenis && FINE && !RM ? new Lenis({ lerp: 0.11 }) : null;
-  if (lenis) { lenis.on('scroll', ST.update); gsap.ticker.add((t) => lenis.raf(t * 1000)); gsap.ticker.lagSmoothing(0); }
+  const lenis = window.Lenis && !RM ? new Lenis({ lerp: 0.11, smoothWheel: true, syncTouch: true }) : null;
+  if (lenis) { window.__ayLenis = lenis; lenis.on('scroll', ST.update); gsap.ticker.add((t) => lenis.raf(t * 1000)); gsap.ticker.lagSmoothing(0); }
   G = { gsap, ST, lenis, mm: gsap.matchMedia() };
   nav(G);
   buy(G);

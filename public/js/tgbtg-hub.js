@@ -11,7 +11,11 @@ const mainEl = document.getElementById('main');
 if (mainEl) {
   const secs = [...mainEl.querySelectorAll(':scope > [data-section]')];
   secs.sort((a, b) => (Number(a.dataset.order ?? 999) - Number(b.dataset.order ?? 999)));
-  for (const s of secs) mainEl.appendChild(s);
+  for (const s of secs) {
+    s.style.order = '';
+    mainEl.appendChild(s);
+  }
+  mainEl.classList.add('sorted');
 }
 
 // ---------------- 1. First-visit skippable manifesto curtain (once per session, skipped in preview / RM)
@@ -181,19 +185,32 @@ function wrapPhrase(el, re, cls) {
   return span;
 }
 
-// ---------------- Helper: desktop-only Lenis smooth scroll (loaded dynamically so phones never download it)
-function bootDesktopLenis(gsap, ST) {
-  if (PHONE() || RM || D.preview) return;
-  const s = document.createElement('script');
-  s.src = '/vendor/lenis.min.js';
-  s.defer = true;
-  s.onload = () => {
-    if (!window.Lenis) return;
-    const lenis = new window.Lenis({ duration: 1.05, easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), smoothWheel: true });
+// ---------------- Helper: universal Lenis smooth scroll (all viewports, synced to GSAP ticker)
+function bootUniversalLenis(gsap, ST) {
+  if (RM || D.preview || window.__ayLenis) return;
+  const start = () => {
+    if (!window.Lenis || window.__ayLenis) return;
+    const lenis = new window.Lenis({ lerp: 0.1, smoothWheel: true, syncTouch: true });
+    window.__ayLenis = lenis;
     lenis.on('scroll', ST.update);
     gsap.ticker.add((time) => lenis.raf(time * 1000));
     gsap.ticker.lagSmoothing(0);
+    for (const a of document.querySelectorAll('a[href^="#"]')) {
+      a.addEventListener('click', (e) => {
+        const href = a.getAttribute('href');
+        if (!href || href.length < 2) return;
+        const target = document.querySelector(href);
+        if (!target) return;
+        e.preventDefault();
+        lenis.scrollTo(target, { duration: 1.15, offset: -56 });
+      });
+    }
   };
+  if (window.Lenis) return start();
+  const s = document.createElement('script');
+  s.src = '/vendor/lenis.min.js';
+  s.defer = true;
+  s.onload = start;
   document.head.appendChild(s);
 }
 
@@ -204,7 +221,7 @@ ready().then(({ gsap, ST }) => {
   const Split = window.SplitText;
   menu({ gsap, ST, online: ONLINE, eventAt: D.eventAt });
   refreshOnLoad(ST);
-  bootDesktopLenis(gsap, ST);
+  bootUniversalLenis(gsap, ST);
 
   // Hero intro
   const hhEl = document.getElementById('hh');
@@ -377,6 +394,10 @@ ready().then(({ gsap, ST }) => {
         gsap.from(vgQuote, { y: 36, opacity: 0, duration: 0.9, ease: 'expo.out', scrollTrigger: { trigger: vgBand, start: 'top 80%', once: true } });
       }
     }
+    // Subtle manifesto caption fade-up across all visible scripture bands
+    gsap.utils.toArray('.v-band .v-sub').forEach((sub) => {
+      gsap.from(sub, { y: 18, opacity: 0, duration: 0.75, ease: 'expo.out', scrollTrigger: { trigger: sub, start: 'top 98%', once: true } });
+    });
   });
 
   // Tiles, headings, steps, rows (all null-guarded)

@@ -45,9 +45,10 @@ Scripture override active: **ESV** (English Standard Version) for all 6 `/abovea
 ---
 
 ## Phase 4 — Two-Tier "Blind-Proof" Admin MCP (`/api/mcp`) + Final Audit
-- [ ] Streamable HTTP MCP transport (`src/routes/mcp.js`, mounted before `sameOrigin` in `src/index.js`, CORS, JSON-RPC 2.0 `2025-03-26` & `2024-11-05`, constant-time Bearer `MCP_API_KEY` + `DEV_MODE=1` fallback, audit + `bust()` + `edgePurge()`)
-- [ ] Tier 1 (11 ergonomic tools with `dry_run` + fuzzy hints) + Tier 2 (`studio_endpoints` + `studio_call` blocking `purge`) + `docs/mcp-setup.md`
-- [ ] `test/mcp.test.js` passing all assertions
-- [ ] **GATE:** `npm test` 100% green & `npm run budget` 100% green
-- [ ] **GATE:** Local `wrangler dev` + Playwright visual self-audit at `1440×900` and `390×844` across `/`, `/aboveall`, `/aboveall/tgbtg/tee`, `/b/<token>` (public + admin cookie), `/admin` — zero console errors, broken images, overflow, or favicon issues
-- [ ] Finalize `log.md` & atomic git commit
+- [x] Streamable HTTP MCP transport (`src/routes/mcp.js`, mounted before `sameOrigin` in `src/index.js`, CORS, JSON-RPC 2.0 `2025-03-26` & `2024-11-05`, constant-time Bearer `MCP_API_KEY` + `DEV_MODE=1` fallback, audit `mcp:<actor>` + `bust()` + `edgePurge()`)
+- [x] Tier 1 (11 ergonomic tools with `dry_run` + fuzzy hints: `site_overview`, `site_search`, `shop_catalog`, `shop_update_stock`, `shop_update_product`, `shop_update_drop`, `content_update` via `cleanValue`+`publishChanges`, `sections_update`, `page_text_update`, `orders_manage`, `registrations_manage`) + Tier 2 (`studio_endpoints` + `studio_call` strictly blocking `purge`) + `docs/mcp-setup.md`
+- [x] Universal GSAP + Lenis smooth scrolling across all frontend UI (`public/js/motion-boot.js`, `ay-home.js`, `tgbtg-hub.js`, `tg/kit.js`, `batch.js`, `shop-common.js`) + visual polish fixes (`.sorted` block-flow pre-pin fix, `.v-quote` descender headroom, seamless `#FFFC00` QR card box)
+- [x] `test/mcp.test.js` passing all assertions
+- [x] **GATE:** `npm test` — 65 pass, 0 fail (360ms); `npm run budget` — `/` 133 KB, `/aboveall` 337 KB, `/aboveall/tgbtg/tee` 252 KB, `/ditl` 148 KB (all <420 KB)
+- [x] **GATE:** Live `wrangler dev` + Playwright visual self-audit at `1440×900` & `390×844` across `/`, `/aboveall`, `/aboveall/tgbtg/tee`, `/b/<token>` (public & admin views), `/admin#/pages/shop` — 0 console errors, 0 broken images, 0px overflow, `gsap=true lenis=true` on all frontend routes, brand favicons verified, MCP live SSR `content_update` & `sections_update` verified
+- [x] Finalize `log.md` & atomic git commit

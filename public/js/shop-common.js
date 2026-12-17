@@ -1,7 +1,17 @@
 // Shared shop UI: bag (localStorage), header count, images, product panel, live stock, scenes.
 import { $, h, pageData, store, api, idr, toast } from './lib.js';
+import { bootMotion } from './motion-boot.js';
 
 export const D = pageData();
+// Universal GSAP + Lenis smooth scroll for bag, find, order, ticket, and drop subpages
+// (tgbtg-hub & tg/kit boot their own coordinated Lenis+ScrollTrigger instances).
+if (!document.body.classList.contains('tg') && !document.body.classList.contains('tgp')) {
+  bootMotion().then(({ gsap, rm }) => {
+    if (!gsap || rm) return;
+    const els = document.querySelectorAll('main > *, .card, .row');
+    if (els.length) gsap.fromTo(els, { y: 16, opacity: 0 }, { y: 0, opacity: 1, duration: 0.55, ease: 'expo.out', stagger: 0.04, clearProps: 'transform' });
+  });
+}
 const COPY = {};
 for (const el of document.getElementById('copy')?.content.querySelectorAll('[data-k]') || []) COPY[el.dataset.k] = el.textContent;
 export const copy = (k, d = '') => COPY[k] || d;
