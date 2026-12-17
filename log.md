@@ -24,13 +24,13 @@ Scripture override active: **ESV** (English Standard Version) for all 6 `/abovea
 ---
 
 ## Phase 2 — `/aboveall` Standalone Identity, 6-Chapter ESV Scripture Arc & Admin Section Controls
-- [ ] Brand separation (`brand: 'ay' | 'aboveall'` in `src/render.js`, standalone `aboveall` header/footer, Home nav `aboveall` pill & CTA)
-- [ ] 6-Chapter **ESV** Scripture Storytelling Arc (`v-exalted`, `v-center`, `v-salt`, `v-deeds`, `v-ready`, `v-glory`) with 35mm film-frame chrome, GPU-only GSAP + `matchMedia`, first-visit curtain, desktop Lenis + progress bar, direct-flash shutter pop
-- [ ] Admin Hide/Show, Reorder & Live Edit wiring (`src/defaults.js`, `PAGE_OF`, `SECTIONS`, `CONTENT`, `data-section`, `data-c-plain`, SSR `style="order:..."`, pre-GSAP DOM reorder + null guards, `studio-v2.js` + `v-site.js` Sections fieldset)
-- [ ] **GATE:** Local `wrangler dev` + `npm run budget` passes under 420 KB on `/`, `/aboveall`, `/aboveall/tgbtg/tee`, `/ditl`
-- [ ] **GATE:** Hiding any verse section removes it cleanly with zero JS console errors
-- [ ] **GATE:** `npm test` passes 100%
-- [ ] Atomic git commit
+- [x] Brand separation (`brand: 'ay' | 'aboveall'` in `src/render.js`, standalone `aboveall` header/footer across `shop.html`, 6 `tg/*.html`, `bag/find/order/item/ticket/drop-*.html`, Home nav `aboveall` pill & `enter aboveall →` CTA)
+- [x] 6-Chapter **ESV** Scripture Storytelling Arc (`v-exalted` Phil 2:9, `v-center` Col 1:17, `v-salt` Col 4:6, `v-deeds` Matt 5:16, `v-ready` Prov 21:31, `v-glory` 1 Cor 10:31) with 35mm film-frame chrome, GPU-only GSAP + `matchMedia` + `SplitText`, first-visit skippable curtain, desktop-only Lenis + scroll progress bar, direct-flash shutter pop; WCAG AA verified via `moduskill` `design-kit__design_contrast_audit` (4.72:1–19.18:1)
+- [x] Admin Hide/Show, Reorder & Live Edit wiring (`src/defaults.js` `PAGE_OF`, `SECTIONS.shop`, 24 ESV `CONTENT` keys, `data-section`, `data-c-plain`, SSR `style="order:..."`, pre-GSAP DOM reorder + null guards, `studio-v2.js` `sections` payload + `v-site.js` Sections fieldset)
+- [x] **GATE:** Local `wrangler dev` + `npm run budget`: `/` 132 KB, `/aboveall` 335 KB, `/aboveall/tgbtg/tee` 252 KB, `/ditl` 148 KB (all <420 KB)
+- [x] **GATE:** Hiding `v-salt` via `PUT /api/admin/sections/shop` cleanly removed `id="v-salt"` (`count: 0`) and restored cleanly (`count: 1`)
+- [x] **GATE:** `npm test` — 62 pass, 0 fail
+- [x] Atomic git commit
 
 ---
 

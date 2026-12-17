@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>aboveall · To God Be The Glory, drop 01 · AbbaYouth XYZ merch</title>
-<meta name="description" content="aboveall is the AbbaYouth XYZ merch brand. Drop 01, To God Be The Glory: tee, raglan tee, button up, longsleeve, jorts and cap. Order in person at church or at the booth.">
+<title>aboveall · To God Be The Glory, drop 01</title>
+<meta name="description" content="aboveall · To God Be The Glory, Drop 01. Six heavyweight streetwear pieces rooted in Scripture. Est. Pluit.">
 <meta name="theme-color" content="#000000">
 <meta property="og:title" content="aboveall · To God Be The Glory">
 <meta property="og:image" content="https://abbayouthpluit.com/assets/tgbtg/group-shot-four-models-capsule-outfits-1200.webp">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
-<link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+<link rel="icon" href="/assets/icons/aboveall-favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/icons/aboveall-favicon-192.png">
 <link rel="preload" href="/fonts/archivo-900w.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/helvetica-world-bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" as="image" href="/assets/tgbtg/group-shot-four-models-capsule-outfits-1200.webp">
@@ -20,25 +20,37 @@
 <script type="application/json" id="page-data"></script>
 <script src="/vendor/gsap.min.js" defer></script>
 <script src="/vendor/ScrollTrigger.min.js" defer></script>
+<script src="/vendor/SplitText.min.js" defer></script>
 <script type="module" src="/js/tgbtg-hub.js"></script>
 <script type="module" src="/js/banner.js"></script>
 </head>
 <body class="tg">
 <a class="skip" href="#main">skip to content</a>
 <div class="bar" aria-hidden="true"></div>
-<header class="nav">
-  <a class="logo" href="/" aria-label="AbbaYouth XYZ, home"><img class="ay-logo" src="/assets/brand/ay-logo-128.webp" alt="" width="44" height="44"><span>abbayouth xyz</span></a>
+
+<div class="aa-curtain" id="aa-curtain" role="dialog" aria-modal="true" aria-label="aboveall manifesto intro" hidden>
+  <div class="aa-curtain-in">
+    <img src="/assets/brand/aboveall-logo.webp" alt="aboveALL" width="240" height="75">
+    <p class="aa-curtain-line">phil 2:9 · the name that is above every name</p>
+    <button type="button" class="aa-curtain-skip" id="aa-curtain-skip">skip intro →</button>
+  </div>
+</div>
+
+<header class="nav nav-aa">
+  <a class="logo logo-aa" href="/aboveall" aria-label="aboveall home"><img class="aa-mark" src="/assets/brand/aboveall-logo.webp" alt="aboveALL" width="112" height="35"></a>
   <p class="chap" id="chap" aria-hidden="true"></p>
-  <a class="mcd" id="mcd" href="/ditl" aria-label="Dwell in the Light countdown"><i aria-hidden="true"></i><span class="w">dwell in the light</span><b data-mcd>0d 00:00:00</b></a>
-  <ul>
-    <li><a class="cart" href="/aboveall/bag" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.4l2.2 11h10.8L21 7H7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="9.5" cy="19.5" r="1.6" fill="currentColor"/><circle cx="17" cy="19.5" r="1.6" fill="currentColor"/></svg><b class="cartN">0</b><span class="sr">items in cart</span></a></li>
-    <li><a href="/aboveall" aria-current="page">merch</a></li>
+  <ul class="aa-links">
+    <li class="aa-sec"><a href="#drop">drop 01</a></li>
+    <li class="aa-sec"><a href="#list">price list</a></li>
+    <li class="aa-sec"><a href="#look">lookbook</a></li>
+    <li><a class="cart" href="/aboveall/bag" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.4l2.2 11h10.8L21 7H7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="9.5" cy="19.5" r="1.6" fill="currentColor"/><circle cx="17" cy="19.5" r="1.6" fill="currentColor"/></svg><b class="cartN">0</b><span class="sr">items in bag</span></a></li>
   </ul>
-  <a class="btn" href="/ditl">register</a>
+  <a class="aa-back" href="/">← abbayouth xyz</a>
 </header>
+
 <main id="main">
 
-<section class="hh" id="hh" aria-labelledby="hh-t" data-chap="tgbtg">
+<section class="hh" id="hh" data-section="aboveall:hero" aria-labelledby="hh-t" data-chap="tgbtg">
   <div class="hh-type" aria-hidden="true"><span>to god</span><span>be the</span><span>glory</span></div>
   <div class="hh-fly" id="fly" aria-hidden="true"></div>
   <div class="hh-frame" id="hhf"></div>
@@ -50,21 +62,61 @@
   </div>
 </section>
 
-<section class="drop" id="drop" aria-labelledby="drop-t" data-chap="the drop">
+<section class="v-band v-exalted" id="v-exalted" data-section="aboveall:v-exalted" data-verse="exalted" data-chap="01a · phil 2:9" aria-labelledby="ve-ref">
+  <div class="v-chrome">
+    <span class="v-stamp num" data-c="aboveall.v-exalted.kicker" data-c-hide>01A · THE NAME</span>
+    <span class="v-ref num" id="ve-ref" data-c="aboveall.v-exalted.ref">PHIL 2:9 · ESV</span>
+  </div>
+  <div class="v-body">
+    <blockquote class="v-quote disp" data-c="aboveall.v-exalted.text" data-c-plain>Therefore God has highly exalted him and bestowed on him the name that is above every name,</blockquote>
+    <div class="v-rule" aria-hidden="true"><i></i></div>
+    <p class="v-sub" data-c="aboveall.v-exalted.sub" data-c-plain data-c-hide>Before a single stitch hits cotton, this is why the label is called aboveall.</p>
+  </div>
+</section>
+
+<section class="drop" id="drop" data-section="aboveall:drop" aria-labelledby="drop-t" data-chap="the drop">
   <div class="sec-top"><h2 id="drop-t" class="disp blast">the drop</h2><p class="mute" id="drop-meta"></p></div>
   <div class="tiles" id="tiles"></div>
   <p class="empty" id="empty" hidden data-c="shop.empty">Nothing live right now. The next drop is on its way.</p>
   <div class="more" id="more" hidden><h3 class="lab">also live</h3><div class="more-row" id="more-row"></div></div>
 </section>
 
-<section class="mq" aria-hidden="true"><div class="mq-in" id="mq"></div></section>
+<section class="v-band v-center" id="v-center" data-section="aboveall:v-center" data-verse="center" data-chap="02a · col 1:17" aria-labelledby="vc-ref">
+  <div class="v-crosshair" aria-hidden="true"><span>+</span></div>
+  <div class="v-chrome">
+    <span class="v-stamp num" data-c="aboveall.v-center.kicker" data-c-hide>02A · THE CENTER</span>
+    <span class="v-ref num" id="vc-ref" data-c="aboveall.v-center.ref">COL 1:17 · ESV</span>
+  </div>
+  <div class="v-body">
+    <blockquote class="v-quote disp" data-c="aboveall.v-center.text" data-c-plain>And he is before all things, and in him all things hold together.</blockquote>
+    <p class="v-sub" data-c="aboveall.v-center.sub" data-c-plain data-c-hide>Printed across the back of the Black Tee — jesus at the center, worship in the bones, nothing else on the throne.</p>
+  </div>
+</section>
 
-<section class="cat" id="list" aria-labelledby="list-t" data-chap="price list">
+<section class="mq" data-section="aboveall:marquee" aria-hidden="true"><div class="mq-in" id="mq"></div></section>
+
+<section class="cat" id="list" data-section="aboveall:pricelist" aria-labelledby="list-t" data-chap="price list">
   <div class="sec-top"><h2 id="list-t" class="disp blast">price list</h2><p class="mute" id="list-meta">every piece, colour and price</p></div>
   <ol class="rows" id="rows"></ol>
 </section>
 
-<section class="look" id="look" aria-labelledby="look-t" data-chap="every look">
+<section class="v-band v-salt" id="v-salt" data-section="aboveall:v-salt" data-verse="salt" data-chap="03a · col 4:6" aria-labelledby="vs-ref">
+  <div class="v-chrome">
+    <span class="v-stamp num" data-c="aboveall.v-salt.kicker" data-c-hide>03A · SEASON THE WORLD</span>
+    <span class="v-ref num" id="vs-ref" data-c="aboveall.v-salt.ref">COL 4:6 · ESV</span>
+  </div>
+  <div class="v-split">
+    <div class="v-split-l">
+      <span class="v-tag num">DROP 01 // PINSTRIPE</span>
+      <p class="v-sub" data-c="aboveall.v-salt.sub" data-c-plain data-c-hide>The pinstripe Button Up (blue &amp; maroon) carries the fish and the charge: step into the room and change its taste.</p>
+    </div>
+    <div class="v-split-r">
+      <blockquote class="v-quote disp" data-c="aboveall.v-salt.text" data-c-plain>Let your speech always be gracious, seasoned with salt, so that you may know how you ought to answer each person.</blockquote>
+    </div>
+  </div>
+</section>
+
+<section class="look" id="look" data-section="aboveall:lookbook" aria-labelledby="look-t" data-chap="every look">
   <div class="look-pin">
     <h2 id="look-t" class="disp look-h">every look</h2>
     <div class="look-track" id="track"></div>
@@ -72,7 +124,18 @@
   </div>
 </section>
 
-<section class="how" id="how" aria-labelledby="how-t" data-chap="how to get it">
+<section class="v-band v-deeds" id="v-deeds" data-section="aboveall:v-deeds" data-verse="deeds" data-chap="04a · matt 5:16" aria-labelledby="vd-ref">
+  <div class="v-chrome">
+    <span class="v-stamp num" data-c="aboveall.v-deeds.kicker" data-c-hide>04A · GOOD DEEDS</span>
+    <span class="v-ref num" id="vd-ref" data-c="aboveall.v-deeds.ref">MATT 5:16 · ESV</span>
+  </div>
+  <div class="v-body">
+    <blockquote class="v-quote disp" data-c="aboveall.v-deeds.text" data-c-plain>In the same way, let your light shine before others, so that they may see your good works and give glory to your Father who is in heaven.</blockquote>
+    <p class="v-sub" data-c="aboveall.v-deeds.sub" data-c-plain data-c-hide>From the White Tee gooddeeds crossword to Dwell in the Light — faith that only talks never leaves the room.</p>
+  </div>
+</section>
+
+<section class="how" id="how" data-section="aboveall:how" aria-labelledby="how-t" data-chap="how to get it">
   <h2 id="how-t" class="disp blast">how to get it</h2>
   <ol class="steps" id="steps">
     <li><b>01</b><span>pick your pieces</span><small>look through the drop and note the colour and size you want.</small></li>
@@ -82,8 +145,30 @@
   <div class="how-go" id="how-go"><a class="how-find" href="/ditl">dwell in the light <span aria-hidden="true">→</span></a></div>
 </section>
 
+<section class="v-band v-ready" id="v-ready" data-section="aboveall:v-ready" data-verse="ready" data-chap="05a · prov 21:31" aria-labelledby="vr-ref">
+  <div class="v-chrome">
+    <span class="v-stamp num" data-c="aboveall.v-ready.kicker" data-c-hide>05A · THE CHARGE</span>
+    <span class="v-ref num" id="vr-ref" data-c="aboveall.v-ready.ref">PROV 21:31 · ESV</span>
+  </div>
+  <div class="v-body">
+    <blockquote class="v-quote disp" data-c="aboveall.v-ready.text" data-c-plain>The horse is made ready for the day of battle, but the victory belongs to the LORD.</blockquote>
+    <p class="v-sub" data-c="aboveall.v-ready.sub" data-c-plain data-c-hide>Built into the Horse Raglan, Horse Jorts, and 9017 / 2808 layered longsleeves — gear up for the mission, leave the outcome to Him.</p>
+  </div>
+</section>
+
+<section class="v-band v-glory tf tf-end" id="v-glory" data-section="aboveall:v-glory" data-verse="glory" data-chap="06a · 1 cor 10:31" aria-labelledby="vg-ref">
+  <div class="v-chrome">
+    <span class="v-stamp num" data-c="aboveall.v-glory.kicker" data-c-hide>06A · TGBTG</span>
+    <span class="v-ref num" id="vg-ref" data-c="aboveall.v-glory.ref">1 COR 10:31 · ESV</span>
+  </div>
+  <div class="v-body">
+    <blockquote class="v-quote disp" data-c="aboveall.v-glory.text" data-c-plain>So, whether you eat or drink, or whatever you do, do all to the glory of God.</blockquote>
+    <p class="v-sub" data-c="aboveall.v-glory.sub" data-c-plain data-c-hide>Stitched on the Navy Cap and stamped on Drop 01 — every piece funds the mission, every rep points back up.</p>
+  </div>
+  <div class="tf-word disp" aria-hidden="true">to god be the glory</div>
+</section>
+
 </main>
-<div class="tf tf-end"><div class="tf-word disp" aria-hidden="true">to god be the glory</div></div>
-<footer data-foot aria-label="Footer"></footer>
+<footer data-foot="aboveall" aria-label="Footer"></footer>
 </body>
 </html>

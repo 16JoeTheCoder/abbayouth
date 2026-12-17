@@ -3,7 +3,21 @@ import { S, h, api, act, toast, confirmDlg, field, img, pickMedia, uploadPhoto, 
 import { svg, ICON, pubbar, reroute } from './app.js';
 import { hasPhone } from '../shared/autolink.js';
 
-const LEGEND = { feat: 'Featured', who: 'Who we are', sun: 'Sundays', serve: 'Serve', merch: 'Wear the light', foot: 'Footer', event: 'Event details', home: 'Event page', register: 'Register', pass: 'Pass', shop: 'Shop' };
+const LEGEND = { feat: 'Featured', who: 'Who we are', sun: 'Sundays', serve: 'Serve', merch: 'Wear the light', foot: 'Footer', event: 'Event details', home: 'Event page', register: 'Register', pass: 'Pass', shop: 'Shop', aboveall: 'aboveall Brand', 'aboveall-verses': 'aboveall · 6-Chapter ESV Scripture Arc' };
+const SEC_NAME = {
+  hero: 'Hero (TGBTG)',
+  'v-exalted': '01A · Phil 2:9 (The Name)',
+  drop: 'The Drop (6 Pieces)',
+  'v-center': '02A · Col 1:17 (The Center)',
+  marquee: 'Ticker Marquee',
+  pricelist: 'Price List',
+  'v-salt': '03A · Col 4:6 (Season the World)',
+  lookbook: 'Every Look (Lookbook)',
+  'v-deeds': '04A · Matt 5:16 (Good Deeds)',
+  how: 'How to Get It',
+  'v-ready': '05A · Prov 21:31 (The Charge)',
+  'v-glory': '06A · 1 Cor 10:31 (TGBTG Closing)',
+};
 const debounce = (fn, ms) => {
   let t;
   const d = (...a) => {
@@ -79,6 +93,64 @@ export async function pagesView(v, [pg]) {
       toast(e.message, { err: true });
       showBar();
     }
+  }
+
+  // ---- sections (Hide/Show + Up/Down reorder, saved live immediately + reloads preview)
+  let secBox = null;
+  if (data.sections) {
+    const secKey = data.sections.key;
+    const labels = Object.fromEntries((data.sections.defs || []).map(([id, lab]) => [id, SEC_NAME[id] || lab]));
+    let order = [...data.sections.order];
+    let hidden = new Set(data.sections.hidden || []);
+    const secList = h('div.col', { style: { gap: '8px' } });
+    let busy = false;
+    const commitSec = async () => {
+      if (busy) return;
+      busy = true;
+      status.textContent = 'Saving sections…';
+      try {
+        await api('/api/studio/sections/' + secKey, { method: 'PUT', body: { order, hidden: [...hidden] } });
+        status.textContent = dirty ? 'Draft saved' : 'Published';
+        status.className = 'chip neu';
+        reload();
+      } catch (e) {
+        status.textContent = 'Not saved';
+        status.className = 'chip warn';
+        toast(e.message, { err: true });
+      } finally {
+        busy = false;
+      }
+    };
+    const drawSec = () => {
+      secList.replaceChildren(...order.map((id, i) => {
+        const isHidden = hidden.has(id);
+        const visibleCount = order.length - hidden.size;
+        const move = (d) => {
+          const j = i + d;
+          if (j < 0 || j >= order.length) return;
+          [order[i], order[j]] = [order[j], order[i]];
+          drawSec();
+          commitSec();
+        };
+        const toggle = () => {
+          if (!isHidden && visibleCount <= 1) return toast('Keep at least one section visible.', { err: true });
+          if (isHidden) hidden.delete(id);
+          else hidden.add(id);
+          drawSec();
+          commitSec();
+        };
+        return h('div.row', { style: { justifyContent: 'space-between', alignItems: 'center', padding: '8px 10px', border: '1px solid var(--line)', borderRadius: '8px', opacity: isHidden ? '0.52' : '1' } },
+          h('div', { style: { minWidth: 0, flex: 1 } },
+            h('div.bold', { style: { fontSize: '13px', textDecoration: isHidden ? 'line-through' : 'none' } }, labels[id] || id),
+            h('div.mute.xs', id + (isHidden ? ' · hidden' : ''))),
+          h('div.row', { style: { gap: '4px', flex: 'none' } },
+            h('button.ico', { type: 'button', disabled: i === 0, 'aria-label': `Move ${labels[id] || id} up`, onclick: () => move(-1) }, svg(ICON.up, 16)),
+            h('button.ico', { type: 'button', disabled: i === order.length - 1, 'aria-label': `Move ${labels[id] || id} down`, onclick: () => move(1) }, svg(ICON.down, 16)),
+            h('button.ico', { type: 'button', 'aria-pressed': String(isHidden), 'aria-label': isHidden ? `Show ${labels[id] || id}` : `Hide ${labels[id] || id}`, onclick: toggle }, svg(isHidden ? ICON.eyeOff : ICON.eye, 16))));
+      }));
+    };
+    drawSec();
+    secBox = h('fieldset', h('legend', 'Sections (Order & Visibility)'), h('p.mute.xs', { style: { margin: '-4px 0 8px' } }, 'Hide, show, or reorder sections on this page. Changes apply live immediately.'), secList);
   }
 
   // ---- fields grouped by section
@@ -230,7 +302,7 @@ export async function pagesView(v, [pg]) {
   ro.observe(frameBox);
 
   v.replaceChildren(h('div.editor',
-    h('div.ed-l.scroll', h('div.row', { style: { justifyContent: 'space-between' } }, picker, status), h('p.mute.small', { style: { margin: '-10px 0 0' } }, 'Edits save as a draft as you type. Visitors see them only when you publish.'), ...sets, faqBox, ...listBoxes,
+    h('div.ed-l.scroll', h('div.row', { style: { justifyContent: 'space-between' } }, picker, status), h('p.mute.small', { style: { margin: '-10px 0 0' } }, 'Edits save as a draft as you type. Visitors see them only when you publish.'), secBox, ...sets, faqBox, ...listBoxes,
       h('fieldset', h('legend', 'Version history'), verBox),
       h('a.btn.ghost', { href: data.page.path, target: '_blank', rel: 'noopener', style: { alignSelf: 'flex-start' } }, svg('M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', 15), 'Open the live page')),
     h('div.ed-r', h('div.ed-bar', h('span.mute.bold', 'Live preview'), h('div.segs', { role: 'group', 'aria-label': 'Preview size' }, segD, segP)), frameBox)));

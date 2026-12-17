@@ -21,7 +21,7 @@ const need = (user, cap) => {
 const caps = (user) => Object.fromEntries(['attendees', 'bulk', 'form', 'site', 'shop', 'door', 'collect', 'settings', 'shopSettings', 'roles', 'purge', 'audit'].map((c) => [c, can(user, c)]));
 
 // Content groups the shop manager may edit.
-const SHOP_GROUPS = new Set(['shop']);
+const SHOP_GROUPS = new Set(['shop', 'aboveall', 'aboveall-verses']);
 const contentCap = (key) => (SHOP_GROUPS.has(CONTENT[key]?.group) ? 'shop' : 'site');
 const slotCap = (slot) => (slot.startsWith('drop:') ? 'shop' : 'site');
 
@@ -90,7 +90,8 @@ export async function handle(req, env, ctx, user, path) {
   }
 
   if (a === 'sections' && m === 'PUT') {
-    const pageId = str(b, 20);
+    const rawId = str(b, 20);
+    const pageId = rawId === 'aboveall' ? 'shop' : rawId;
     if (!has(SECTIONS, pageId)) fail(404, 'unknown page');
     need(user, pageId === 'shop' ? 'shop' : 'site');
     const v = await body(req);

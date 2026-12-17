@@ -40,7 +40,7 @@ export async function hubPage(req, env, { cfg, preview = false } = {}) {
   const f = (d) => withImages(d, cfg);
   // First merch run: no archive on the shop (Dec 2026). Archived drops stay in the studio.
   const s = cfg.settings;
-  return page(env, req, '/_pages/shop.html', { cfg, music: 'shop', frame: preview, seo: seoHead({ canonical: (env.SITE_URL || SITE) + '/aboveall', ld: [crumbsLd([['AbbaYouth XYZ', '/'], ['aboveall', '/aboveall']], env.SITE_URL || SITE)] }), data: { live: live.map(f), upcoming: upcoming.map(f), now: Date.now(), manager: (s.manager_whatsapp || '').replace(/\D/g, ''), eventAt: Number(s.event_at) || 0, preview } });
+  return page(env, req, '/_pages/shop.html', { cfg, brand: 'aboveall', music: 'shop', frame: preview, seo: seoHead({ canonical: (env.SITE_URL || SITE) + '/aboveall', ld: [crumbsLd([['AbbaYouth XYZ', '/'], ['aboveall', '/aboveall']], env.SITE_URL || SITE)] }), data: { live: live.map(f), upcoming: upcoming.map(f), now: Date.now(), manager: (s.manager_whatsapp || '').replace(/\D/g, ''), eventAt: Number(s.event_at) || 0, preview } });
 }
 
 // One product's own page: /aboveall/<drop>/<product>. TGBTG pieces each have their own page design
@@ -68,7 +68,7 @@ export async function itemPage(req, env, dropSlug, slug, { preview = false, cfg:
     ld: [productLd(pub, p, { base, image: lead ? photoSrc(lead, 1200) : '' }), crumbsLd([['AbbaYouth XYZ', '/'], ['aboveall', '/aboveall'], [p.name, `/aboveall/${dropSlug}/${slug}`]], base)],
   });
   return page(env, req, own ? `/_pages/tg/${slug}.html` : '/_pages/item.html', {
-    cfg, music: 'shop', frame: preview, seo,
+    cfg, brand: 'aboveall', music: 'shop', frame: preview, seo,
     data: { drop: pub, slug, now: Date.now(), manager: (s.manager_whatsapp || '').replace(/\D/g, ''), eventAt: Number(s.event_at) || 0, preview },
   });
 }
@@ -80,12 +80,12 @@ export async function dropPage(req, env, slug) {
   if (d.copy?.hub) return Response.redirect(new URL('/aboveall', req.url).href, 302);
   const cfg = await config(env);
   const s = cfg.settings;
-  return page(env, req, `/_pages/drop-${d.template}.html`, { cfg, data: { drop: withImages(d, cfg), now: Date.now(), manager: (s.manager_whatsapp || '').replace(/\D/g, '') }, slotPrefix: `drop:${d.slug}:` });
+  return page(env, req, `/_pages/drop-${d.template}.html`, { cfg, brand: 'aboveall', data: { drop: withImages(d, cfg), now: Date.now(), manager: (s.manager_whatsapp || '').replace(/\D/g, '') }, slotPrefix: `drop:${d.slug}:` });
 }
 
 export async function simplePage(req, env, name, data = {}) {
   const cfg = await config(env);
-  return page(env, req, `/_pages/${name}.html`, { cfg, data: { sitekey: env.TURNSTILE_SITEKEY || '', manager: (cfg.settings.manager_whatsapp || '').replace(/\D/g, ''), ...data } });
+  return page(env, req, `/_pages/${name}.html`, { cfg, brand: 'aboveall', data: { sitekey: env.TURNSTILE_SITEKEY || '', manager: (cfg.settings.manager_whatsapp || '').replace(/\D/g, ''), ...data } });
 }
 
 export async function stock(req, env) {
@@ -193,7 +193,7 @@ export async function orderPage(req, env, token) {
   if (!o) return page(env, req, '/_pages/404.html', { status: 404 });
   const cfg = await config(env);
   const items = await orderItems(env, o.id);
-  return page(env, req, '/_pages/order.html', { cfg, data: { token, order: orderView(o, items, cfg) } });
+  return page(env, req, '/_pages/order.html', { cfg, brand: 'aboveall', data: { token, order: orderView(o, items, cfg) } });
 }
 
 export async function orderStatus(req, env, token) {
@@ -280,7 +280,7 @@ export async function ticketPage(req, env, token) {
   const o = id && (await env.DB.prepare('SELECT * FROM orders WHERE id = ?').bind(id).first());
   if (!o) return page(env, req, '/_pages/404.html', { status: 404 });
   const items = await orderItems(env, o.id);
-  return page(env, req, '/_pages/ticket.html', { data: { token, id: o.id, name: o.name, status: o.status, items, url: `${env.SITE_URL || new URL(req.url).origin}/o/${token}` } });
+  return page(env, req, '/_pages/ticket.html', { brand: 'aboveall', data: { token, id: o.id, name: o.name, status: o.status, items, url: `${env.SITE_URL || new URL(req.url).origin}/o/${token}` } });
 }
 
 export { TEMPLATES };

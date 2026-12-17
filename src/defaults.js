@@ -2,7 +2,7 @@
 // so nothing an admin types can break a page. Defaults live in code; D1 holds overrides.
 
 // group → which studio Pages-editor page the field lives on.
-const PAGE_OF = { event: 'ditl', home: 'ditl', register: 'register', pass: 'pass', shop: 'shop', ay: 'home', sun: 'home', serve: 'home', merch: 'home', foot: 'home', who: 'home', feat: 'home' };
+const PAGE_OF = { event: 'ditl', home: 'ditl', register: 'register', pass: 'pass', shop: 'shop', aboveall: 'shop', 'aboveall-verses': 'shop', ay: 'home', sun: 'home', serve: 'home', merch: 'home', foot: 'home', who: 'home', feat: 'home' };
 const C = (group, label, def, max = 120, multiline = false, extra = {}) => ({ group, page: PAGE_OF[group], label, def, max, multiline, ...extra });
 
 export const CONTENT = {
@@ -90,8 +90,8 @@ export const CONTENT = {
   'pass.note': C('pass', 'note under the pass', 'Show this at the door. This link always reopens your pass.', 120, true),
   'lost.title': C('pass', 'lost-my-qr title', 'lost my qr?', 24),
   'lost.body': C('pass', 'lost-my-qr text', 'Type the email or WhatsApp number you registered with. We’ll send your pass to your email.', 200, true),
-  // Shop
-  'shop.footer': C('shop', 'footer line', 'abbayouth xyz · funds go to mission trips', 60),
+  // Shop / aboveall
+  'shop.footer': C('aboveall', 'footer line', 'To God Be The Glory · Est. Pluit', 80),
   'shop.live.title': C('shop', 'live row title', 'live now', 20),
   'shop.archive.title': C('shop', 'archive title', 'archive', 20),
   'shop.empty': C('shop', 'nothing live text', 'Nothing live right now. The next drop is on its way.', 120),
@@ -101,6 +101,31 @@ export const CONTENT = {
   'shop.pay.howto': C('shop', 'how to pay', 'Pay the exact total with QRIS or bank transfer, then upload a screenshot or PDF of the receipt. We’ll check it and email your ticket.', 300, true),
   'shop.ticket.note': C('shop', 'ticket note', 'Show this QR at the merch table at church. The name must match.', 160, true),
   'shop.find.body': C('shop', 'find my order text', 'Type the name and WhatsApp number you ordered with. We’ll email your ticket to the order’s email.', 200, true),
+  // aboveall 6-Chapter ESV Scripture Storytelling Arc
+  'aboveall.v-exalted.kicker': C('aboveall-verses', '01A · Kicker', '01A · THE NAME', 60),
+  'aboveall.v-exalted.ref': C('aboveall-verses', '01A · Reference', 'PHIL 2:9 · ESV', 40),
+  'aboveall.v-exalted.text': C('aboveall-verses', '01A · Verse (Phil 2:9 ESV)', 'Therefore God has highly exalted him and bestowed on him the name that is above every name,', 320, true),
+  'aboveall.v-exalted.sub': C('aboveall-verses', '01A · Manifesto caption', 'Before a single stitch hits cotton, this is why the label is called aboveall.', 240, true),
+  'aboveall.v-center.kicker': C('aboveall-verses', '02A · Kicker', '02A · THE CENTER', 60),
+  'aboveall.v-center.ref': C('aboveall-verses', '02A · Reference', 'COL 1:17 · ESV', 40),
+  'aboveall.v-center.text': C('aboveall-verses', '02A · Verse (Col 1:17 ESV)', 'And he is before all things, and in him all things hold together.', 320, true),
+  'aboveall.v-center.sub': C('aboveall-verses', '02A · Manifesto caption', 'Printed across the back of the Black Tee — jesus at the center, worship in the bones, nothing else on the throne.', 240, true),
+  'aboveall.v-salt.kicker': C('aboveall-verses', '03A · Kicker', '03A · SEASON THE WORLD', 60),
+  'aboveall.v-salt.ref': C('aboveall-verses', '03A · Reference', 'COL 4:6 · ESV', 40),
+  'aboveall.v-salt.text': C('aboveall-verses', '03A · Verse (Col 4:6 ESV)', 'Let your speech always be gracious, seasoned with salt, so that you may know how you ought to answer each person.', 320, true),
+  'aboveall.v-salt.sub': C('aboveall-verses', '03A · Manifesto caption', 'The pinstripe Button Up (blue & maroon) carries the fish and the charge: step into the room and change its taste.', 240, true),
+  'aboveall.v-deeds.kicker': C('aboveall-verses', '04A · Kicker', '04A · GOOD DEEDS', 60),
+  'aboveall.v-deeds.ref': C('aboveall-verses', '04A · Reference', 'MATT 5:16 · ESV', 40),
+  'aboveall.v-deeds.text': C('aboveall-verses', '04A · Verse (Matt 5:16 ESV)', 'In the same way, let your light shine before others, so that they may see your good works and give glory to your Father who is in heaven.', 320, true),
+  'aboveall.v-deeds.sub': C('aboveall-verses', '04A · Manifesto caption', 'From the White Tee gooddeeds crossword to Dwell in the Light — faith that only talks never leaves the room.', 240, true),
+  'aboveall.v-ready.kicker': C('aboveall-verses', '05A · Kicker', '05A · THE CHARGE', 60),
+  'aboveall.v-ready.ref': C('aboveall-verses', '05A · Reference', 'PROV 21:31 · ESV', 40),
+  'aboveall.v-ready.text': C('aboveall-verses', '05A · Verse (Prov 21:31 ESV)', 'The horse is made ready for the day of battle, but the victory belongs to the LORD.', 320, true),
+  'aboveall.v-ready.sub': C('aboveall-verses', '05A · Manifesto caption', 'Built into the Horse Raglan, Horse Jorts, and 9017 / 2808 layered longsleeves — gear up for the mission, leave the outcome to Him.', 240, true),
+  'aboveall.v-glory.kicker': C('aboveall-verses', '06A · Kicker', '06A · TGBTG', 60),
+  'aboveall.v-glory.ref': C('aboveall-verses', '06A · Reference', '1 COR 10:31 · ESV', 40),
+  'aboveall.v-glory.text': C('aboveall-verses', '06A · Verse (1 Cor 10:31 ESV)', 'So, whether you eat or drink, or whatever you do, do all to the glory of God.', 320, true),
+  'aboveall.v-glory.sub': C('aboveall-verses', '06A · Manifesto caption', 'Stitched on the Navy Cap and stamped on Drop 01 — every piece funds the mission, every rep points back up.', 240, true),
 };
 
 // Every image position on every page is a named slot.
@@ -197,9 +222,18 @@ export const SECTIONS = {
     ['register', 'register'],
   ],
   shop: [
-    ['featured', 'featured drop'],
-    ['live', 'live now'],
-    ['archive', 'archive strip'],
+    ['hero', 'Hero (TGBTG)'],
+    ['v-exalted', '01A · Phil 2:9 (The Name)'],
+    ['drop', 'The Drop (6 Pieces)'],
+    ['v-center', '02A · Col 1:17 (The Center)'],
+    ['marquee', 'Ticker Marquee'],
+    ['pricelist', 'Price List'],
+    ['v-salt', '03A · Col 4:6 (Season the World)'],
+    ['lookbook', 'Every Look (Lookbook)'],
+    ['v-deeds', '04A · Matt 5:16 (Good Deeds)'],
+    ['how', 'How to Get It'],
+    ['v-ready', '05A · Prov 21:31 (The Charge)'],
+    ['v-glory', '06A · 1 Cor 10:31 (TGBTG Closing)'],
   ],
 };
 

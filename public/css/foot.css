@@ -33,3 +33,21 @@
   .sitefoot .blurb{grid-column:1/-1}.sitefoot .blurb .ay-logo{width:56px;height:56px}
   .sitefoot .cols p,.sitefoot .cols a{font-size:14px}
 }
+
+/* Standalone aboveall streetwear footer */
+.sitefoot.aa-foot{background:#000;border-top:1px solid #2B2724;gap:clamp(24px,4vh,44px);padding:clamp(44px,7vh,84px) var(--sf-m) 28px}
+.sitefoot.aa-foot .aa-f-top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.sitefoot.aa-foot .aa-f-mark{display:inline-flex;align-items:center}
+.sitefoot.aa-foot .aa-f-mark img{height:44px;width:auto;display:block;object-fit:contain}
+.sitefoot.aa-foot .aa-f-tag{font:700 13px/1.3 "Helvetica World","Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--sf-mute)}
+.sitefoot.aa-foot .aa-f-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;border-top:1px solid #2B2724;padding-top:24px}
+.sitefoot.aa-foot .aa-f-grid h3{font-weight:700;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--sf-fire);margin-bottom:12px}
+.sitefoot.aa-foot .aa-f-grid a{display:block;font:700 15px/1.5 "Helvetica World","Helvetica Neue",Helvetica,Arial,sans-serif;text-decoration:none;color:var(--sf-bone);padding:4px 0;text-transform:lowercase}
+.sitefoot.aa-foot .aa-f-grid a:hover{color:var(--sf-sig)}
+.sitefoot.aa-foot .aa-f-ay{color:var(--sf-mute);text-decoration:none;border-bottom:1px solid #2B2724;padding-bottom:2px}
+.sitefoot.aa-foot .aa-f-ay:hover{color:var(--sf-bone);border-color:var(--sf-bone)}
+@media(max-width:760px){
+  .sitefoot.aa-foot .aa-f-mark img{height:34px}
+  .sitefoot.aa-foot .aa-f-grid{grid-template-columns:1fr 1fr;gap:18px 16px}
+  .sitefoot.aa-foot .aa-f-grid a{display:flex;align-items:center;min-height:44px;padding:0;font-size:14px}
+}

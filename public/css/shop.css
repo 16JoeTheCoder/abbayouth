@@ -42,6 +42,11 @@ button,input,textarea,select{font:inherit;letter-spacing:inherit;text-transform:
 .sh{position:sticky;top:0;z-index:50;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px clamp(16px,4vw,64px);background:#000;transition:background-color .4s var(--ease)}
 .sh .brand{display:inline-flex;align-items:center;gap:12px;min-height:44px;text-decoration:none;color:var(--shop-text);font-size:17px;letter-spacing:-.02em}
 .sh .brand img{width:40px;height:40px;display:block;border-radius:50%}
+.sh.sh-aa{border-bottom:1px solid #2B2724}
+.sh.sh-aa .brand-aa img{width:auto;height:30px;border-radius:0;object-fit:contain}
+.sh.sh-aa .aa-back-sh{font-size:12px;letter-spacing:.03em;text-transform:lowercase;color:var(--soft);border:1px solid #2B2724;padding:0 12px;min-height:34px}
+.sh.sh-aa .aa-back-sh:hover{color:#fff;border-color:#fff}
+@media(max-width:640px){.sh.sh-aa .nv.aa-hide-sm{display:none}.sh.sh-aa .brand-aa img{height:24px}}
 .sh nav{display:flex;align-items:center;gap:clamp(14px,2.4vw,32px)}
 .sh nav a{text-decoration:none;color:var(--shop-text);min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center}
 .sh .nv{font-size:15px;text-transform:uppercase;letter-spacing:.04em}

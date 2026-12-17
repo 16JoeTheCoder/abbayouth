@@ -4,12 +4,13 @@ import { config, imgSrc, srcset } from './lib/store.js';
 import { SLOTS, IMAGE_WIDTHS, CONTENT } from './defaults.js';
 import { secure, escapeHtml } from './lib/http.js';
 import { linkHtml } from '../public/js/shared/autolink.js';
-import { footHtml } from './foot.js';
+import { footHtml, aboveallFootHtml } from './foot.js';
 import { version } from './lib/edge.js';
 import { fileOf, textSwapper } from './lib/text.js';
 
-// One icon set for every page (the round AY badge), so Google and phones show the same mark.
-const ICONS = '<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest"><meta name="theme-color" content="#0E0C0B">';
+// Brand-separated favicons and theme color: AbbaYouth XYZ ('ay') vs standalone streetwear label ('aboveall').
+const ICONS_AY = '<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest"><meta name="theme-color" content="#0E0C0B">';
+const ICONS_ABOVEALL = '<link rel="icon" href="/assets/icons/aboveall-favicon.svg" type="image/svg+xml"><link rel="icon" href="/assets/icons/aboveall-favicon-192.png" sizes="192x192" type="image/png"><link rel="apple-touch-icon" href="/assets/icons/aboveall-favicon-192.png"><meta name="theme-color" content="#000000">';
 
 // Only same-site paths, anchors, https and wa.me/mailto links are ever written into an href.
 export function safeHref(v) {
@@ -49,7 +50,8 @@ const jsonForHtml = (data) => JSON.stringify(data).replace(/</g, '\\u003c').repl
 // path: asset path, e.g. "/index.html". data: object for <script id="page-data">.
 // music: page key for the studio music settings (home | ditl | register | pass | shop).
 // frame: true lets the studio preview show the page in an iframe (same origin only).
-export async function page(env, req, path, { data, status = 200, cfg, slotPrefix = '', music, frame = false, seo = null } = {}) {
+// brand: 'ay' (default) | 'aboveall' (standalone streetwear icons, theme-color, footer).
+export async function page(env, req, path, { data, status = 200, cfg, slotPrefix = '', music, frame = false, seo = null, brand = 'ay' } = {}) {
   cfg = cfg || (await config(env));
   const url = new URL(path, req.url);
   const asset = await env.ASSETS.fetch(new Request(url, { headers: { Accept: 'text/html' } }));
@@ -72,7 +74,8 @@ export async function page(env, req, path, { data, status = 200, cfg, slotPrefix
     })
     .on('head', {
       element(el) {
-        el.append(`<style>${themeCss(theme)}</style>${ICONS}${seo?.tags || ''}`, { html: true });
+        const icons = brand === 'aboveall' ? ICONS_ABOVEALL : ICONS_AY;
+        el.append(`<style>${themeCss(theme)}</style>${icons}${seo?.tags || ''}`, { html: true });
         // a page that has no canonical link of its own gets the one seo gave it
         if (seo?.canonical) el.onEndTag((end) => { if (!hasCanon) end.before(`<link rel="canonical" href="${escapeHtml(seo.canonical)}">`, { html: true }); });
       },
@@ -163,18 +166,25 @@ export async function page(env, req, path, { data, status = 200, cfg, slotPrefix
     })
     .on('[data-section]', {
       element(el) {
-        const [pg, id] = (el.getAttribute('data-section') || '').split(':');
+        const [rawPg, id] = (el.getAttribute('data-section') || '').split(':');
+        const pg = rawPg === 'aboveall' ? 'shop' : rawPg;
         const s = sections[pg];
         if (!s) return;
         if (s.hidden.includes(id)) return el.remove();
-        el.setAttribute('data-order', String(s.order.indexOf(id)));
+        const idx = s.order.indexOf(id);
+        if (idx >= 0) {
+          el.setAttribute('data-order', String(idx));
+          const prev = el.getAttribute('style');
+          el.setAttribute('style', (prev ? prev.replace(/;?\s*$/, ';') : '') + `order:${idx}`);
+        }
       },
     })
     .on('footer[data-foot]', {
-      // the one abbayouth xyz footer, same on every public page (src/foot.js)
+      // brand-separated footer: standalone aboveall streetwear footer vs abbayouth xyz footer (src/foot.js)
       element(el) {
-        el.setAttribute('class', ((el.getAttribute('class') || '') + ' sitefoot').trim());
-        el.setInnerContent(footHtml(content, { home: el.getAttribute('data-foot') === 'home' }), { html: true });
+        const isAA = brand === 'aboveall' || el.getAttribute('data-foot') === 'aboveall';
+        el.setAttribute('class', ((el.getAttribute('class') || '') + ' sitefoot' + (isAA ? ' aa-foot' : '')).trim());
+        el.setInnerContent(isAA ? aboveallFootHtml(content) : footHtml(content, { home: el.getAttribute('data-foot') === 'home' }), { html: true });
       },
     })
     .on('script#page-data', {

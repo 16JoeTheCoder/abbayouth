@@ -23,3 +23,21 @@ export function footHtml(content = {}, { home = false } = {}) {
     `<div class="legal"><span>© ${new Date().getUTCFullYear()} AbbaYouth XYZ · <a href="/privacy">privacy</a> · <a href="/terms">terms</a></span><span data-c="ay.foot.credit">${t('ay.foot.credit', 'built by josef')}</span></div>`
   );
 }
+
+// Standalone streetwear footer for /aboveall and all drop/piece/bag/order pages.
+export function aboveallFootHtml(content = {}) {
+  const t = (k, d) => escapeHtml(content[k] != null && content[k] !== '' ? content[k] : d);
+  const ig = okLink(content['ay.foot.ig'], IG_DEF);
+  return (
+    `<div class="aa-f-top">` +
+    `<a class="aa-f-mark" href="/aboveall" aria-label="aboveall home"><img src="/assets/brand/aboveall-logo.webp" alt="aboveALL" width="160" height="50" loading="lazy" decoding="async"></a>` +
+    `<p class="aa-f-tag" data-c="shop.footer">${t('shop.footer', 'To God Be The Glory · Est. Pluit')}</p>` +
+    `</div>` +
+    `<div class="aa-f-grid">` +
+    `<div><h3>drop 01</h3><a href="/aboveall#drop">the drop</a><a href="/aboveall#list">price list</a><a href="/aboveall#look">every look</a><a href="/aboveall#how">how to get it</a></div>` +
+    `<div><h3>orders</h3><a href="/aboveall/find">find my order</a><a href="/aboveall/bag">bag</a><a href="${escapeHtml(ig)}" rel="me noopener">instagram</a></div>` +
+    `<div><h3>house</h3><a href="/">abbayouth xyz ↗</a><a href="/ditl">dwell in the light</a></div>` +
+    `</div>` +
+    `<div class="legal"><span>© ${new Date().getUTCFullYear()} aboveall · To God Be The Glory · Est. Pluit · <a href="/privacy">privacy</a> · <a href="/terms">terms</a></span><a class="aa-f-ay" href="/">abbayouth xyz</a></div>`
+  );
+}

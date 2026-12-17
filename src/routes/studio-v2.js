@@ -188,8 +188,12 @@ async function pagesApi(req, env, user, seg) {
       .map(([key, d]) => ({ key, label: d.label, group: d.group, max: d.max, multiline: d.multiline, choices: d.choices || null, link: !!d.link, def: d.def, live: cfg.content[key], draft: dmap.has('content:' + key) ? dmap.get('content:' + key) : null }));
     const faq = pg === 'ditl' ? { live: (cfg.faqs.ditl || []).map((f) => ({ question: f.question, answer: f.answer, visible: !!f.visible })), draft: dmap.get('faq:ditl') ?? null } : null;
     const lists = Object.fromEntries(Object.entries(LISTS).filter(([, L]) => L.page === pg).map(([k, L]) => [k, { label: L.label, fields: L.fields, min: L.min, max: L.max, live: cfg.lists[k], draft: dmap.get('list:' + k) ?? null }]));
+    const secKey = pg === 'ditl' ? 'home' : pg;
+    const sections = has(SECTIONS, secKey)
+      ? { key: secKey, defs: SECTIONS[secKey], order: cfg.sections[secKey].order, hidden: cfg.sections[secKey].hidden }
+      : null;
     const { results: vers } = await env.DB.prepare('SELECT batch, author, COUNT(*) AS n, MAX(published_at) AS at FROM versions WHERE page = ? GROUP BY batch, author ORDER BY batch DESC LIMIT 30').bind(pg).all();
-    return json({ page: { key: pg, ...PAGES[pg] }, fields, faq, lists, dirty: drafts.length, versions: vers });
+    return json({ page: { key: pg, ...PAGES[pg] }, fields, faq, lists, sections, dirty: drafts.length, versions: vers });
   }
   fail(404, 'not found');
 }
