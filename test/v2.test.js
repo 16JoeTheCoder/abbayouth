@@ -32,8 +32,8 @@ test('QR: /q/<slug> answers 302 (never 301) to its target and counts the scan wi
 
 test('QR: changing the target changes the redirect with no reprint; unknown or archived goes home', async () => {
   const e = env();
-  await e.DB.prepare("UPDATE qr_codes SET target = '/shop' WHERE slug = 'p01'").run();
-  assert.equal((await qrRedirect(req('/q/p01'), e, makeCtx(), 'p01')).headers.get('Location'), 'https://abbayouthpluit.com/shop');
+  await e.DB.prepare("UPDATE qr_codes SET target = '/aboveall' WHERE slug = 'p01'").run();
+  assert.equal((await qrRedirect(req('/q/p01'), e, makeCtx(), 'p01')).headers.get('Location'), 'https://abbayouthpluit.com/aboveall');
   assert.equal((await qrRedirect(req('/q/nope'), e, makeCtx(), 'nope')).headers.get('Location'), 'https://abbayouthpluit.com/');
   assert.equal((await qrRedirect(req('/q/x'), e, makeCtx(), '../etc')).headers.get('Location'), 'https://abbayouthpluit.com/');
   await e.DB.prepare("UPDATE qr_codes SET archived_at = 1 WHERE slug = 'p01'").run();
@@ -255,7 +255,7 @@ test('lookbook: live price and N left only for products in a live drop', () => {
   const drops = [{ slug: 'd1', state: 'live', products: [{ id: 7, name: 'Light Hoodie', price: 350000, active: 1, available: 4 }] }, { slug: 'd2', state: 'draft', products: [{ id: 8, name: 'secret', price: 1, active: 1, available: 9 }] }];
   const f = lookbookFrames([{ media: 'm1', product: '7', label: 'x' }, { media: 'm2', product: '8', label: 'teaser' }, { media: '', product: '7' }], drops);
   assert.equal(f.length, 2, 'frames without a photo are skipped');
-  assert.deepEqual([f[0].name, f[0].left, f[0].href], ['Light Hoodie', 4, '/shop/d1']);
+  assert.deepEqual([f[0].name, f[0].left, f[0].href], ['Light Hoodie', 4, '/aboveall/d1']);
   assert.deepEqual([f[1].name, f[1].left, f[1].price], ['teaser', null, ''], 'draft drop leaks nothing');
 });
 

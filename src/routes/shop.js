@@ -40,16 +40,16 @@ export async function hubPage(req, env, { cfg, preview = false } = {}) {
   const f = (d) => withImages(d, cfg);
   // First merch run: no archive on the shop (Dec 2026). Archived drops stay in the studio.
   const s = cfg.settings;
-  return page(env, req, '/_pages/shop.html', { cfg, music: 'shop', frame: preview, seo: seoHead({ canonical: (env.SITE_URL || SITE) + '/shop', ld: [crumbsLd([['AbbaYouth XYZ', '/'], ['Merch', '/shop']], env.SITE_URL || SITE)] }), data: { live: live.map(f), upcoming: upcoming.map(f), now: Date.now(), manager: (s.manager_whatsapp || '').replace(/\D/g, ''), eventAt: Number(s.event_at) || 0, preview } });
+  return page(env, req, '/_pages/shop.html', { cfg, music: 'shop', frame: preview, seo: seoHead({ canonical: (env.SITE_URL || SITE) + '/aboveall', ld: [crumbsLd([['AbbaYouth XYZ', '/'], ['aboveall', '/aboveall']], env.SITE_URL || SITE)] }), data: { live: live.map(f), upcoming: upcoming.map(f), now: Date.now(), manager: (s.manager_whatsapp || '').replace(/\D/g, ''), eventAt: Number(s.event_at) || 0, preview } });
 }
 
-// One product's own page: /shop/<drop>/<product>. TGBTG pieces each have their own page design
+// One product's own page: /aboveall/<drop>/<product>. TGBTG pieces each have their own page design
 // (/_pages/tg/<slug>.html); any other product uses the plain item page.
 export const OWN_PAGES = ['tee', 'raglan-tee', 'button-up', 'longsleeve', 'jorts', 'cap'];
 const MOVED = { 'black-tee': 'tee', 'white-tee': 'tee' }; // merged into one tee (Dec 2026)
 
 export async function itemPage(req, env, dropSlug, slug, { preview = false, cfg: cfgIn = null } = {}) {
-  if (MOVED[slug]) return Response.redirect(new URL(`/shop/${dropSlug}/${MOVED[slug]}`, req.url).href, 301);
+  if (MOVED[slug]) return Response.redirect(new URL(`/aboveall/${dropSlug}/${MOVED[slug]}`, req.url).href, 301);
   const drops = await loadDrops(env, { drafts: preview });
   const d = drops.find((x) => x.slug === dropSlug && (preview || VISIBLE.includes(x.state)));
   const pub = d && publicDrop(d);
@@ -64,8 +64,8 @@ export async function itemPage(req, env, dropSlug, slug, { preview = false, cfg:
   const seo = seoHead({
     title: `${p.name} · aboveall ${pub.number || 'drop 01'} · AbbaYouth XYZ`,
     desc: `${p.name}, Rp ${price}. ${p.subtitle ? p.subtitle + '. ' : ''}aboveall ${pub.number || 'drop 01'}, ${pub.name}. Order in person at AbbaYouth XYZ, Pluit.`.slice(0, 300),
-    canonical: `${base}/shop/${dropSlug}/${slug}`,
-    ld: [productLd(pub, p, { base, image: lead ? photoSrc(lead, 1200) : '' }), crumbsLd([['AbbaYouth XYZ', '/'], ['Merch', '/shop'], [p.name, `/shop/${dropSlug}/${slug}`]], base)],
+    canonical: `${base}/aboveall/${dropSlug}/${slug}`,
+    ld: [productLd(pub, p, { base, image: lead ? photoSrc(lead, 1200) : '' }), crumbsLd([['AbbaYouth XYZ', '/'], ['aboveall', '/aboveall'], [p.name, `/aboveall/${dropSlug}/${slug}`]], base)],
   });
   return page(env, req, own ? `/_pages/tg/${slug}.html` : '/_pages/item.html', {
     cfg, music: 'shop', frame: preview, seo,
@@ -77,7 +77,7 @@ export async function dropPage(req, env, slug) {
   const drops = await loadDrops(env);
   const d = drops.find((x) => x.slug === slug);
   if (!d || d.state === 'draft') return page(env, req, '/_pages/404.html', { status: 404 });
-  if (d.copy?.hub) return Response.redirect(new URL('/shop', req.url).href, 302);
+  if (d.copy?.hub) return Response.redirect(new URL('/aboveall', req.url).href, 302);
   const cfg = await config(env);
   const s = cfg.settings;
   return page(env, req, `/_pages/drop-${d.template}.html`, { cfg, data: { drop: withImages(d, cfg), now: Date.now(), manager: (s.manager_whatsapp || '').replace(/\D/g, '') }, slotPrefix: `drop:${d.slug}:` });
@@ -162,8 +162,8 @@ export async function checkout(req, env, ctx) {
   ctx.waitUntil(refreshSoldOut(env, now));
   const token = await signToken(env.PASS_SECRET, 'order', id);
   const site = env.SITE_URL || new URL(req.url).origin;
-  ctx.waitUntil(orderPlacedEmail(env, { id, name, email, subtotal: total }, cart.lines, `${site}/shop/order/${token}`));
-  return json({ ok: true, id, order: `/shop/order/${token}`, token, hold_until: holdUntil });
+  ctx.waitUntil(orderPlacedEmail(env, { id, name, email, subtotal: total }, cart.lines, `${site}/aboveall/order/${token}`));
+  return json({ ok: true, id, order: `/aboveall/order/${token}`, token, hold_until: holdUntil });
 }
 
 async function orderByToken(env, token) {
@@ -247,7 +247,7 @@ export async function uploadProof(req, env, ctx, token) {
       `${o.name} uploaded payment proof for order ${o.id}.`,
       items.map((i) => `${i.product_name} · ${i.variant_label} × ${i.qty}`).join(', '),
       `total idr ${o.subtotal.toLocaleString('id-ID')}`,
-      `review it in the studio: ${env.SITE_URL || ''}/studio#/orders`,
+      `review it in admin: ${env.SITE_URL || ''}/admin#/orders`,
     ]),
   );
   return json({ ok: true, status: 'proof' });
@@ -268,7 +268,7 @@ export async function find(req, env, ctx) {
       ctx.waitUntil(ticketEmail(env, o, items, await signToken(env.PASS_SECRET, 'o', o.id)));
     } else {
       const t = await signToken(env.PASS_SECRET, 'order', o.id);
-      ctx.waitUntil(sendMail(env, { to: o.email, subject: `your order ${o.id}`, text: `Your order ${o.id}: ${env.SITE_URL || ''}/shop/order/${t}`, html: `<p>Your order ${o.id}: <a href="${env.SITE_URL || ''}/shop/order/${t}">open it here</a></p>` }));
+      ctx.waitUntil(sendMail(env, { to: o.email, subject: `your order ${o.id}`, text: `Your order ${o.id}: ${env.SITE_URL || ''}/aboveall/order/${t}`, html: `<p>Your order ${o.id}: <a href="${env.SITE_URL || ''}/aboveall/order/${t}">open it here</a></p>` }));
     }
   }
   ctx.waitUntil(audit(env, 'public', 'order.find', wa.slice(-4), { matched: results.length }));

@@ -36,7 +36,7 @@ items.forEach(({ p, d }, k) => {
   const fig = h('figure.fr', lead ? img(lead, { sizes: '(max-width:760px) 100vw, 60vw', alt: p.name }) : h('div.noph', p.name));
   if (alt && HOVER) fig.append(img(alt, { sizes: '(max-width:760px) 100vw, 60vw', cls: 'alt' }));
   const state = d.state === 'upcoming' ? `opens ${date(d.opens_at)}` : offline ? '' : sold ? 'sold out' : p.available <= 5 ? `${p.available} left` : '';
-  tiles.append(h(`a.tile.t${k % 7}`, { href: `/shop/${d.slug}/${p.slug}`, 'data-sold': String(sold) },
+  tiles.append(h(`a.tile.t${k % 7}`, { href: `/aboveall/${d.slug}/${p.slug}`, 'data-sold': String(sold) },
     fig,
     h('div.tmeta',
       h('span.tn.num', String(k + 1).padStart(2, '0')),
@@ -55,7 +55,7 @@ items.forEach(({ p, d }, k) => {
   const cols = coloursOf(p);
   const lead = leadPhoto(p);
   const names = cols.map((c) => c.name).join(', ');
-  rows.append(h('li', h('a', { href: `/shop/${d.slug}/${p.slug}` },
+  rows.append(h('li', h('a', { href: `/aboveall/${d.slug}/${p.slug}` },
     h('span.rn.num', String(k + 1).padStart(2, '0')),
     h('span.rim', lead ? img(lead, { sizes: '72px', alt: '' }) : null),
     h('span.rname', p.name, h('small', names || p.subtitle || '')),
@@ -70,7 +70,7 @@ if (ONLINE) {
     h('li', h('b', '01'), h('span', 'pick your pieces'), h('small', 'add them to your bag, then check out with your name, whatsapp and email.')),
     h('li', h('b', '02'), h('span', 'pay within 60 min'), h('small', { 'data-c': 'shop.payment' }, 'qris or bank transfer')),
     h('li', h('b', '03'), h('span', 'pick up'), h('small', { 'data-c': 'shop.pickup' }, 'at church, after payment is approved')));
-  document.getElementById('how-go').replaceChildren(h('a.how-find', { href: '/shop/find' }, 'find my order ', h('span', { 'aria-hidden': 'true' }, '→')));
+  document.getElementById('how-go').replaceChildren(h('a.how-find', { href: '/aboveall/find' }, 'find my order ', h('span', { 'aria-hidden': 'true' }, '→')));
 } else if (D.manager) {
   document.getElementById('how-go').prepend(h('a.how-find', { href: `https://wa.me/${D.manager}?text=${encodeURIComponent('hi! i want to order tgbtg merch')}`, rel: 'noopener', target: '_blank' }, 'message the merch team ', h('span', { 'aria-hidden': 'true' }, '→')));
 }
@@ -79,7 +79,7 @@ if (ONLINE) {
 if (others.length) {
   document.getElementById('more').hidden = false;
   const row = document.getElementById('more-row');
-  for (const d of others) row.append(h('a.mcard', { href: `/shop/${d.slug}` }, h('span.disp', d.name), h('span.mute', d.number || ''), h('span', '→')));
+  for (const d of others) row.append(h('a.mcard', { href: `/aboveall/${d.slug}` }, h('span.disp', d.name), h('span.mute', d.number || ''), h('span', '→')));
 }
 
 // ---------------- marquee + lookbook
@@ -88,7 +88,7 @@ const words = (items.length ? items.map(({ p }) => `${p.name} ${idr(p.price)}`) 
 const line = () => h('span.mq-line', words.flatMap((w) => [h('span', w), h('i', '✶')]));
 mq.append(line(), line());
 const track = document.getElementById('track');
-const bySlug = Object.fromEntries(items.map(({ p, d }) => [p.slug, `/shop/${d.slug}/${p.slug}`]));
+const bySlug = Object.fromEntries(items.map(({ p, d }) => [p.slug, `/aboveall/${d.slug}/${p.slug}`]));
 for (const [slug, L] of Object.entries(LOOKS)) {
   if (slug === 'black-tee' || slug === 'white-tee') continue; // merged into the one tee (its own entry)
   for (const c of Object.values(L.colours)) {

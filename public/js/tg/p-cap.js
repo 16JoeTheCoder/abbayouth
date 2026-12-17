@@ -19,7 +19,7 @@ const pairs = [
   [C[2], 'longsleeve', 'with the navy longsleeve'],
   [{ n: 'white-gooddeeds-crossword-tee-with-navy-cap-male-back-full-body', pos: '50% 84%', z: 1.9 }, 'jorts', 'with the charcoal jorts'],
 ].filter(([, s]) => has(s));
-$('#pairs .grid').append(...pairs.map(([ph, s, t]) => h('a', { href: `/shop/${drop.slug}/${s}` }, h('div.ph', img(ph, { sizes: '(max-width:760px) 64vw, 30vw', alt: t })), h('b', has(s).name), h('span', t))));
+$('#pairs .grid').append(...pairs.map(([ph, s, t]) => h('a', { href: `/aboveall/${drop.slug}/${s}` }, h('div.ph', img(ph, { sizes: '(max-width:760px) 64vw, 30vw', alt: t })), h('b', has(s).name), h('span', t))));
 
 const g = await boot();
 const { gsap } = g;

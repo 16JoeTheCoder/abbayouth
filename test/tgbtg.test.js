@@ -41,9 +41,9 @@ test('tgbtg: an in-person drop stays live with 0 stock and tells the page it is 
 });
 
 test('tgbtg: the old black and white tee links move to the merged tee', async () => {
-  const r = await itemPage(new Request('https://x.test/shop/tgbtg/black-tee'), { DB: makeDB() }, 'tgbtg', 'black-tee');
+  const r = await itemPage(new Request('https://x.test/aboveall/tgbtg/black-tee'), { DB: makeDB() }, 'tgbtg', 'black-tee');
   assert.equal(r.status, 301);
-  assert.equal(r.headers.get('location'), 'https://x.test/shop/tgbtg/tee');
+  assert.equal(r.headers.get('location'), 'https://x.test/aboveall/tgbtg/tee');
 });
 
 test('tgbtg: studio switch turns online orders and publishing on and off, and drop edits keep the switch', async () => {

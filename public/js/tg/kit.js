@@ -78,7 +78,7 @@ export async function boot() {
   return G;
 }
 
-// ------------------------------------------------------------------ menu (shared with /shop)
+// ------------------------------------------------------------------ menu (shared with /aboveall)
 let cartFn = () => {};
 function nav({ gsap, ST }) { cartFn = menu({ gsap, ST, online: ONLINE, eventAt: D.eventAt }); }
 export const cart = () => cartFn();
@@ -146,7 +146,7 @@ function online(v) {
     if (drop.counting && same >= v.available) { msg.textContent = `only ${v.available} left in ${sizeOf(v.label)}`; return; }
     bag.add({ variant_id: v.id, qty: 1, product_id: p.id, name: p.name, label: v.label, price: p.price, slug: drop.slug, item: p.slug, img: col.photos[0] ? src(col.photos[0], 640) : null, max: p.max_per_order || null, avail: drop.counting ? v.available : 99 });
     cart();
-    msg.replaceChildren('added. ', h('a', { href: '/shop/bag' }, 'view bag'));
+    msg.replaceChildren('added. ', h('a', { href: '/aboveall/bag' }, 'view bag'));
   };
   return h('div.how', h('div.row', add), msg);
 }
@@ -155,9 +155,9 @@ function online(v) {
 function rest() {
   const row = $('#rest .row');
   const others = P.filter((x) => x !== p);
-  if (row) row.replaceChildren(...others.map((x) => { const ph = leadPhoto(x); return h('a', { href: `/shop/${drop.slug}/${x.slug}` }, h('div.ph', ph ? img(ph, { sizes: '(max-width:760px) 62vw, 22vw' }) : h('div.noph', x.name)), h('b', x.name), h('span', idr(x.price))); }));
+  if (row) row.replaceChildren(...others.map((x) => { const ph = leadPhoto(x); return h('a', { href: `/aboveall/${drop.slug}/${x.slug}` }, h('div.ph', ph ? img(ph, { sizes: '(max-width:760px) 62vw, 22vw' }) : h('div.noph', x.name)), h('b', x.name), h('span', idr(x.price))); }));
   const nx = $('#next');
-  if (nx && P.length > 1) { const n = P[(P.indexOf(p) + 1) % P.length]; nx.href = `/shop/${drop.slug}/${n.slug}`; nx.replaceChildren(h('p.lbl', 'next piece'), h('p.d', n.name)); }
+  if (nx && P.length > 1) { const n = P[(P.indexOf(p) + 1) % P.length]; nx.href = `/aboveall/${drop.slug}/${n.slug}`; nx.replaceChildren(h('p.lbl', 'next piece'), h('p.d', n.name)); }
 }
 
 // ------------------------------------------------------------------ studio live preview (same origin only)

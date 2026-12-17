@@ -65,7 +65,7 @@ function topBar(d, back, extra) {
     h('div.se-t', h('div', h('p.se-kick', 'aboveall · ' + (d.number || 'drop')), h('h1', d.name)), chip),
     h('label.se-sw', pub, h('span', h('b', 'Published'), h('span.hint', 'Visible on the shop'))),
     h('span.hint.se-mode', s.online_orders ? 'Online orders are on.' : 'People order in person.', ' ', h('a', { href: '#/settings' }, 'Shop settings')),
-    h('div.acts', ...(extra || []), h('a.btn.sm', { href: `/shop`, target: '_blank', rel: 'noopener' }, svg(OPEN, 14), 'Open shop')));
+    h('div.acts', ...(extra || []), h('a.btn.sm', { href: `/aboveall`, target: '_blank', rel: 'noopener' }, svg(OPEN, 14), 'Open aboveall')));
 }
 
 // ------------------------------------------------------------------ the drop's pieces as cards
@@ -151,7 +151,7 @@ export async function shopEditor(v, [id, pick]) {
   segD.onclick = () => { size = 'desk'; localStorage.setItem('studio.spv', size); fit(); };
   segP.onclick = () => { size = 'phone'; localStorage.setItem('studio.spv', size); fit(); };
   new ResizeObserver(fit).observe(box);
-  const reload = () => { if (!shut && cur) frame.src = `/studio/preview/item/${d.slug}/${cur.slug || slugify(cur.name)}?t=${Date.now()}#buy`; };
+  const reload = () => { if (!shut && cur) frame.src = `/admin/preview/item/${d.slug}/${cur.slug || slugify(cur.name)}?t=${Date.now()}#buy`; };
   let ready = false;
   let read = () => ({});
   const push = () => ready && frame.contentWindow?.postMessage({ type: 'tg-preview', product: { ...read(), variants: cur.variants.map((x) => ({ id: x.id, label: x.label, in_stock: inStock(x), available: inStock(x) ? (counting ? available(x) : 1) : 0 })) } }, location.origin);
@@ -327,7 +327,7 @@ export async function shopEditor(v, [id, pick]) {
       reload();
     }), h('span', h('b', 'Visible on the shop'), visHint));
     form.replaceChildren(
-      h('div.se-head', title, h('a.btn.ghost.sm', { href: `/shop/${d.slug}/${p.slug || slugify(p.name)}`, target: '_blank', rel: 'noopener' }, svg(OPEN, 14), 'Open page')),
+      h('div.se-head', title, h('a.btn.ghost.sm', { href: `/aboveall/${d.slug}/${p.slug || slugify(p.name)}`, target: '_blank', rel: 'noopener' }, svg(OPEN, 14), 'Open page')),
       vis,
       h('label.f', h('span', 'Name'), name),
       h('label.f', h('span', 'Short line under the name'), sub),

@@ -47,7 +47,7 @@ export function lookbookFrames(items, drops) {
       name: live ? hit.p.name : x.label || '',
       price: live ? idr(hit.p.price) : '',
       left: live ? hit.p.available : null,
-      href: live ? `/shop/${hit.d.slug}` : '/shop',
+      href: live ? `/aboveall/${hit.d.slug}` : '/aboveall',
     };
   });
 }
@@ -119,13 +119,13 @@ export async function ditlPage(req, env) {
 export async function sitemap(env, req) {
   const base = env.SITE_URL || new URL(req.url).origin;
   const day = new Date().toISOString().slice(0, 10);
-  const urls = [['/', 'weekly', '1.0'], ['/shop', 'weekly', '0.8'], ['/ditl', 'weekly', '0.7'], ['/register', 'weekly', '0.6'], ['/serve', 'monthly', '0.6'], ['/privacy', 'yearly', '0.2'], ['/terms', 'yearly', '0.2']];
+  const urls = [['/', 'weekly', '1.0'], ['/aboveall', 'weekly', '0.8'], ['/ditl', 'weekly', '0.7'], ['/register', 'weekly', '0.6'], ['/serve', 'monthly', '0.6'], ['/privacy', 'yearly', '0.2'], ['/terms', 'yearly', '0.2']];
   // every visible piece page, so each one can be found on its own
   try {
     const drops = await loadDrops(env);
     for (const d of drops) {
       if (!['live', 'upcoming', 'soldout'].includes(d.state)) continue;
-      for (const p of d.products) if (p.active && p.slug && (d.slug !== 'tgbtg' || OWN_PAGES.includes(p.slug))) urls.push([`/shop/${d.slug}/${p.slug}`, 'weekly', '0.7']);
+      for (const p of d.products) if (p.active && p.slug && (d.slug !== 'tgbtg' || OWN_PAGES.includes(p.slug))) urls.push([`/aboveall/${d.slug}/${p.slug}`, 'weekly', '0.7']);
     }
   } catch { /* the fixed pages still go out */ }
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(([u, f, pr]) => `  <url><loc>${base}${u}</loc><lastmod>${day}</lastmod><changefreq>${f}</changefreq><priority>${pr}</priority></url>`).join('\n')}\n</urlset>\n`;
@@ -133,7 +133,7 @@ export async function sitemap(env, req) {
 }
 export function robots(env, req) {
   const base = env.SITE_URL || new URL(req.url).origin;
-  const txt = `User-agent: *\nDisallow: /studio\nDisallow: /scan\nDisallow: /api/\nDisallow: /p/\nDisallow: /o/\nDisallow: /q/\nSitemap: ${base}/sitemap.xml\n`;
+  const txt = `User-agent: *\nDisallow: /admin\nDisallow: /studio\nDisallow: /scan\nDisallow: /api/\nDisallow: /p/\nDisallow: /o/\nDisallow: /q/\nDisallow: /b/\nSitemap: ${base}/sitemap.xml\n`;
   return new Response(txt, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
 }
 

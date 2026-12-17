@@ -85,13 +85,13 @@ export function productLd(drop, p, { base = SITE, image = '' } = {}) {
     brand: { '@type': 'Brand', name: 'aboveall' },
     category: 'Apparel',
     ...(image ? { image: [abs(base, image)] } : {}),
-    url: `${base}/shop/${drop.slug}/${p.slug}`,
+    url: `${base}/aboveall/${drop.slug}/${p.slug}`,
     offers: {
       '@type': 'Offer',
       price: Number(p.price) || 0,
       priceCurrency: 'IDR',
       availability: inStock ? 'https://schema.org/InStoreOnly' : 'https://schema.org/OutOfStock',
-      url: `${base}/shop/${drop.slug}/${p.slug}`,
+      url: `${base}/aboveall/${drop.slug}/${p.slug}`,
       seller: { '@type': 'Organization', '@id': base + '/#church', name: FACT.name },
     },
   };

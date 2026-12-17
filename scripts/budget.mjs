@@ -2,7 +2,7 @@
 // Run against local dev or the live site:  node scripts/budget.mjs [base]   (default http://127.0.0.1:8787)
 // Fails (exit 1) when a page goes over its budget, so a heavy photo or script gets caught before it ships.
 const base = (process.argv[2] || 'http://127.0.0.1:8787').replace(/\/$/, '');
-const PAGES = { '/': 420, '/shop': 420, '/shop/tgbtg/tee': 420, '/ditl': 420 }; // KB each
+const PAGES = { '/': 420, '/aboveall': 420, '/aboveall/tgbtg/tee': 420, '/ditl': 420 }; // KB each
 const UA = { desktop: 'Mozilla/5.0 (X11; Linux x86_64) budget', phone: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) budget' };
 
 const size = async (u) => {

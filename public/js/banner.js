@@ -6,7 +6,7 @@ const KEY = 'ditl.order';
 const o = store.get(KEY);
 
 function mount(order) {
-  if (location.pathname.startsWith('/shop/order/')) return; // the order page shows its own timer
+  if (location.pathname.startsWith('/aboveall/order/')) return; // the order page shows its own timer
   const bar = document.createElement('a');
   bar.href = order.url;
   bar.className = 'holdbar';

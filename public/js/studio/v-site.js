@@ -27,13 +27,13 @@ export async function pagesView(v, [pg]) {
   const products = needsProducts && S.boot.caps.shop ? (await api('/api/studio/shop')).drops.flatMap((d) => d.products.map((p) => ({ id: String(p.id), name: `${p.name} · ${d.name}${d.status !== 'published' ? ' (draft drop)' : ''}` }))) : [];
   let dirty = data.dirty;
   const status = h('span.chip.neu', dirty ? 'Draft saved' : 'Published');
-  const frame = h('iframe.ed-frame', { title: `Live preview of the ${data.page.label} page`, src: `/studio/preview/${pg}` });
+  const frame = h('iframe.ed-frame', { title: `Live preview of the ${data.page.label} page`, src: `/admin/preview/${pg}` });
   const reload = debounce(() => {
     try {
       const y = frame.contentWindow?.scrollY || 0;
       frame.onload = () => frame.contentWindow?.scrollTo(0, y);
     } catch {}
-    frame.src = `/studio/preview/${pg}?t=${Date.now()}`;
+    frame.src = `/admin/preview/${pg}?t=${Date.now()}`;
   }, 400);
   const showBar = () => pubbar(dirty ? { n: dirty, onDiscard: discard, onPublish: publish } : null);
   const saved = (n) => {
@@ -111,7 +111,7 @@ export async function pagesView(v, [pg]) {
     });
     el.addEventListener('change', () => (f.choices ? saveDraft('content', f.key, el.value).catch(() => {}) : null));
     const reset = f.def !== (el.value ?? '') ? h('button.btn.ghost.sm', { type: 'button', onclick: () => { el.value = f.def; upd(); save.flush(); saveDraft('content', f.key, f.def).catch(() => {}); reset.remove(); } }, 'Use original') : null;
-    const hint = f.multiline ? 'Shows exactly as typed, capitals included.' : f.link ? 'A page on this site (/shop, #sundays) or a full https:// link.' : null;
+    const hint = f.multiline ? 'Shows exactly as typed, capitals included.' : f.link ? 'A page on this site (/aboveall, #sundays) or a full https:// link.' : null;
     return h('div.lbl', h('label', { for: id, style: { fontSize: '13px' } }, f.label), el, h('div.row', { style: { justifyContent: 'space-between', gap: '6px' } }, hint ? h('span.hint', { style: { flex: 1 } }, hint) : h('span'), f.choices ? null : count), wa, reset);
   }
 
@@ -381,14 +381,14 @@ export async function qrView(v, [sel]) {
   const host = r.origin.replace(/^https?:\/\//, '');
   const COLS = 'minmax(0,1.2fr) 150px minmax(0,1fr) 70px 110px';
   const cur = sel === 'new' ? null : r.qrs.find((x) => String(x.id) === sel) || r.qrs[0];
-  const PRESETS = [['/', 'Home'], ['/ditl', 'Dwell in the Light'], ['/register', 'Register'], ['/shop', 'Shop'], ['/serve', 'Serve sign-up']];
+  const PRESETS = [['/', 'Home'], ['/ditl', 'Dwell in the Light'], ['/register', 'Register'], ['/aboveall', 'aboveall'], ['/serve', 'Serve sign-up']];
   const rows = r.qrs.map((q) => h('a.trow', { href: '#/qr/' + q.id, 'aria-current': String(cur?.id === q.id) }, h('div.tbl', { style: { gridTemplateColumns: COLS, opacity: q.archived_at ? 0.55 : 1 } },
     h('span.bold', q.label, q.archived_at ? h('span.chip.neu', { style: { marginLeft: '6px' } }, 'Archived') : null), h('span.num.mute', '/q/' + q.slug), h('span.ell', q.target), h('span.num.bold', String(q.scans)), h('span.mute', q.last_scan ? fmtTime(q.last_scan).slice(5) : 'Never'))));
   const label = h('input', { type: 'text', maxlength: 80, value: cur?.label || '', placeholder: 'Poster 02 · school gate' });
   const slug = h('input', { type: 'text', maxlength: 32, value: cur?.slug || '', disabled: !!cur, placeholder: 'leave empty for a random one' });
   const isPreset = !cur || PRESETS.some(([p]) => p === cur.target);
   const dest = h('select', PRESETS.map(([p, l]) => h('option', { value: p, selected: cur?.target === p }, `${l} (${p})`)), h('option', { value: 'other', selected: !isPreset }, 'Other link…'));
-  const other = h('input', { type: 'url', placeholder: 'https://… or /shop/drop-name', value: isPreset ? '' : cur.target, hidden: isPreset });
+  const other = h('input', { type: 'url', placeholder: 'https://… or /aboveall/drop-name', value: isPreset ? '' : cur.target, hidden: isPreset });
   dest.onchange = () => (other.hidden = dest.value !== 'other');
   const target = () => (dest.value === 'other' ? other.value : dest.value);
   const save = h('button.btn.pri', { type: 'button' }, cur ? 'Save' : 'Create QR code');

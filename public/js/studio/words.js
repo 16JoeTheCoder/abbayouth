@@ -2,7 +2,7 @@
 // Edits save as drafts (the same draft → publish → undo as the Pages editor); Publish puts the page's drafts live.
 import { h, api, act, toast, confirmDlg } from './ui.js';
 
-const previewSrc = (e) => (e.path && e.path.startsWith('/shop/') && e.path.split('/').length === 4 ? `/studio/preview/item/${e.path.split('/')[2]}/${e.path.split('/')[3]}` : `/studio/preview/${e.page}`);
+const previewSrc = (e) => (e.path && e.path.startsWith('/aboveall/') && e.path.split('/').length === 4 ? `/admin/preview/item/${e.path.split('/')[2]}/${e.path.split('/')[3]}` : `/admin/preview/${e.page}`);
 const flat = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 

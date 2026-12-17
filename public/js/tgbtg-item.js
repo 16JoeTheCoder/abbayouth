@@ -182,7 +182,7 @@ function addToBag() {
   if (same >= v.available) return (msg.textContent = `only ${v.available} left in ${sizeOf(v.label)}`);
   bag.add({ variant_id: vid, qty: 1, product_id: p.id, name: p.name, label: v.label, price: p.price, slug: drop.slug, item: p.slug, img: col.photos[0] ? src(col.photos[0], 640) : null, max: p.max_per_order || null, avail: v.available });
   msg.className = 'msg ok';
-  msg.replaceChildren('added. ', h('a', { href: '/shop/bag' }, 'view bag →'));
+  msg.replaceChildren('added. ', h('a', { href: '/aboveall/bag' }, 'view bag →'));
   const b = document.querySelector('.sh .bag');
   b?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 450, easing: 'cubic-bezier(.16,1,.3,1)' });
 }
@@ -214,12 +214,12 @@ const rest = document.getElementById('rest');
 P.forEach((x, i) => {
   if (i === k) return;
   const lead = leadPhoto(x);
-  rest.append(h('a.rc', { href: `/shop/${drop.slug}/${x.slug}` }, h('figure', lead ? img(lead, { sizes: '(max-width:760px) 70vw, 24vw', alt: x.name }) : h('div.noph', x.name)), h('span.rn', x.name), h('span.rp.num', idr(x.price))));
+  rest.append(h('a.rc', { href: `/aboveall/${drop.slug}/${x.slug}` }, h('figure', lead ? img(lead, { sizes: '(max-width:760px) 70vw, 24vw', alt: x.name }) : h('div.noph', x.name)), h('span.rn', x.name), h('span.rp.num', idr(x.price))));
 });
 const nx = P[(k + 1) % P.length];
 const next = document.getElementById('next');
 if (nx && nx !== p) {
-  next.href = `/shop/${drop.slug}/${nx.slug}`;
+  next.href = `/aboveall/${drop.slug}/${nx.slug}`;
   const lead = leadPhoto(nx);
   next.append(h('span.nk', 'next piece →'), h('span.nt.disp', nx.name), h('figure', lead ? img(lead, { sizes: '(max-width:760px) 100vw, 40vw', alt: nx.name }) : null));
 } else next.hidden = true;

@@ -45,7 +45,7 @@ export async function formView(v, form = 'register', head = []) {
   bPreview.onclick = async () => {
     try {
       await saveDraft(bPreview);
-      window.open(form === 'serve' ? '/serve' : '/studio/preview', '_blank', 'noopener');
+      window.open(form === 'serve' ? '/serve' : '/admin/preview', '_blank', 'noopener');
     } catch {}
   };
   const bPublish = h('button.btn.pri', { type: 'button' }, 'publish');

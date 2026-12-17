@@ -150,7 +150,7 @@ export const PAGES = {
   ditl: { label: 'Dwell in the Light', path: '/ditl' },
   register: { label: 'Register', path: '/register' },
   pass: { label: 'Pass', path: '/ditl' },
-  shop: { label: 'Shop', path: '/shop' },
+  shop: { label: 'aboveall', path: '/aboveall' },
 };
 export const MUSIC_PAGES = ['home', 'ditl', 'register', 'pass', 'shop'];
 

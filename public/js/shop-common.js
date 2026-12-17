@@ -34,7 +34,7 @@ export function updateCount() {
 }
 updateCount();
 addEventListener('storage', updateCount);
-for (const a of document.querySelectorAll('.sh nav a')) if (location.pathname === a.getAttribute('href') || (a.getAttribute('href') === '/shop' && location.pathname.startsWith('/shop/') && !location.pathname.startsWith('/shop/bag'))) a.setAttribute('aria-current', 'page');
+for (const a of document.querySelectorAll('.sh nav a')) if (location.pathname === a.getAttribute('href') || (a.getAttribute('href') === '/aboveall' && location.pathname.startsWith('/aboveall/') && !location.pathname.startsWith('/aboveall/bag'))) a.setAttribute('aria-current', 'page');
 
 const WIDTHS = [480, 960, 1600, 2400];
 export function picture(image, { sizes = '50vw', max = 2400, cls = '', eager = false } = {}) {
@@ -85,7 +85,7 @@ export const now = () => Date.now() + skew;
 
 function ics(drop) {
   const t = new Date(drop.opens_at).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
-  const body = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//abbayouthpluit//drops//EN', 'BEGIN:VEVENT', `UID:${drop.slug}@abbayouthpluit.com`, `DTSTAMP:${t}`, `DTSTART:${t}`, `SUMMARY:${drop.name} drop opens`, `URL:${location.origin}/shop/${drop.slug}`, 'BEGIN:VALARM', 'TRIGGER:-PT10M', 'ACTION:DISPLAY', 'DESCRIPTION:drop opens soon', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const body = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//abbayouthpluit//drops//EN', 'BEGIN:VEVENT', `UID:${drop.slug}@abbayouthpluit.com`, `DTSTAMP:${t}`, `DTSTART:${t}`, `SUMMARY:${drop.name} drop opens`, `URL:${location.origin}/aboveall/${drop.slug}`, 'BEGIN:VALARM', 'TRIGGER:-PT10M', 'ACTION:DISPLAY', 'DESCRIPTION:drop opens soon', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
   const a = h('a', { href: URL.createObjectURL(new Blob([body], { type: 'text/calendar' })), download: `${drop.slug}.ics` });
   document.body.append(a);
   a.click();
@@ -145,7 +145,7 @@ export function productPanel(drop, root, { onProduct } = {}) {
         if (sameV >= v.available) return (msg.textContent = `only ${v.available} left in ${v.label}`);
         bag.add({ variant_id: vi, qty: 1, product_id: p.id, name: p.name, label: v.label, price: p.price, slug: drop.slug, max: p.max_per_order || null, avail: v.available });
         msg.className = 'msg ok';
-        msg.replaceChildren('added. ', h('a', { href: '/shop/bag' }, 'view bag'));
+        msg.replaceChildren('added. ', h('a', { href: '/aboveall/bag' }, 'view bag'));
       });
       root.append(add);
     }

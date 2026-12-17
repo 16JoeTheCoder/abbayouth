@@ -66,9 +66,9 @@ test('edge cache: public pages only, never the bag, orders or tracked-off query 
   const env = { CF_VERSION_METADATA: { id: 'abcdef1234' } };
   const k = (u, m = 'GET') => edgeKey(new Request('https://x.test' + u, { method: m }), env);
   assert.equal(k('/'), 'https://x.test/?__v=abcdef12');
-  assert.equal(k('/shop/tgbtg/tee?utm_source=ig'), 'https://x.test/shop/tgbtg/tee?__v=abcdef12');
-  assert.equal(k('/shop/'), 'https://x.test/shop?__v=abcdef12');
-  for (const u of ['/shop/bag', '/shop/find', '/studio', '/api/shop', '/p/x', '/shop?preview=1']) assert.equal(k(u), null, u);
+  assert.equal(k('/aboveall/tgbtg/tee?utm_source=ig'), 'https://x.test/aboveall/tgbtg/tee?__v=abcdef12');
+  assert.equal(k('/aboveall/'), 'https://x.test/aboveall?__v=abcdef12');
+  for (const u of ['/aboveall/bag', '/aboveall/find', '/admin', '/studio', '/api/shop', '/p/x', '/aboveall?preview=1']) assert.equal(k(u), null, u);
   assert.equal(k('/', 'POST'), null);
 });
 

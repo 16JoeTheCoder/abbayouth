@@ -18,7 +18,7 @@ export function card(d, k, { small = false } = {}) {
   }
   if (d.state === 'soldout' || small) box.append(stamp());
   const from = d.products.length ? Math.min(...d.products.map((p) => p.price)) : null;
-  return h('a.card', { href: `/shop/${d.slug}` }, box,
+  return h('a.card', { href: `/aboveall/${d.slug}` }, box,
     h('div.meta', h('span', { 'data-ac': '', style: { fontSize: '16px' } }, d.name), h('span.num.dim', { style: { fontSize: '15px' } }, small ? d.number || 'sold out' : from != null ? 'idr ' + from.toLocaleString('id-ID') : '')));
 }
 
@@ -28,8 +28,8 @@ if (feat) {
     feat.append(h('div.copy', h('h1.h', 'the shop'), h('p.body', copy('empty', 'Nothing live right now.'))));
   } else {
     const clock = h('span.num.dim');
-    const ctas = h('div.ctas', h('a.buy', { href: `/shop/${featured.slug}` }, h('span', featured.state === 'upcoming' ? 'see the drop' : 'shop the drop'), ARROW()));
-    if (next && next !== featured) ctas.append(h('a.ghostb', { href: `/shop/${next.slug}` }, h('span', 'next drop'), clock));
+    const ctas = h('div.ctas', h('a.buy', { href: `/aboveall/${featured.slug}` }, h('span', featured.state === 'upcoming' ? 'see the drop' : 'shop the drop'), ARROW()));
+    if (next && next !== featured) ctas.append(h('a.ghostb', { href: `/aboveall/${next.slug}` }, h('span', 'next drop'), clock));
     else if (next) ctas.append(h('span.ghostb', h('span', 'opens in'), clock));
     feat.append(
       h('div.burst', { 'aria-hidden': 'true', style: { left: '46%', top: '6%', width: '46%', height: '88%', opacity: '.9' } }),

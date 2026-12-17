@@ -41,13 +41,13 @@ function render() {
     nodes.push(h('p.body', 'Your items are held while the shop manager checks your payment. You’ll get an email with your ticket. Uploaded the wrong file? Upload again below.'), uploadBox());
   } else if (o.status === 'paid' || o.status === 'collected') {
     store.del('ditl.order');
-    nodes.push(h('p.body', 'Your ticket QR is in your email. Show it at the merch table at church.'), h('a.ghostb', { href: '/shop/find' }, h('span', 'lost the email? find my order')));
+    nodes.push(h('p.body', 'Your ticket QR is in your email. Show it at the merch table at church.'), h('a.ghostb', { href: '/aboveall/find' }, h('span', 'lost the email? find my order')));
   } else if (o.status === 'rejected') {
     store.del('ditl.order');
     nodes.push(h('p.body', o.reject_reason ? `Reason: ${o.reject_reason}` : 'Please message the shop manager if you think this is a mistake.'));
   } else {
     store.del('ditl.order');
-    nodes.push(h('a.buy', { href: '/shop' }, h('span', 'back to the shop')));
+    nodes.push(h('a.buy', { href: '/aboveall' }, h('span', 'back to aboveall')));
   }
   nodes.push(items);
   const w = wa(o);

@@ -197,7 +197,7 @@ export async function dropsList(v, [id, sub]) {
     name.oninput = () => (slug.value = name.value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40));
     const tpl = h('select', Object.entries(r.templates).map(([k, t]) => h('option', { value: k }, t.label)));
     const go = h('button.btn.pri', { type: 'button' }, 'Create as draft');
-    const d = h('dialog', h('h2', 'New drop'), h('div.col', h('label.f', h('span', 'Name'), name), h('label.f', h('span', 'Link: abbayouthpluit.com/shop/…'), slug), h('label.f', h('span', 'Template'), tpl)), h('div.row', go, h('button.btn', { type: 'button', onclick: () => d.close() }, 'Cancel')));
+    const d = h('dialog', h('h2', 'New drop'), h('div.col', h('label.f', h('span', 'Name'), name), h('label.f', h('span', 'Link: abbayouthpluit.com/aboveall/…'), slug), h('label.f', h('span', 'Template'), tpl)), h('div.row', go, h('button.btn', { type: 'button', onclick: () => d.close() }, 'Cancel')));
     go.onclick = () => act(go, async () => { const x = await api('/api/studio/drops', { method: 'POST', body: { name: name.value, slug: slug.value, template: tpl.value } }); d.close(); location.hash = '#/drops/' + x.id; }, 'Drop created as a draft');
     d.addEventListener('close', () => d.remove());
     document.body.append(d);

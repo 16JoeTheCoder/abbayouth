@@ -21,15 +21,15 @@ const R = {
   qr: re(`/qr/(p|o)/${TOKEN}\\.png`),
   img: re('/img/([a-z0-9-]{4,40})/(\\d{3,4})\\.webp'),
   proof: re('/files/proof/(XYZ-[A-Z0-9]{5})'),
-  order: re(`/shop/order/${TOKEN}`),
+  order: re(`/aboveall/order/${TOKEN}`),
   orderApi: re(`/api/shop/order/${TOKEN}`),
   proofApi: re(`/api/shop/order/${TOKEN}/proof`),
-  drop: re('/shop/([a-z0-9][a-z0-9-]{0,39})'),
-  item: re('/shop/([a-z0-9][a-z0-9-]{0,39})/([a-z0-9][a-z0-9-]{0,59})'),
+  drop: re('/aboveall/([a-z0-9][a-z0-9-]{0,39})'),
+  item: re('/aboveall/([a-z0-9][a-z0-9-]{0,39})/([a-z0-9][a-z0-9-]{0,59})'),
   q: re('/q/([^/]{1,40})'),
   music: re('/music/([a-z0-9]{6,24})'),
-  preview: re('/studio/preview/(home|ditl|register|pass|shop)'),
-  previewItem: re('/studio/preview/item/([a-z0-9][a-z0-9-]{0,39})/([a-z0-9][a-z0-9-]{0,59})'),
+  preview: re('/admin/preview/(home|ditl|register|pass|shop|aboveall)'),
+  previewItem: re('/admin/preview/item/([a-z0-9][a-z0-9-]{0,39})/([a-z0-9][a-z0-9-]{0,59})'),
 };
 
 async function route(req, env, ctx) {
@@ -63,7 +63,7 @@ async function route(req, env, ctx) {
     if ((x = R.proofApi.exec(p)) && m === 'POST') return shop.uploadProof(req, env, ctx, x[1]);
     if ((x = R.orderApi.exec(p)) && m === 'GET') return shop.orderStatus(req, env, x[1]);
 
-    if (p.startsWith('/api/scan/') || p.startsWith('/api/studio/')) {
+    if (p.startsWith('/api/scan/') || p.startsWith('/api/studio/') || p.startsWith('/api/admin/')) {
       const user = await identify(req, env);
       if (!user) return json({ error: 'please sign in again', signin: true }, 401);
       if (!user.roles.length) return json({ error: 'your account has no access yet' }, 403);
@@ -71,8 +71,9 @@ async function route(req, env, ctx) {
       if (p === '/api/scan/door' && m === 'POST') return scan.door(req, env, user);
       if (p === '/api/scan/collect/lookup' && m === 'POST') return scan.collectLookup(req, env, user);
       if (p === '/api/scan/collect/mark' && m === 'POST') return scan.collectMark(req, env, user);
-      if (p.startsWith('/api/studio/')) {
-        const res = await studio.handle(req, env, ctx, user, p.slice('/api/studio/'.length));
+      if (p.startsWith('/api/studio/') || p.startsWith('/api/admin/')) {
+        const sub = p.startsWith('/api/admin/') ? p.slice('/api/admin/'.length) : p.slice('/api/studio/'.length);
+        const res = await studio.handle(req, env, ctx, user, sub);
         // any saved change: drop this data centre's cached pages so the change shows at once
         if (m !== 'GET' && res.status < 400) ctx.waitUntil(edgePurge(env, url.origin));
         return res;
@@ -100,27 +101,33 @@ async function route(req, env, ctx) {
   if ((x = R.pass.exec(p))) return ev.passPage(req, env, x[1]);
   if ((x = R.ticket.exec(p))) return shop.ticketPage(req, env, x[1]);
 
-  // ---- shop pages
-  if (p === '/shop') return shop.hubPage(req, env);
-  if (p === '/shop/cart') return Response.redirect(new URL('/shop/bag', req.url), 302);
-  if (p === '/shop/archive') return Response.redirect(new URL('/shop', req.url).href, 302);
-  if (p === '/shop/bag') return shop.simplePage(req, env, 'bag');
-  if (p === '/shop/find') return shop.simplePage(req, env, 'find');
+  // ---- aboveall pages (301 redirect legacy /shop & /shop/* preserving subpath and query)
+  if (p === '/shop' || p.startsWith('/shop/')) {
+    return Response.redirect(new URL('/aboveall' + p.slice(5) + url.search, req.url).href, 301);
+  }
+  if (p === '/aboveall') return shop.hubPage(req, env);
+  if (p === '/aboveall/cart') return Response.redirect(new URL('/aboveall/bag' + url.search, req.url).href, 302);
+  if (p === '/aboveall/archive') return Response.redirect(new URL('/aboveall' + url.search, req.url).href, 302);
+  if (p === '/aboveall/bag') return shop.simplePage(req, env, 'bag');
+  if (p === '/aboveall/find') return shop.simplePage(req, env, 'find');
   if ((x = R.order.exec(p))) return shop.orderPage(req, env, x[1]);
   if ((x = R.drop.exec(p))) return shop.dropPage(req, env, x[1]);
   if ((x = R.item.exec(p))) return shop.itemPage(req, env, x[1], x[2]);
 
   // ---- staff apps (Cloudflare Access in front; roles checked here and on every API call)
+  if (p === '/studio' || p.startsWith('/studio/')) {
+    return Response.redirect(new URL('/admin' + p.slice(7) + url.search, req.url).href, 301);
+  }
   if ((x = R.previewItem.exec(p))) {
-    // A product page for the studio's shop editor, drafts included (iframe; the editor pushes unsaved edits by postMessage).
+    // A product page for the admin shop editor, drafts included (iframe; the editor pushes unsaved edits by postMessage).
     const user = await identify(req, env);
     if (!can(user, 'shop')) return page(env, req, '/_pages/no-access.html', { status: 403, data: { email: user?.email || null } });
     return shop.itemPage(req, env, x[1], x[2], { preview: true, cfg: await draftConfig(env, 'shop') });
   }
   if ((x = R.preview.exec(p))) {
-    // Live preview of a page with its unpublished drafts, for the studio Pages editor (iframe).
+    // Live preview of a page with its unpublished drafts, for the admin Pages editor (iframe).
     const user = await identify(req, env);
-    const pg = x[1];
+    const pg = x[1] === 'aboveall' ? 'shop' : x[1];
     if (!can(user, pg === 'shop' ? 'shop' : 'site')) return page(env, req, '/_pages/no-access.html', { status: 403, data: { email: user?.email || null } });
     const cfg = await draftConfig(env, pg);
     if (pg === 'home') return site.homePage(req, env, { cfg, preview: true });
@@ -129,15 +136,13 @@ async function route(req, env, ctx) {
     if (pg === 'shop') return shop.hubPage(req, env, { cfg, preview: true });
     return page(env, req, '/_pages/home.html', { cfg, frame: true });
   }
-  if (p === '/studio/preview') {
+  if (p === '/admin/preview') {
     const user = await identify(req, env);
     if (!can(user, 'form')) return page(env, req, '/_pages/no-access.html', { status: 403, data: { email: user?.email || null } });
     const row = await env.DB.prepare("SELECT id, definition FROM form_versions WHERE status IN ('draft','published') ORDER BY CASE status WHEN 'draft' THEN 0 ELSE 1 END, id DESC LIMIT 1").first();
     return page(env, req, '/_pages/register.html', { data: { open: true, preview: true, form: row ? JSON.parse(row.definition) : null, version: 'p' + (row?.id || 0), sitekey: '' } });
   }
-  // /admin is the name people naturally type; the dashboard itself lives at /studio
-  if (p === '/admin' || p === '/admin/') return Response.redirect(new URL('/studio', req.url).href, 302);
-  if (p === '/scan' || p === '/studio' || p.startsWith('/studio/')) {
+  if (p === '/scan' || p === '/admin' || p.startsWith('/admin/')) {
     const user = await identify(req, env);
     const app = p === '/scan' ? 'scan' : 'studio';
     const ok = user && (app === 'scan' ? can(user, 'door') || can(user, 'collect') : can(user, 'studio'));

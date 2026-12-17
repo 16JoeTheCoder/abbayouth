@@ -4,8 +4,8 @@
 // The cache key carries the deployed version, so a deploy never serves an old page.
 export const EDGE_TTL = 60;
 
-const PAGES = /^\/(|ditl|serve|privacy|terms|shop|shop\/[a-z0-9][a-z0-9-]{0,39}(\/[a-z0-9][a-z0-9-]{0,59})?)$/;
-const NEVER = /^\/shop\/(bag|find|cart|archive|order)(\/|$)/;
+const PAGES = /^\/(|ditl|serve|privacy|terms|aboveall|aboveall\/[a-z0-9][a-z0-9-]{0,39}(\/[a-z0-9][a-z0-9-]{0,59})?)$/;
+const NEVER = /^\/aboveall\/(bag|find|cart|archive|order)(\/|$)/;
 // Ad and share trackers don't change a page, so they don't split the cache.
 const TRACKERS = /^(utm_[a-z]+|fbclid|gclid|igshid|si|ref)$/;
 
@@ -46,12 +46,12 @@ export function edgePut(key, res, ctx) {
 
 // Drops this data centre's copies of every public page (called after any studio change).
 export async function edgePurge(env, origin) {
-  const paths = ['/', '/ditl', '/serve', '/privacy', '/terms', '/shop'];
+  const paths = ['/', '/ditl', '/serve', '/privacy', '/terms', '/aboveall'];
   try {
     const { results } = await env.DB.prepare('SELECT d.slug AS d, p.slug AS p FROM products p JOIN drops d ON d.id = p.drop_id WHERE p.slug IS NOT NULL').all();
     const drops = new Set();
-    for (const r of results || []) { drops.add(r.d); paths.push(`/shop/${r.d}/${r.p}`); }
-    for (const d of drops) paths.push(`/shop/${d}`);
+    for (const r of results || []) { drops.add(r.d); paths.push(`/aboveall/${r.d}/${r.p}`); }
+    for (const d of drops) paths.push(`/aboveall/${d}`);
   } catch (e) { /* the fixed pages still get purged */ }
   const v = version(env);
   await Promise.all(paths.map((p) => caches.default.delete(`${origin}${p}?__v=${v}`).catch(() => false)));

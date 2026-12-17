@@ -18,8 +18,8 @@ export async function dropsView(v, [id]) {
   const live = r.drops.filter((d) => ['live', 'upcoming', 'soldout'].includes(d.state)).length;
   v.replaceChildren(h('h1', 'drops'), h('p.lead', `A drop is a template plus your photos, words, products and stock. ${live} of ${r.maxLive} live or scheduled.`),
     h('div.tablewrap', h('table', h('thead', h('tr', h('th', 'drop'), h('th', 'template'), h('th', 'state'), h('th', 'left'), h('th', 'opens'), h('th', ''))),
-      h('tbody', r.drops.map((d) => h('tr', h('td', h('div', d.name), h('div.muted', '/shop/' + d.slug + (d.is_sample ? ' · sample' : ''))), h('td', d.template), h('td', pill(d.state)), h('td', `${d.available} / ${d.total}`), h('td', fmtTime(d.opens_at) || 'now'), h('td', h('a.btn.sm', { href: `#/drops/${d.id}` }, 'edit'))))))),
-    h('h2', 'new drop'), h('div.box', { style: { maxWidth: '640px' } }, field('name', name), field('link name', slug, 'abbayouthpluit.com/shop/…'), field('template', tpl), h('div.row', create)));
+      h('tbody', r.drops.map((d) => h('tr', h('td', h('div', d.name), h('div.muted', '/aboveall/' + d.slug + (d.is_sample ? ' · sample' : ''))), h('td', d.template), h('td', pill(d.state)), h('td', `${d.available} / ${d.total}`), h('td', fmtTime(d.opens_at) || 'now'), h('td', h('a.btn.sm', { href: `#/drops/${d.id}` }, 'edit'))))))),
+    h('h2', 'new drop'), h('div.box', { style: { maxWidth: '640px' } }, field('name', name), field('link name', slug, 'abbayouthpluit.com/aboveall/…'), field('template', tpl), h('div.row', create)));
 }
 
 async function dropEditor(v, r, id) {
@@ -59,7 +59,7 @@ async function dropEditor(v, r, id) {
 
   v.replaceChildren(
     h('a', { href: '#/drops' }, '← all drops'),
-    h('div.row', { style: { justifyContent: 'space-between', marginTop: '8px' } }, h('h1', d.name), h('div.row', pill(d.state), h('a.btn.line.sm', { href: `/shop/${d.slug}`, target: '_blank', rel: 'noopener' }, 'open page'))),
+    h('div.row', { style: { justifyContent: 'space-between', marginTop: '8px' } }, h('h1', d.name), h('div.row', pill(d.state), h('a.btn.line.sm', { href: `/aboveall/${d.slug}`, target: '_blank', rel: 'noopener' }, 'open page'))),
     d.is_sample ? h('p.lead', { style: { color: 'var(--lime)' } }, 'This is the sample drop. Rename it and change everything, or leave it as a draft.') : null,
     h('div.split',
       h('div.col', name.wrap, num.wrap, tag.wrap, bodyF.wrap, field('template', tplSel, 'Changing the template changes which photo spots the drop has.'),

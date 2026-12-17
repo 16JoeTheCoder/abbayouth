@@ -17,7 +17,7 @@ export function footHtml(content = {}, { home = false } = {}) {
     `<div class="blurb"><img class="ay-logo" src="/assets/brand/ay-logo-256.webp" alt="AbbaYouth XYZ" width="96" height="96" loading="lazy" decoding="async">` +
     `<div><p data-c="ay.foot.blurb">${t('ay.foot.blurb', 'Teens and students in Pluit, figuring out faith together.')}</p><p class="id" lang="id">Gereja anak muda di Pluit, Jakarta Utara.</p></div></div>` +
     `<div><h3>visit</h3><p>Sundays · 10:00 AM</p><p>HOM, 3rd Floor<br>Jl. Pluit Raya No. 40–43<br>North Jakarta</p></div>` +
-    `<div><h3>explore</h3><a href="/ditl">dwell in the light</a><a href="/shop">aboveall shop</a><a href="${serve}">serve with us</a></div>` +
+    `<div><h3>explore</h3><a href="/ditl">dwell in the light</a><a href="/aboveall">aboveall</a><a href="${serve}">serve with us</a></div>` +
     `<div><h3>follow</h3><a href="${escapeHtml(ig)}" rel="me noopener">instagram</a><a href="${escapeHtml(yt)}" rel="me noopener">youtube</a></div>` +
     `</div>` +
     `<div class="legal"><span>© ${new Date().getUTCFullYear()} AbbaYouth XYZ · <a href="/privacy">privacy</a> · <a href="/terms">terms</a></span><span data-c="ay.foot.credit">${t('ay.foot.credit', 'built by josef')}</span></div>`

@@ -11,7 +11,7 @@ function renderLines() {
   linesEl.replaceChildren();
   co.hidden = !lines.length;
   if (!lines.length) {
-    linesEl.append(h('p.empty', 'Your bag is empty.'), h('a.buy', { href: '/shop' }, h('span', 'back to the shop'), ARROW()));
+    linesEl.append(h('p.empty', 'Your bag is empty.'), h('a.buy', { href: '/aboveall' }, h('span', 'back to aboveall'), ARROW()));
     return;
   }
   for (const l of lines) {
@@ -29,7 +29,7 @@ function renderLines() {
     };
     const lab = /·|size/.test(l.label) ? l.label : `size ${l.label}`;
     linesEl.append(h('div.line' + (l.img ? '.has-img' : ''),
-      l.img ? h('a.thumb', { href: l.item ? `/shop/${l.slug}/${l.item}` : '/shop', 'aria-hidden': 'true', tabindex: '-1' }, h('img', { src: l.img, alt: '', width: 72, height: 90, loading: 'lazy' })) : null,
+      l.img ? h('a.thumb', { href: l.item ? `/aboveall/${l.slug}/${l.item}` : '/aboveall', 'aria-hidden': 'true', tabindex: '-1' }, h('img', { src: l.img, alt: '', width: 72, height: 90, loading: 'lazy' })) : null,
       h('div', h('div.t', { 'data-ac': '' }, l.name), h('div.dim', { style: { fontSize: '14px', marginTop: '4px' } }, `${lab} · ${idr(l.price)}`),
         h('div.qtyc', h('button.icon', { type: 'button', 'aria-label': `one less ${l.name} ${l.label}`, onclick: () => set(l.qty - 1) }, '−'), h('output', { 'aria-live': 'polite' }, String(l.qty)), h('button.icon', { type: 'button', 'aria-label': `one more ${l.name} ${l.label}`, onclick: () => set(l.qty + 1) }, '+'))),
       h('div.num', { style: { textAlign: 'right' } }, idr(l.price * l.qty), h('div', h('button', { type: 'button', class: 'dim', style: { background: 'none', border: 0, textDecoration: 'underline', cursor: 'pointer', minHeight: '44px', fontSize: '14px' }, onclick: () => set(0) }, 'remove')))));

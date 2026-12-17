@@ -500,7 +500,7 @@ export async function searchWords(env, user, q, limit = 12, origin) {
         l: value ? around(value, lv.includes(lq) ? q : value.slice(0, 1), 70) : `(removed: ${around(x.text, q, 50)})`,
         sub: `${FILE_LABEL(file)}${x.near ? ' · ' + x.near : ''}${draft ? ' · not published yet' : live !== undefined ? ' · edited' : ''}`,
         href: '#/pages/' + pg,
-        edit: { entity: 'text', key, page: pg, label: `Words on the ${FILE_LABEL(file)}${file.startsWith('tg/') ? '' : ' page'}`, value, def: x.text, max: 400, multiline: false, link: false, choices: null, draft, path: file.startsWith('tg/') ? `/shop/tgbtg/${file.slice(3)}` : PAGES[pg]?.path },
+        edit: { entity: 'text', key, page: pg, label: `Words on the ${FILE_LABEL(file)}${file.startsWith('tg/') ? '' : ' page'}`, value, def: x.text, max: 400, multiline: false, link: false, choices: null, draft, path: file.startsWith('tg/') ? `/aboveall/tgbtg/${file.slice(3)}` : PAGES[pg]?.path },
         score: 2,
       });
     }
