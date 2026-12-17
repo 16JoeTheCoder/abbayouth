@@ -143,84 +143,276 @@ function bulkDialog(cur, after) {
   const opts = optionsOf(q8);
   const multi = q8.type === 'multi';
   const emptyChoice = () => (multi ? [] : '');
+  const cloneChoice = (v) => (Array.isArray(v) ? [...v] : v || '');
   const state = {
     label: '',
     email: S.boot?.email || '',
+    defaultChoice: emptyChoice(),
     rows: [{ name: '', value: emptyChoice() }],
     step: 1,
   };
-  const body = h('div.col');
-  const dialog = h('dialog', { 'aria-label': 'Bulk add attendees', style: { maxWidth: '860px', width: 'calc(100vw - 32px)' } }, body);
+  const dialog = h('dialog', {
+    'aria-label': 'Bulk add attendees',
+    style: {
+      maxWidth: '860px',
+      width: 'calc(100vw - 24px)',
+      maxHeight: '85vh',
+      padding: '0',
+      display: 'flex',
+      flexDirection: 'column',
+      overflow: 'hidden',
+      outline: 'none',
+    },
+  });
   dialog.addEventListener('close', () => dialog.remove());
 
   const choiceText = (v) => (Array.isArray(v) ? v.map((x) => optionLabel(q8, x)).join('; ') : optionLabel(q8, v));
   const validChoice = (v) => (Array.isArray(v) ? v.length > 0 : !!v);
+  const shortOptLabel = (lbl) => {
+    const s = String(lbl || '').trim();
+    if (s.length <= 22) return s;
+    const cut = s.split(/[—–(,:]/)[0].trim();
+    return cut.length >= 3 && cut.length <= 24 ? cut : s.slice(0, 20) + '…';
+  };
+  const cleanPastedNames = (raw) =>
+    String(raw || '')
+      .split(/\r?\n/)
+      .map((line) =>
+        line
+          .replace(/[\u200e\u200f\ufeff\u202a-\u202e]/g, '')
+          .trim()
+          .replace(/^(?:\s*(?:\d{1,3}\s*[.):\-–—]|[-–—*•●▪▫▸►✓✔✅➤➔]+)\s*)+/, '')
+          .trim(),
+      )
+      .filter(Boolean);
 
-  function makeChoice(current, onChange, ariaLabel) {
+  function makeChoice(current, onChange, ariaLabel, { compact = false } = {}) {
     if (!multi) {
-      const sel = h('select', { 'aria-label': ariaLabel }, h('option', { value: '' }, 'Choose…'), opts.map((o) => h('option', { value: o.value }, o.label)));
+      const sel = h(
+        'select',
+        {
+          'aria-label': ariaLabel,
+          style: compact ? { flex: '0 1 200px', minWidth: '130px', width: 'auto', maxWidth: '100%' } : { width: '100%' },
+        },
+        h('option', { value: '' }, 'Community…'),
+        opts.map((o) => h('option', { value: o.value }, o.label)),
+      );
       sel.value = current || '';
       sel.onchange = () => onChange(sel.value);
       return { el: sel, get: () => sel.value };
     }
     const selected = new Set(Array.isArray(current) ? current : []);
-    const boxes = opts.map((o) => {
-      const cb = h('input', { type: 'checkbox', value: o.value, checked: selected.has(o.value) });
-      cb.onchange = () => {
-        if (cb.checked) selected.add(o.value);
-        else selected.delete(o.value);
+    const stylePill = (btn, on) => {
+      btn.setAttribute('aria-pressed', String(on));
+      btn.style.background = on ? 'var(--ink, #111)' : 'transparent';
+      btn.style.color = on ? 'var(--bg, #fff)' : 'inherit';
+      btn.style.borderColor = on ? 'var(--ink, #111)' : 'var(--line, #ccc)';
+    };
+    const pills = opts.map((o) => {
+      const on = selected.has(o.value);
+      const btn = h(
+        'button',
+        {
+          type: 'button',
+          title: o.label,
+          'aria-label': `${ariaLabel}: ${o.label}`,
+          style: {
+            padding: '4px 9px',
+            borderRadius: '999px',
+            lineHeight: '1.25',
+            border: '1px solid var(--line, #ccc)',
+            cursor: 'pointer',
+            whiteSpace: 'nowrap',
+            minHeight: '30px',
+            font: 'inherit',
+            fontSize: '12px',
+          },
+        },
+        shortOptLabel(o.label),
+      );
+      stylePill(btn, on);
+      btn.onclick = () => {
+        if (selected.has(o.value)) selected.delete(o.value);
+        else selected.add(o.value);
+        stylePill(btn, selected.has(o.value));
         onChange([...selected]);
       };
-      return h('label', { style: { display: 'inline-flex', alignItems: 'center', gap: '4px', marginRight: '10px' } }, cb, o.label);
+      return btn;
     });
-    const el = h('div', { 'aria-label': ariaLabel }, boxes);
+    const el = h('div', { role: 'group', 'aria-label': ariaLabel, style: { display: 'inline-flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center' } }, pills);
     return { el, get: () => [...selected] };
   }
 
+  function renderFrame(title, subtitle, contentNodes, footerLeft, footerRight) {
+    const header = h(
+      'div',
+      {
+        style: {
+          flexShrink: 0,
+          padding: '14px 20px 12px',
+          borderBottom: '1px solid var(--line, #e2e2e2)',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'flex-start',
+          gap: '12px',
+        },
+      },
+      h('div', { style: { minWidth: 0 } }, h('h2', { style: { margin: 0 } }, title), subtitle ? h('p.mute.small', { style: { margin: '3px 0 0' } }, subtitle) : null),
+      h('button.ico', { type: 'button', 'aria-label': 'Close dialog', onclick: () => dialog.close() }, svg(ICON.x, 18)),
+    );
+    const scrollBody = h(
+      'div',
+      {
+        style: {
+          flex: '1 1 auto',
+          minHeight: '0',
+          overflowY: 'auto',
+          padding: '14px 20px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '12px',
+        },
+      },
+      ...contentNodes,
+    );
+    const footer = h(
+      'div',
+      {
+        style: {
+          flexShrink: 0,
+          padding: '12px 20px',
+          borderTop: '1px solid var(--line, #e2e2e2)',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '10px',
+          flexWrap: 'wrap',
+        },
+      },
+      h('div.row', { style: { gap: '8px', alignItems: 'center' } }, footerLeft || null),
+      h('div.row', { style: { gap: '8px', alignItems: 'center', marginLeft: 'auto' } }, ...(Array.isArray(footerRight) ? footerRight : [footerRight])),
+    );
+    dialog.replaceChildren(header, scrollBody, footer);
+  }
+
   function drawStep1(message = '') {
-    const labelInput = h('input', { type: 'text', maxlength: 120, value: state.label, placeholder: 'e.g. Pluit Cell Group / SMA 12 Youth' });
+    const labelInput = h('input', { type: 'text', maxlength: 120, value: state.label, placeholder: 'e.g. Pluit Cell Group / SMA 12' });
     labelInput.addEventListener('input', () => { state.label = labelInput.value; });
     const emailInput = h('input', { type: 'email', maxlength: 160, value: state.email, placeholder: 'name@email.com', required: true });
     emailInput.addEventListener('input', () => { state.email = emailInput.value; });
-    const pasteArea = h('textarea', { rows: 3, placeholder: 'Paste names, one per line…', 'aria-label': 'Paste attendee names' });
-    let allValue = emptyChoice();
-    const applyControl = makeChoice(emptyChoice(), (v) => { allValue = v; }, `Apply ${q8.label} to all rows`);
-    const rowsBox = h('div', { style: { maxHeight: '42vh', overflow: 'auto', display: 'flex', flexDirection: 'column', gap: '8px' } });
+
+    const pasteArea = h('textarea', {
+      rows: 2,
+      placeholder: 'Paste WhatsApp list (1. Name, - Name, • Name)…',
+      'aria-label': 'Paste attendee names',
+      style: { minHeight: '56px', resize: 'vertical' },
+    });
+    const applyControl = makeChoice(state.defaultChoice, (v) => { state.defaultChoice = v; }, `Default ${q8.label} for pasted rows`, { compact: true });
+    const rowsBox = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px' } });
+    const listTitle = h('b');
+    const readyBadge = h('span.chip.neu.num');
+    const next = h('button.btn.pri', { type: 'button' }, 'Review & Register 0');
+
+    const syncCounts = () => {
+      const ready = state.rows.filter((r) => r.name.trim() && validChoice(r.value)).length;
+      const missing = state.rows.length - ready;
+      listTitle.textContent = `Attendees (${state.rows.length})`;
+      readyBadge.className = 'chip num ' + (missing === 0 && ready > 0 ? 'okc' : 'warn');
+      readyBadge.textContent = `${ready} ready / ${missing} missing`;
+      next.textContent = `Review & Register ${ready}`;
+    };
 
     const drawRows = () => {
-      rowsBox.replaceChildren(...state.rows.map((row, i) => {
-        const nameInput = h('input', { type: 'text', maxlength: 120, value: row.name, placeholder: 'Full name', 'aria-label': `Attendee ${i + 1} name`, required: true });
-        nameInput.addEventListener('input', () => { row.name = nameInput.value; });
-        const control = makeChoice(row.value, (v) => { row.value = v; }, `${q8.label} for attendee ${i + 1}`);
-        return h('div.row', { style: { alignItems: 'flex-end', gap: '8px', padding: '8px', border: '1px solid var(--line, #ddd)', borderRadius: '8px' } },
-          h('label.f', { style: { flex: '1 1 190px', margin: 0 } }, h('span', `Name ${i + 1}`), nameInput),
-          h('div', { style: { flex: '1 1 240px' } }, h('span.mute.xs', { style: { display: 'block', marginBottom: '4px' } }, q8.label), control.el),
-          h('button.btn.line.sm', { type: 'button', 'aria-label': `Remove attendee ${i + 1}`, onclick: () => { if (state.rows.length > 1) state.rows.splice(i, 1); else state.rows[0] = { name: '', value: emptyChoice() }; drawRows(); } }, 'Remove'));
-      }));
+      rowsBox.replaceChildren(
+        ...state.rows.map((row, i) => {
+          const nameInput = h('input', {
+            type: 'text',
+            maxlength: 120,
+            value: row.name,
+            placeholder: 'Full name',
+            'aria-label': `Attendee ${i + 1} name`,
+            required: true,
+            style: { flex: '1 1 160px', minWidth: '120px' },
+          });
+          nameInput.addEventListener('input', () => {
+            row.name = nameInput.value;
+            syncCounts();
+          });
+          const control = makeChoice(
+            row.value,
+            (v) => {
+              row.value = v;
+              syncCounts();
+            },
+            `${q8.label} for attendee ${i + 1}`,
+            { compact: true },
+          );
+          const rm = h(
+            'button.ico',
+            {
+              type: 'button',
+              'aria-label': `Remove attendee ${i + 1}`,
+              title: 'Remove row',
+              style: { flexShrink: 0 },
+              onclick: () => {
+                if (state.rows.length > 1) state.rows.splice(i, 1);
+                else state.rows[0] = { name: '', value: cloneChoice(state.defaultChoice) };
+                drawRows();
+              },
+            },
+            svg(ICON.x, 15),
+          );
+          return h(
+            'div',
+            {
+              style: {
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                flexWrap: 'wrap',
+                padding: '6px 8px',
+                border: '1px solid var(--line, #e2e2e2)',
+                borderRadius: '8px',
+              },
+            },
+            h('span.mute.num.xs', { style: { minWidth: '22px', textAlign: 'right', flexShrink: 0 } }, String(i + 1)),
+            nameInput,
+            control.el,
+            rm,
+          );
+        }),
+      );
+      syncCounts();
     };
+
     const addRow = () => {
       if (state.rows.length >= 500) return toast('Keep a batch to 500 attendees or fewer', { err: true });
-      state.rows.push({ name: '', value: emptyChoice() });
+      state.rows.push({ name: '', value: cloneChoice(state.defaultChoice) });
       drawRows();
     };
+
     const addPasted = () => {
-      const names = pasteArea.value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+      const names = cleanPastedNames(pasteArea.value);
       if (!names.length) return toast('Paste at least one name first', { err: true });
       const room = 500 - state.rows.length;
       if (room <= 0) return toast('Keep a batch to 500 attendees or fewer', { err: true });
-      const use = names.slice(0, room);
-      if (state.rows.length === 1 && !state.rows[0].name && !validChoice(state.rows[0].value)) state.rows = use.map((name) => ({ name, value: emptyChoice() }));
-      else state.rows.push(...use.map((name) => ({ name, value: emptyChoice() })));
+      const isSingleEmpty = state.rows.length === 1 && !state.rows[0].name.trim() && !validChoice(state.rows[0].value);
+      const use = names.slice(0, isSingleEmpty ? 500 : room);
+      const newRows = use.map((name) => ({ name, value: cloneChoice(state.defaultChoice) }));
+      if (isSingleEmpty) state.rows = newRows;
+      else state.rows.push(...newRows);
       pasteArea.value = '';
       drawRows();
+      toast(`Added ${newRows.length} attendee${newRows.length === 1 ? '' : 's'}`);
     };
+
     const applyAll = () => {
-      if (!validChoice(allValue)) return toast(`Choose a ${q8.label} answer first`, { err: true });
-      for (const row of state.rows) row.value = Array.isArray(allValue) ? [...allValue] : allValue;
+      if (!validChoice(state.defaultChoice)) return toast(`Choose a ${q8.label} option first`, { err: true });
+      for (const row of state.rows) row.value = cloneChoice(state.defaultChoice);
       drawRows();
       toast(`Applied to all ${state.rows.length} rows`);
     };
-    const next = h('button.btn.pri', { type: 'button' }, 'Next: Review');
+
     next.onclick = () => {
       state.email = state.email.trim();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(state.email)) return toast('Enter a valid shared delivery email', { err: true });
@@ -232,84 +424,139 @@ function bulkDialog(cur, after) {
       state.step = 2;
       drawStep2();
     };
+
     drawRows();
-    body.replaceChildren(
-      h('h2', 'Bulk Add Attendees'),
-      h('p.mute.small', 'Register people without email or smartphone. Generates one phone-first QR Portal link (/b/...) and emails it to the shared delivery email.'),
-      field('Batch label (optional)', labelInput, 'Shown at the top of the shareable QR Portal.'),
-      field('Shared delivery email (required)', emailInput, 'One clean email with the QR Portal link and attendee list will be sent here.'),
-      h('div.panel', { style: { padding: '12px', display: 'flex', flexDirection: 'column', gap: '10px' } },
-        h('div.row', { style: { alignItems: 'flex-end', gap: '8px', flexWrap: 'wrap' } },
-          h('label.f', { style: { flex: '1 1 260px', margin: 0 } }, h('span', 'Quick add: paste names, one per line'), pasteArea),
-          h('button.btn', { type: 'button', onclick: addPasted }, 'Add names')),
-        h('div.row', { style: { alignItems: 'flex-end', gap: '8px', flexWrap: 'wrap' } },
-          h('div', { style: { flex: '1 1 280px' } }, h('span.mute.xs', { style: { display: 'block', marginBottom: '4px' } }, `Apply to all rows: ${q8.label}`), applyControl.el),
-          h('button.btn.line', { type: 'button', onclick: applyAll }, 'Apply to all rows'))),
-      h('div.row', { style: { justifyContent: 'space-between', alignItems: 'center' } }, h('b', `Attendees (${state.rows.length})`), h('button.btn.sm', { type: 'button', onclick: addRow }, '+ Add Row')),
-      rowsBox,
-      message ? h('p', { role: 'alert', style: { color: 'var(--err, #b42318)' } }, message) : null,
-      h('div.row', { style: { justifyContent: 'flex-end', gap: '8px', marginTop: '12px' } },
-        h('button.btn', { type: 'button', onclick: () => dialog.close() }, 'Cancel'),
-        next));
+
+    const metaGrid = h(
+      'div',
+      { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px' } },
+      field('Batch label (optional)', labelInput),
+      field('Shared delivery email (required)', emailInput),
+    );
+
+    const quickPanel = h(
+      'div.panel',
+      { style: { padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: '8px' } },
+      h(
+        'div.row',
+        { style: { alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
+        h('span.mute.xs', { style: { fontWeight: 600 } }, `Default (${q8.label}):`),
+        applyControl.el,
+        h('button.btn.line.sm', { type: 'button', onclick: applyAll }, 'Apply to all'),
+      ),
+      h(
+        'div.row',
+        { style: { alignItems: 'flex-end', gap: '8px', flexWrap: 'wrap' } },
+        h('div', { style: { flex: '1 1 240px' } }, pasteArea),
+        h('button.btn.sm', { type: 'button', onclick: addPasted }, 'Add names'),
+      ),
+    );
+
+    renderFrame(
+      'Bulk Add Attendees',
+      'Generates one shareable QR Portal (/b/…) and emails it to the shared delivery email.',
+      [
+        metaGrid,
+        quickPanel,
+        h(
+          'div.row',
+          { style: { justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
+          h('div.row', { style: { gap: '8px', alignItems: 'center' } }, listTitle, readyBadge),
+          h('button.btn.sm', { type: 'button', onclick: addRow }, '+ Add Row'),
+        ),
+        rowsBox,
+        message ? h('p', { role: 'alert', style: { color: 'var(--err, #b42318)', margin: 0 } }, message) : null,
+      ],
+      h('span.mute.xs', 'Strips 1., -, • automatically on paste'),
+      [h('button.btn', { type: 'button', onclick: () => dialog.close() }, 'Cancel'), next],
+    );
   }
 
   function drawStep2() {
     const n = state.rows.length;
-    const rows = state.rows.map((r, i) => h('tr',
-      h('td', { style: { padding: '8px 6px', borderTop: '1px solid var(--line, #ddd)' } }, String(i + 1)),
-      h('td', { style: { padding: '8px 6px', borderTop: '1px solid var(--line, #ddd)' } }, r.name.trim()),
-      h('td', { style: { padding: '8px 6px', borderTop: '1px solid var(--line, #ddd)' } }, choiceText(r.value))));
+    const rows = state.rows.map((r, i) =>
+      h(
+        'tr',
+        h('td', { style: { padding: '8px 6px', borderTop: '1px solid var(--line, #ddd)' } }, String(i + 1)),
+        h('td', { style: { padding: '8px 6px', borderTop: '1px solid var(--line, #ddd)' } }, r.name.trim()),
+        h('td', { style: { padding: '8px 6px', borderTop: '1px solid var(--line, #ddd)' } }, choiceText(r.value)),
+      ),
+    );
     const back = h('button.btn', { type: 'button', onclick: () => { state.step = 1; drawStep1(); } }, 'Back / Edit');
     const confirm = h('button.btn.pri', { type: 'button' }, `Confirm & Register ${n} Attendees`);
-    confirm.onclick = () => act(confirm, async () => {
-      const res = await api('/api/studio/attendees/bulk', {
-        method: 'POST',
-        body: { label: state.label.trim() || undefined, sharedEmail: state.email.trim(), attendees: state.rows.map((r) => ({ name: r.name.trim(), community: r.value })) },
-      });
-      drawStep3(res);
-      return res;
-    }, `Registered ${n} attendees`).catch(() => {});
-    body.replaceChildren(
-      h('h2', 'Confirm Bulk Registration'),
-      h('p.mute.small', 'Nothing has been saved or emailed yet. Check the details below before confirming.'),
-      h('div.panel', { style: { padding: '12px', display: 'flex', flexDirection: 'column', gap: '4px' } },
-        state.label.trim() ? h('div', h('b', 'Batch label: '), state.label.trim()) : null,
-        h('div', h('b', 'Total attendees: '), String(n)),
-        h('div', h('b', 'Shared delivery email: '), state.email.trim())),
-      h('table', { style: { width: '100%', borderCollapse: 'collapse' } },
-        h('thead', h('tr', h('th', { style: { textAlign: 'left', padding: '8px 6px' } }, '#'), h('th', { style: { textAlign: 'left', padding: '8px 6px' } }, 'Name'), h('th', { style: { textAlign: 'left', padding: '8px 6px' } }, q8.label))),
-        h('tbody', rows)),
-      h('div.row', { style: { justifyContent: 'flex-end', gap: '8px', marginTop: '12px' } }, back, confirm));
+    confirm.onclick = () =>
+      act(
+        confirm,
+        async () => {
+          const res = await api('/api/studio/attendees/bulk', {
+            method: 'POST',
+            body: { label: state.label.trim() || undefined, sharedEmail: state.email.trim(), attendees: state.rows.map((r) => ({ name: r.name.trim(), community: r.value })) },
+          });
+          drawStep3(res);
+          return res;
+        },
+        `Registered ${n} attendees`,
+      ).catch(() => {});
+
+    renderFrame(
+      'Confirm Bulk Registration',
+      'Nothing has been saved or emailed yet. Check the details below before confirming.',
+      [
+        h(
+          'div.panel',
+          { style: { padding: '12px', display: 'flex', flexDirection: 'column', gap: '4px' } },
+          state.label.trim() ? h('div', h('b', 'Batch label: '), state.label.trim()) : null,
+          h('div', h('b', 'Total attendees: '), String(n)),
+          h('div', h('b', 'Shared delivery email: '), state.email.trim()),
+        ),
+        h(
+          'table',
+          { style: { width: '100%', borderCollapse: 'collapse' } },
+          h('thead', h('tr', h('th', { style: { textAlign: 'left', padding: '8px 6px' } }, '#'), h('th', { style: { textAlign: 'left', padding: '8px 6px' } }, 'Name'), h('th', { style: { textAlign: 'left', padding: '8px 6px' } }, q8.label))),
+          h('tbody', rows),
+        ),
+      ],
+      h('span.chip.okc.num', `${n} ready`),
+      [back, confirm],
+    );
   }
 
   function drawStep3(res) {
     const urlInput = h('input', { type: 'text', readonly: true, value: res.portalUrl || '', onclick: (e) => e.currentTarget.select() });
-    const copyBtn = h('button.btn.pri', {
-      type: 'button',
-      onclick: async () => {
-        try {
-          await navigator.clipboard.writeText(res.portalUrl);
-          toast('Copied QR Portal link');
-        } catch {
-          urlInput.select();
-        }
+    const copyBtn = h(
+      'button.btn.pri',
+      {
+        type: 'button',
+        onclick: async () => {
+          try {
+            await navigator.clipboard.writeText(res.portalUrl);
+            toast('Copied QR Portal link');
+          } catch {
+            urlInput.select();
+          }
+        },
       },
-    }, 'Copy Portal Link');
-    const doneBtn = h('button.btn', {
-      type: 'button',
-      onclick: async () => {
-        dialog.close();
-        await after();
+      'Copy Portal Link',
+    );
+    const doneBtn = h(
+      'button.btn',
+      {
+        type: 'button',
+        onclick: async () => {
+          dialog.close();
+          await after();
+        },
       },
-    }, 'Done');
-    body.replaceChildren(
-      h('h2', `QR Portal Ready (${res.count} passes)`),
-      h('p.mute.small', 'Share this link in WhatsApp or open it now. Because you are signed into Admin, you will see Admin Mode edit & .zip download tools automatically.'),
-      field('Shareable QR Portal Link', urlInput),
-      h('div.row', { style: { justifyContent: 'flex-end', gap: '8px', marginTop: '12px', flexWrap: 'wrap' } },
-        h('a.btn', { href: res.portalUrl, target: '_blank', rel: 'noopener' }, 'Open QR Portal ↗'),
-        copyBtn,
-        doneBtn));
+      'Done',
+    );
+
+    renderFrame(
+      `QR Portal Ready (${res.count} passes)`,
+      'Share this link in WhatsApp or open it now. Signed-in admins get Admin Mode edit & .zip tools automatically.',
+      [field('Shareable QR Portal Link', urlInput)],
+      null,
+      [h('a.btn', { href: res.portalUrl, target: '_blank', rel: 'noopener' }, 'Open QR Portal ↗'), copyBtn, doneBtn],
+    );
   }
 
   document.body.append(dialog);

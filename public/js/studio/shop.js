@@ -18,7 +18,19 @@ export async function dropsView(v, [id]) {
   const live = r.drops.filter((d) => ['live', 'upcoming', 'soldout'].includes(d.state)).length;
   v.replaceChildren(h('h1', 'drops'), h('p.lead', `A drop is a template plus your photos, words, products and stock. ${live} of ${r.maxLive} live or scheduled.`),
     h('div.tablewrap', h('table', h('thead', h('tr', h('th', 'drop'), h('th', 'template'), h('th', 'state'), h('th', 'left'), h('th', 'opens'), h('th', ''))),
-      h('tbody', r.drops.map((d) => h('tr', h('td', h('div', d.name), h('div.muted', '/aboveall/' + d.slug + (d.is_sample ? ' · sample' : ''))), h('td', d.template), h('td', pill(d.state)), h('td', `${d.available} / ${d.total}`), h('td', fmtTime(d.opens_at) || 'now'), h('td', h('a.btn.sm', { href: `#/drops/${d.id}` }, 'edit'))))))),
+      h('tbody', r.drops.map((d) => {
+        const del = h('button.btn.danger.sm', { type: 'button' }, 'delete');
+        del.onclick = async () => {
+          if (!(await confirmDlg(`Delete drop “${d.name}”?`, 'This permanently deletes the drop, its products, and all sizes. Drops with orders cannot be deleted — archive them instead.', { danger: true, ok: 'Delete drop' }))) return;
+          try {
+            await act(del, () => api(`/api/studio/drops/${d.id}`, { method: 'DELETE' }), 'drop deleted');
+            dropsView(v, []);
+          } catch (err) {
+            toast(err.message || 'Could not delete drop', { err: true, ms: 6000 });
+          }
+        };
+        return h('tr', h('td', h('div', d.name), h('div.muted', '/aboveall/' + d.slug + (d.is_sample ? ' · sample' : ''))), h('td', d.template), h('td', pill(d.state)), h('td', `${d.available} / ${d.total}`), h('td', fmtTime(d.opens_at) || 'now'), h('td', h('div.row', { style: { gap: '6px' } }, h('a.btn.sm', { href: `#/drops/${d.id}` }, 'edit'), del)));
+      })))),
     h('h2', 'new drop'), h('div.box', { style: { maxWidth: '640px' } }, field('name', name), field('link name', slug, 'abbayouthpluit.com/aboveall/…'), field('template', tpl), h('div.row', create)));
 }
 
@@ -55,6 +67,17 @@ async function dropEditor(v, r, id) {
     dropsView(v, [String(id)]);
   };
 
+  const delDrop = h('button.btn.danger', { type: 'button' }, 'delete drop');
+  delDrop.onclick = async () => {
+    if (!(await confirmDlg(`Delete drop “${d.name}”?`, 'This permanently removes the drop, all its products, and all its sizes. Drops with existing orders cannot be deleted — archive them instead.', { danger: true, ok: 'Delete drop' }))) return;
+    try {
+      await act(delDrop, () => api(`/api/studio/drops/${d.id}`, { method: 'DELETE' }), 'drop deleted');
+      location.hash = '#/drops';
+    } catch (err) {
+      toast(err.message || 'Could not delete drop', { err: true, ms: 6000 });
+    }
+  };
+
   const slots = Object.entries(tpl.slots).map(([k, label]) => slotRow(`drop:${d.slug}:${k}`, label, S.boot.config.slots[`drop:${d.slug}:${k}`], { onChange: (c) => (c ? (S.boot.config.slots[`drop:${d.slug}:${k}`] = c) : delete S.boot.config.slots[`drop:${d.slug}:${k}`]) }));
 
   v.replaceChildren(
@@ -66,7 +89,7 @@ async function dropEditor(v, r, id) {
         h('label.check', pub, 'published (visible in the shop)'), field('opens at (Jakarta time, empty = now)', opens, 'Before this, the drop shows as upcoming with a countdown.'), field('archive this many days after selling out', days), field('order on shop home (lower first)', sort),
         capFields.length ? h('h3', 'motion captions') : null, ...capFields.flat().map((f) => f.wrap),
         h('h3', 'facts list (product page)'), ...factFields.map(([a, b]) => h('div.row', a, b)),
-        h('div.row', save, arch)),
+        h('div.row', save, arch, delDrop)),
       h('div.col', h('h3', 'photos'), ...slots)),
     h('h2', 'products + stock'), productsBlock(d, () => dropsView(v, [String(id)])),
   );
@@ -98,8 +121,18 @@ function productsBlock(d, reload) {
         };
         return b;
       };
+      const delV = h('button.btn.danger.sm', { type: 'button', 'aria-label': `Delete size ${x.label}` }, 'delete');
+      delV.onclick = async () => {
+        if (!(await confirmDlg(`Delete size “${x.label}” from ${p.name}?`, 'Sizes with existing sales cannot be deleted — set stock to 0 instead.', { danger: true, ok: 'Delete size' }))) return;
+        try {
+          await act(delV, () => api(`/api/studio/variants/${x.id}`, { method: 'DELETE' }), 'size deleted');
+          reload();
+        } catch (err) {
+          toast(err.message || 'Could not delete size', { err: true, ms: 6000 });
+        }
+      };
       return h('tr', h('td', x.label), h('td', String(x.total)), h('td', String(x.sold_paid)), h('td', String(x.held)), h('td', String(x.sold_onsite)), h('td', h('b', { style: { color: 'var(--lemon)' } }, String(avail(x)))),
-        h('td', h('div.row', n, op('add', 'add', 'add'), op('set', 'set left', 'set left to'), op('sold', 'mark sold', 'mark sold'))));
+        h('td', h('div.row', n, op('add', 'add', 'add'), op('set', 'set left', 'set left to'), op('sold', 'mark sold', 'mark sold'), delV)));
     });
     const lab = h('input', { type: 'text', maxlength: 20, placeholder: 'size, e.g. xl', 'aria-label': 'new size label', style: { width: '140px' } });
     const tot = h('input', { type: 'number', min: 0, placeholder: 'stock', 'aria-label': 'new size stock', style: { width: '100px' } });

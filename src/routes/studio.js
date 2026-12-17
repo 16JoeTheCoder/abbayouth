@@ -13,6 +13,8 @@ import { signUrl, signToken, randomId, randomCode } from '../lib/sign.js';
 import { ticketEmail, rejectedEmail, bulkPassEmail } from '../lib/email.js';
 import { upload, listMedia } from './media.js';
 import { handleV2 } from './studio-v2.js';
+import { edgePurge } from '../lib/edge.js';
+import { sha256Hex, getMcpSettings } from './mcp.js';
 import { LISTS, PAGES } from '../defaults.js';
 
 const need = (user, cap) => {
@@ -148,7 +150,7 @@ export async function handle(req, env, ctx, user, path) {
     const drops = await loadDrops(env, { drafts: true });
     return json({ drops, templates: TEMPLATES, maxLive: MAX_LIVE });
   }
-  if (a === 'drops') return drops(req, env, user, seg.slice(1));
+  if (a === 'drops') return drops(req, env, ctx, user, seg.slice(1));
   if (a === 'products') return products(req, env, user, seg.slice(1));
   if (a === 'variants') return variants(req, env, ctx, user, seg.slice(1));
   if (a === 'orders') return orders(req, env, ctx, user, seg.slice(1));
@@ -156,7 +158,8 @@ export async function handle(req, env, ctx, user, path) {
   if (a === 'import') return importCsv(req, env, user, b);
   if (a === 'export') return exportCsv(req, env, user, b);
 
-  // ---- settings / roles / audit
+  // ---- settings / roles / audit / mcp
+  if (a === 'mcp') return mcpAdmin(req, env, user, seg.slice(1));
   if (a === 'settings') return settings(req, env, user);
   if (a === 'roles') return roles(req, env, user);
   if (a === 'audit' && m === 'GET') {
@@ -513,7 +516,20 @@ async function checkLiveLimit(env, exceptId) {
   if (r.n >= MAX_LIVE) fail(409, `at most ${MAX_LIVE} drops can be live or scheduled at once. archive one first`);
 }
 
-async function drops(req, env, user, seg) {
+async function hasOnsiteSales(env, variantIds) {
+  const idSet = new Set(variantIds.map(Number));
+  if (!idSet.size) return false;
+  const { results } = await env.DB.prepare('SELECT items FROM onsite_sales').all();
+  for (const row of results || []) {
+    try {
+      const items = JSON.parse(row.items || '[]');
+      if (Array.isArray(items) && items.some((i) => idSet.has(Number(i?.variant_id)))) return true;
+    } catch {}
+  }
+  return false;
+}
+
+async function drops(req, env, ctx, user, seg) {
   need(user, 'shop');
   const m = req.method;
   const [id, action] = seg;
@@ -577,6 +593,31 @@ async function drops(req, env, user, seg) {
     await audit(env, user.email, v.archived ? 'drop.archive' : 'drop.unarchive', d.slug);
     return json({ ok: true });
   }
+  if (!action && m === 'DELETE') {
+    const { results: vRows } = await env.DB.prepare(
+      'SELECT v.id, v.sold_paid, v.held, v.sold_onsite FROM variants v JOIN products p ON p.id = v.product_id WHERE p.drop_id = ?',
+    ).bind(d.id).all();
+    const vids = (vRows || []).map((r) => r.id);
+    let blocked = (vRows || []).some((r) => r.sold_paid + r.held + r.sold_onsite > 0);
+    if (!blocked && vids.length) {
+      const ordHit = await env.DB.prepare(
+        `SELECT 1 FROM order_items WHERE variant_id IN (${vids.map(() => '?').join(',')}) LIMIT 1`,
+      ).bind(...vids).first();
+      if (ordHit) blocked = true;
+    }
+    if (!blocked && vids.length) blocked = await hasOnsiteSales(env, vids);
+    if (blocked) fail(409, 'drop has orders — archive it instead');
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM variants WHERE product_id IN (SELECT id FROM products WHERE drop_id = ?)').bind(d.id),
+      env.DB.prepare('DELETE FROM products WHERE drop_id = ?').bind(d.id),
+      env.DB.prepare('DELETE FROM drops WHERE id = ?').bind(d.id),
+    ]);
+    await audit(env, user.email, 'drop.delete', d.slug, { id: d.id, name: d.name });
+    bust();
+    const origin = env.SITE_URL || new URL(req.url).origin;
+    ctx.waitUntil(edgePurge(env, origin));
+    return json({ ok: true });
+  }
   fail(404, 'not found');
 }
 
@@ -614,7 +655,7 @@ async function variants(req, env, ctx, user, seg) {
   need(user, 'shop');
   const m = req.method;
   const [id, action] = seg;
-  const v = await body(req);
+  const v = m === 'DELETE' ? {} : await body(req);
   if (!id && m === 'POST') {
     const p = await env.DB.prepare('SELECT id FROM products WHERE id = ?').bind(int(v.product_id, { min: 1 })).first();
     if (!p) fail(404, 'product not found');
@@ -635,11 +676,18 @@ async function variants(req, env, ctx, user, seg) {
     return json({ ok: true, variant: { ...x, label: str(v.label, 20) || x.label, in_stock: inStock } });
   }
   if (!action && m === 'DELETE') {
-    // Only a variant nobody has bought or ordered can go; otherwise switch it out of stock.
-    const used = x.sold_paid + x.held + x.sold_onsite > 0 || (await env.DB.prepare('SELECT 1 FROM order_items WHERE variant_id = ? LIMIT 1').bind(x.id).first());
-    if (used) fail(409, 'this one is already in an order or a sale, so it stays. switch it out of stock instead');
+    // Only a variant nobody has bought or ordered can go; otherwise set stock to 0.
+    const used =
+      x.sold_paid + x.held + x.sold_onsite > 0 ||
+      Boolean(await env.DB.prepare('SELECT 1 FROM order_items WHERE variant_id = ? LIMIT 1').bind(x.id).first()) ||
+      (await hasOnsiteSales(env, [x.id]));
+    if (used) fail(409, 'has existing sales — set stock to 0 instead');
     await env.DB.prepare('DELETE FROM variants WHERE id = ?').bind(x.id).run();
-    await audit(env, user.email, 'variant.delete', x.id, { label: x.label });
+    await refreshSoldOut(env);
+    await audit(env, user.email, 'variant.delete', x.id, { label: x.label, product_id: x.product_id });
+    bust();
+    const origin = env.SITE_URL || new URL(req.url).origin;
+    ctx.waitUntil(edgePurge(env, origin));
     return json({ ok: true });
   }
   if (action === 'stock' && m === 'POST') {
@@ -961,6 +1009,157 @@ async function roles(req, env, user) {
   }
   await audit(env, user.email, v.on ? 'role.add' : 'role.remove', email, { role });
   return json({ ok: true });
+}
+
+// ===================================================================== MCP Admin Console
+const MCP_ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+function randomMcpSecret(len = 32) {
+  const bytes = new Uint8Array(len);
+  crypto.getRandomValues(bytes);
+  let out = '';
+  for (let i = 0; i < len; i++) out += MCP_ALPHA[bytes[i] % MCP_ALPHA.length];
+  return 'ay_mcp_' + out;
+}
+
+async function mcpAdmin(req, env, user, seg) {
+  need(user, 'settings');
+  const m = req.method;
+  const [sub, id, action] = seg;
+  const origin = env.SITE_URL || new URL(req.url).origin;
+  const endpoint = `${origin}/api/mcp`;
+
+  if (sub === 'overview' && m === 'GET') {
+    const raw = await getMcpSettings(env);
+    const now = Date.now();
+    const since24h = now - 86_400_000;
+    const since7d = now - 7 * 86_400_000;
+    const [keysRes, kpi24, kpi7, logsRes] = await Promise.all([
+      env.DB.prepare(
+        'SELECT id, name, prefix, scope, created_by, created_at, last_used_at, use_count, revoked_at FROM mcp_keys ORDER BY created_at DESC',
+      ).all(),
+      env.DB.prepare(
+        'SELECT COUNT(*) AS calls, COALESCE(SUM(CASE WHEN ok = 0 THEN 1 ELSE 0 END), 0) AS errors, COALESCE(SUM(CASE WHEN dry_run = 1 THEN 1 ELSE 0 END), 0) AS dry_runs, COALESCE(ROUND(AVG(duration_ms)), 0) AS avg_ms FROM mcp_logs WHERE at >= ?',
+      ).bind(since24h).first(),
+      env.DB.prepare(
+        'SELECT COUNT(*) AS calls, COALESCE(SUM(CASE WHEN ok = 0 THEN 1 ELSE 0 END), 0) AS errors, COALESCE(SUM(CASE WHEN dry_run = 1 THEN 1 ELSE 0 END), 0) AS dry_runs, COALESCE(ROUND(AVG(duration_ms)), 0) AS avg_ms FROM mcp_logs WHERE at >= ?',
+      ).bind(since7d).first(),
+      env.DB.prepare(
+        'SELECT id, key_id, actor, tool, dry_run, ok, status, duration_ms, summary, error, at FROM mcp_logs ORDER BY at DESC, id DESC LIMIT 50',
+      ).all(),
+    ]);
+    return json({
+      endpoint,
+      has_env_key: Boolean(env.MCP_API_KEY),
+      settings: {
+        enabled: raw.mcp_enabled,
+        read_only: raw.mcp_read_only,
+        allow_studio_call: raw.mcp_allow_studio_call,
+      },
+      keys: keysRes.results || [],
+      kpis: {
+        h24: {
+          calls: Number(kpi24?.calls || 0),
+          errors: Number(kpi24?.errors || 0),
+          dry_runs: Number(kpi24?.dry_runs || 0),
+          avg_ms: Number(kpi24?.avg_ms || 0),
+        },
+        d7: {
+          calls: Number(kpi7?.calls || 0),
+          errors: Number(kpi7?.errors || 0),
+          dry_runs: Number(kpi7?.dry_runs || 0),
+          avg_ms: Number(kpi7?.avg_ms || 0),
+        },
+      },
+      logs: logsRes.results || [],
+    });
+  }
+
+  if (sub === 'settings' && m === 'PUT') {
+    const v = await body(req, 8 * 1024);
+    const map = [
+      ['enabled', 'mcp_enabled', 'set:mcp_enabled'],
+      ['read_only', 'mcp_read_only', 'set:mcp_read_only'],
+      ['allow_studio_call', 'mcp_allow_studio_call', 'set:mcp_allow_studio_call'],
+    ];
+    const changed = {};
+    for (const [shortK, longK, kvKey] of map) {
+      const val = v[shortK] !== undefined ? v[shortK] : v[longK];
+      if (val === undefined) continue;
+      if (typeof val !== 'boolean') fail(400, `${shortK} must be a boolean`);
+      await putKv(env, kvKey, val, user.email);
+      changed[shortK] = val;
+    }
+    if (Object.keys(changed).length) await audit(env, user.email, 'mcp.settings', null, changed);
+    const raw = await getMcpSettings(env);
+    return json({
+      ok: true,
+      settings: {
+        enabled: raw.mcp_enabled,
+        read_only: raw.mcp_read_only,
+        allow_studio_call: raw.mcp_allow_studio_call,
+      },
+    });
+  }
+
+  if (sub === 'keys' && !id && m === 'POST') {
+    const v = await body(req, 8 * 1024);
+    const name = str(v.name, 80);
+    if (!name) fail(400, 'give the key a name');
+    const rawScope = v.scope === undefined ? 'write' : str(v.scope, 16).toLowerCase();
+    if (rawScope !== 'write' && rawScope !== 'read') fail(400, 'scope must be "write" or "read"');
+    const token = randomMcpSecret(32);
+    const prefix = token.slice(0, 14);
+    const keyHash = await sha256Hex(token);
+    const keyId = 'mk-' + randomId(10);
+    const now = Date.now();
+    await env.DB.prepare(
+      'INSERT INTO mcp_keys (id, name, prefix, key_hash, scope, created_by, created_at, use_count) VALUES (?, ?, ?, ?, ?, ?, ?, 0)',
+    ).bind(keyId, name, prefix, keyHash, rawScope, user.email, now).run();
+    await audit(env, user.email, 'mcp.key_create', keyId, { name, scope: rawScope, prefix });
+    const configJson = {
+      mcpServers: {
+        abbayouth: {
+          url: endpoint,
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'X-MCP-Actor': name,
+          },
+        },
+      },
+    };
+    return json({
+      ok: true,
+      token,
+      endpoint,
+      config: configJson,
+      configText: JSON.stringify(configJson, null, 2),
+      key: {
+        id: keyId,
+        name,
+        prefix,
+        scope: rawScope,
+        created_by: user.email,
+        created_at: now,
+        last_used_at: null,
+        use_count: 0,
+        revoked_at: null,
+      },
+    });
+  }
+
+  if (sub === 'keys' && id && action === 'revoke' && m === 'POST') {
+    const keyId = str(id, 40);
+    const row = await env.DB.prepare('SELECT id, name, prefix, revoked_at FROM mcp_keys WHERE id = ?').bind(keyId).first();
+    if (!row) fail(404, 'key not found');
+    const now = row.revoked_at || Date.now();
+    if (!row.revoked_at) {
+      await env.DB.prepare('UPDATE mcp_keys SET revoked_at = ? WHERE id = ?').bind(now, keyId).run();
+      await audit(env, user.email, 'mcp.key_revoke', keyId, { name: row.name, prefix: row.prefix });
+    }
+    return json({ ok: true, id: keyId, revoked_at: now });
+  }
+
+  fail(404, 'not found');
 }
 
 export { live, checkAll };

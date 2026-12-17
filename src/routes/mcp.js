@@ -30,24 +30,111 @@ function mcpJson(body, status = 200, extraHeaders = {}) {
   });
 }
 
-function verifyAuth(req, env) {
-  const key = env.MCP_API_KEY;
-  const auth = req.headers.get('Authorization') || '';
-  const m = /^Bearer\s+(.+)$/i.exec(auth.trim());
-  if (key) {
-    if (!m) return false;
-    return safeEqual(m[1].trim(), key);
-  }
-  // Local dev fallback only when MCP_API_KEY is unset and DEV_MODE === '1'
-  return env.DEV_MODE === '1';
+const MCP_SETTING_DEFAULTS = {
+  mcp_enabled: true,
+  mcp_read_only: false,
+  mcp_allow_studio_call: true,
+};
+
+export async function sha256Hex(input) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(input || '')));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function mcpPrincipal(req) {
-  const raw = str(req.headers.get('X-MCP-Actor') || 'agent', 60).replace(/[^a-zA-Z0-9._@-]/g, '') || 'agent';
+export async function getMcpSettings(env) {
+  const out = { ...MCP_SETTING_DEFAULTS };
+  try {
+    const { results } = await env.DB.prepare(
+      "SELECT key, value FROM kv WHERE key IN ('set:mcp_enabled', 'set:mcp_read_only', 'set:mcp_allow_studio_call')",
+    ).all();
+    for (const row of results || []) {
+      const k = row.key.slice(4);
+      if (k in out) {
+        try {
+          const parsed = JSON.parse(row.value);
+          if (typeof parsed === 'boolean') out[k] = parsed;
+        } catch {}
+      }
+    }
+  } catch {}
+  return out;
+}
+
+async function verifyAuth(req, env, ctx) {
+  const auth = req.headers.get('Authorization') || '';
+  const m = /^Bearer\s+(.+)$/i.exec(auth.trim());
+  if (m) {
+    const token = m[1].trim();
+    if (!token) return null;
+    try {
+      const hash = await sha256Hex(token);
+      const row = await env.DB.prepare('SELECT id, name, prefix, scope, revoked_at FROM mcp_keys WHERE key_hash = ? LIMIT 1').bind(hash).first();
+      if (row) {
+        if (row.revoked_at != null) return null;
+        const now = Date.now();
+        ctx.waitUntil(
+          env.DB.prepare('UPDATE mcp_keys SET last_used_at = ?, use_count = use_count + 1 WHERE id = ?').bind(now, row.id).run().catch(() => {}),
+        );
+        return { ok: true, keyId: row.id, keyName: row.name, scope: row.scope === 'read' ? 'read' : 'write', source: 'db' };
+      }
+    } catch {}
+    if (env.MCP_API_KEY && safeEqual(token, env.MCP_API_KEY)) {
+      return { ok: true, keyId: 'env', keyName: 'MCP_API_KEY', scope: 'write', source: 'env' };
+    }
+    return null;
+  }
+  // Local dev fallback only when MCP_API_KEY is unset and DEV_MODE === '1'
+  if (!env.MCP_API_KEY && env.DEV_MODE === '1') {
+    return { ok: true, keyId: 'dev', keyName: 'dev', scope: 'write', source: 'dev' };
+  }
+  return null;
+}
+
+function mcpPrincipal(req, authInfo) {
+  const fallback = authInfo?.source === 'db' && authInfo?.keyName ? authInfo.keyName : 'agent';
+  const raw = str(req.headers.get('X-MCP-Actor') || fallback, 60).replace(/[^a-zA-Z0-9._@-]/g, '') || 'agent';
   const email = 'mcp:' + raw;
   // Explicitly excludes 'creator' so destructive 'purge' capability is never granted.
   const roles = ['admin', 'shop_manager'];
   return { email, roles, has: (...want) => want.some((w) => roles.includes(w)) };
+}
+
+function isWriteCall(name, args) {
+  const a = args && typeof args === 'object' ? args : {};
+  if (name === 'site_overview' || name === 'site_search' || name === 'shop_catalog' || name === 'studio_endpoints') return false;
+  if (name === 'content_update') {
+    const action = a.action || (Array.isArray(a.updates) && a.updates.length ? 'update' : 'list');
+    return action !== 'list';
+  }
+  if (name === 'sections_update') return !!(a.hide || a.show || a.order);
+  if (name === 'page_text_update') {
+    const action = a.action || (Array.isArray(a.updates) && a.updates.length ? 'update' : 'list');
+    return action !== 'list';
+  }
+  if (name === 'orders_manage') return a.action !== 'list';
+  if (name === 'registrations_manage') return a.action !== 'list' && a.action !== 'batches';
+  if (name === 'studio_call') return String(a.method || 'GET').toUpperCase() !== 'GET';
+  if (name === 'shop_update_stock' || name === 'shop_update_product' || name === 'shop_update_drop') return true;
+  return false;
+}
+
+function summarizeCall(tname, targs, res, isErr) {
+  const a = targs && typeof targs === 'object' ? targs : {};
+  const parts = [];
+  if (tname === 'studio_call') parts.push(`${String(a.method || 'GET').toUpperCase()} ${a.path || ''}`.trim());
+  else if (tname === 'shop_update_stock') parts.push(`${a.variant_id != null ? `#${a.variant_id}` : `${a.product_slug || ''}:${a.size || ''}`} ${a.op || 'set'}${a.value != null ? `=${a.value}` : ''}`);
+  else if (tname === 'shop_update_product') parts.push(`${a.product_slug || a.product_id || ''}`);
+  else if (tname === 'shop_update_drop') parts.push(`${a.drop_slug || a.drop_id || ''}${a.state ? ` -> ${a.state}` : ''}`);
+  else if (tname === 'content_update') parts.push(a.updates?.length ? `update ${a.updates.length} key(s)` : `list${a.group ? ` group=${a.group}` : ''}`);
+  else if (tname === 'sections_update') parts.push(`${a.page || 'shop'}${a.hide?.length ? ` hide=[${a.hide.join(',')}]` : ''}${a.show?.length ? ` show=[${a.show.join(',')}]` : ''}`);
+  else if (tname === 'page_text_update') parts.push(a.updates?.length ? `update ${a.updates.length} node(s)` : `list ${a.file || 'all'}`);
+  else if (tname === 'orders_manage') parts.push(`${a.action || ''}${a.order_id ? ` ${a.order_id}` : ''}${a.status ? ` status=${a.status}` : ''}`);
+  else if (tname === 'registrations_manage') parts.push(`${a.action || ''}${a.attendee_id ? ` ${a.attendee_id}` : ''}${a.attendees?.length ? ` (${a.attendees.length})` : ''}`);
+  else if (tname === 'site_search') parts.push(`q="${str(a.query, 40)}"`);
+  else if (tname === 'shop_catalog' && a.drop_slug) parts.push(`drop=${a.drop_slug}`);
+  if (a.dry_run) parts.push('dry_run');
+  if (isErr && res?.blocked) parts.push('blocked');
+  return str(parts.filter(Boolean).join(' · ') || (isErr ? 'error' : 'ok'), 220);
 }
 
 function fuzzyHints(needle, haystack, limit = 5) {
@@ -767,7 +854,7 @@ async function execTool(name, args, req, env, ctx, user) {
 }
 
 // ===================================================================== JSON-RPC 2.0 Dispatcher
-async function handleRpcMessage(msg, req, env, ctx, user) {
+async function handleRpcMessage(msg, req, env, ctx, user, authInfo, mcpSettings) {
   if (!msg || typeof msg !== 'object' || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') {
     return { jsonrpc: '2.0', id: msg?.id ?? null, error: { code: -32600, message: 'Invalid JSON-RPC 2.0 request' } };
   }
@@ -798,11 +885,40 @@ async function handleRpcMessage(msg, req, env, ctx, user) {
   }
 
   if (method === 'tools/call') {
-    const tname = params?.name;
-    const targs = params?.arguments || {};
+    const t0 = Date.now();
+    const tname = str(params?.name, 80);
+    const targs = params?.arguments && typeof params.arguments === 'object' ? params.arguments : {};
+    const dryRun = targs.dry_run ? 1 : 0;
+    const logCall = (ok, status, summary, error) => {
+      const durationMs = Math.max(0, Date.now() - t0);
+      ctx.waitUntil(
+        env.DB.prepare(
+          'INSERT INTO mcp_logs (key_id, actor, tool, dry_run, ok, status, duration_ms, summary, error, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        )
+          .bind(authInfo?.keyId || null, user.email, tname || 'unknown', dryRun, ok ? 1 : 0, status, durationMs, summary, error, Date.now())
+          .run()
+          .catch(() => {}),
+      );
+    };
     try {
-      const res = await execTool(tname, targs, req, env, ctx, user);
+      let res;
+      if (tname === 'studio_call' && !mcpSettings.mcp_allow_studio_call) {
+        res = { error: 'studio_call is disabled in Admin MCP settings', blocked: true, status: 403 };
+      } else if ((authInfo?.scope === 'read' || mcpSettings.mcp_read_only) && isWriteCall(tname, targs) && !targs.dry_run) {
+        res = {
+          error: mcpSettings.mcp_read_only
+            ? 'MCP is in read-only mode (pass dry_run: true to preview)'
+            : 'Read-only MCP key cannot perform write operations (pass dry_run: true to preview)',
+          blocked: true,
+          status: 403,
+        };
+      } else {
+        res = await execTool(tname, targs, req, env, ctx, user);
+      }
       const isErr = Boolean(res && typeof res === 'object' && res.error && !res.ok);
+      const status = isErr ? (res?.status || 400) : (res?.status || 200);
+      const errMsg = isErr ? str(res?.error, 240) : null;
+      logCall(!isErr, status, summarizeCall(tname, targs, res, isErr), errMsg);
       return {
         jsonrpc: '2.0',
         id,
@@ -812,11 +928,14 @@ async function handleRpcMessage(msg, req, env, ctx, user) {
         },
       };
     } catch (err) {
+      const status = err?.status || 500;
+      const errMsg = str(err?.message || 'tool execution failed', 240);
+      logCall(false, status, summarizeCall(tname, targs, null, true), errMsg);
       return {
         jsonrpc: '2.0',
         id,
         result: {
-          content: [{ type: 'text', text: JSON.stringify({ error: err?.message || 'tool execution failed', status: err?.status || 500 }) }],
+          content: [{ type: 'text', text: JSON.stringify({ error: errMsg, status }) }],
           isError: true,
         },
       };
@@ -857,8 +976,14 @@ export async function handleMcp(req, env, ctx) {
   const m = req.method;
   if (m === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
 
-  if (!verifyAuth(req, env)) {
-    return mcpJson({ jsonrpc: '2.0', id: null, error: { code: -32001, message: 'Unauthorized: valid Bearer MCP_API_KEY required' } }, 401, { 'WWW-Authenticate': 'Bearer realm="abbayouth-mcp"' });
+  const mcpSettings = await getMcpSettings(env);
+  if (!mcpSettings.mcp_enabled) {
+    return mcpJson({ jsonrpc: '2.0', id: null, error: { code: -32003, message: 'MCP endpoint is currently disabled' } }, 503);
+  }
+
+  const authInfo = await verifyAuth(req, env, ctx);
+  if (!authInfo) {
+    return mcpJson({ jsonrpc: '2.0', id: null, error: { code: -32001, message: 'Unauthorized: valid Bearer MCP key required' } }, 401, { 'WWW-Authenticate': 'Bearer realm="abbayouth-mcp"' });
   }
 
   if (m === 'DELETE') return new Response(null, { status: 204, headers: CORS });
@@ -876,7 +1001,7 @@ export async function handleMcp(req, env, ctx) {
     return mcpJson({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error: invalid JSON' } }, 400);
   }
 
-  const user = mcpPrincipal(req);
+  const user = mcpPrincipal(req, authInfo);
   const sessionId = req.headers.get('Mcp-Session-Id') || crypto.randomUUID();
   const extra = { 'Mcp-Session-Id': sessionId };
 
@@ -884,14 +1009,14 @@ export async function handleMcp(req, env, ctx) {
     if (!bodyData.length) return mcpJson({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Empty batch' } }, 400);
     const out = [];
     for (const msg of bodyData) {
-      const r = await handleRpcMessage(msg, req, env, ctx, user);
+      const r = await handleRpcMessage(msg, req, env, ctx, user, authInfo, mcpSettings);
       if (r !== null) out.push(r);
     }
     if (!out.length) return new Response(null, { status: 202, headers: { ...CORS, ...extra } });
     return mcpJson(out, 200, extra);
   }
 
-  const res = await handleRpcMessage(bodyData, req, env, ctx, user);
+  const res = await handleRpcMessage(bodyData, req, env, ctx, user, authInfo, mcpSettings);
   if (res === null) return new Response(null, { status: 202, headers: { ...CORS, ...extra } });
   return mcpJson(res, 200, extra);
 }

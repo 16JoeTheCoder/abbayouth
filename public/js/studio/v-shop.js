@@ -184,9 +184,35 @@ export async function dropsList(v, [id, sub]) {
     const inS = vs.filter((x) => x.in_stock !== 0 && x.in_stock !== false);
     const line = counting ? `${inS.reduce((s, x) => s + available(x), 0)} left to sell` : `${inS.length} of ${vs.length} colours and sizes in stock`;
     const src = cover(d);
-    return h('a.dc', { href: '#/drops/' + d.id },
-      h('span.dc-ph', src ? h('img', { src, alt: '', loading: 'lazy', decoding: 'async' }) : null, h('span.chip.' + sc, st)),
-      h('span.dc-t', h('span.mute.small', 'aboveall · ' + (d.number || 'drop')), h('b', d.name), h('span.small', `${act_.length} piece${act_.length === 1 ? '' : 's'} visible · ${line}`)));
+    const delBtn = h(
+      'button.btn.danger.sm',
+      {
+        type: 'button',
+        'aria-label': `Delete drop ${d.name}`,
+        onclick: async () => {
+          if (!(await confirmDlg(`Delete drop “${d.name}”?`, 'This permanently removes the drop, its pieces, and its sizes. Drops with orders cannot be deleted — archive them instead.', { danger: true, ok: 'Delete drop' }))) return;
+          try {
+            await act(delBtn, () => api(`/api/studio/drops/${d.id}`, { method: 'DELETE' }), 'Drop deleted');
+            await dropsList(v, []);
+          } catch (err) {
+            toast(err.message || 'Could not delete drop', { err: true, ms: 6000 });
+          }
+        },
+      },
+      svg(ICON.trash, 14),
+      'Delete',
+    );
+    return h(
+      'div',
+      { style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
+      h(
+        'a.dc',
+        { href: '#/drops/' + d.id },
+        h('span.dc-ph', src ? h('img', { src, alt: '', loading: 'lazy', decoding: 'async' }) : null, h('span.chip.' + sc, st)),
+        h('span.dc-t', h('span.mute.small', 'aboveall · ' + (d.number || 'drop')), h('b', d.name), h('span.small', `${act_.length} piece${act_.length === 1 ? '' : 's'} visible · ${line}`)),
+      ),
+      h('div.row', { style: { justifyContent: 'space-between', alignItems: 'center', padding: '0 2px' } }, h('a.mute.xs', { href: `#/drops/${d.id}/advanced` }, 'Drop details'), delBtn),
+    );
   };
   // New drop: the legacy editor's create form, in a dialog.
   const create = h('a.btn.pri', { href: '#/drops/new' }, svg(ICON.plus, 14, 2.4), 'New drop');

@@ -51,7 +51,7 @@ const GROUPS = [
   { k: 'shop', name: 'Merch', items: [['Merch', 'drops', 'shop'], ['Orders', 'orders', 'shop', 'more'], ['Sales', 'sales', 'shop', 'more'], ['Import / export', 'import', 'shop', 'more']] },
   { k: 'event', name: 'Event', items: [['Registrations', 'reg', 'attendees'], ['Form', 'form', 'form'], ['Door scanner', 'door', 'door']] },
   { k: 'website', name: 'Website', items: [['Pages', 'pages', 'site'], ['Photos & music', 'media', 'site'], ['QR codes', 'qr', 'site'], ['Look', 'look', 'site']] },
-  { k: 'team', name: 'Team', items: [['People & roles', 'people', 'roles'], ['Activity', 'activity', 'audit'], ['Settings', 'settings', 'shopSettings']] },
+  { k: 'team', name: 'Team', items: [['People & roles', 'people', 'roles'], ['Activity', 'activity', 'audit'], ['MCP', 'mcp', 'settings'], ['Settings', 'settings', 'shopSettings']] },
 ];
 const HIDDEN = [['Merch table', 'merch', 'shop', 'shop']]; // reachable from Sales, not in the sidebar
 export const allowed = (cap) => !cap || cap === 'studio' || S.boot.caps[cap] || (cap === 'shopSettings' && S.boot.caps.settings);
@@ -71,6 +71,7 @@ const LOAD = {
   import: () => import('./shop.js').then((m) => legacy(m.importView)),
   people: () => import('./v-team.js').then((m) => m.peopleView),
   activity: () => import('./v-team.js').then((m) => m.activityView),
+  mcp: () => import('./v-mcp.js').then((m) => m.mcpView),
   settings: () => import('./v-team.js').then((m) => m.settingsView),
 };
 // v1 views render straight into the element they get; give them the page padding.

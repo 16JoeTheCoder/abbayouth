@@ -4,7 +4,7 @@
 // Colours × sizes: each cell is an in-stock switch (plus a count when Settings › Shop › Count stock is on).
 // Rename a colour or a size once and every variant follows; add or remove a colour or a size in one click.
 // Text edits show in the preview as you type and save with one bar that appears only when something changed.
-import { S, h, api, act, toast, idr } from './ui.js';
+import { S, h, api, act, toast, confirmDlg, idr } from './ui.js';
 import { svg, ICON } from './app.js';
 import { available } from '../shared/stock.js';
 import { leadPhoto, src as tgSrc, colourOf, sizeOf } from '../tg/looks.js';
@@ -91,8 +91,25 @@ function pieceCards(v, d) {
       }), h('span.small', 'Visible')));
     return el;
   };
+  const delDrop = h(
+    'button.btn.danger.sm',
+    {
+      type: 'button',
+      onclick: async () => {
+        if (!(await confirmDlg(`Delete drop “${d.name}”?`, 'This permanently removes the drop, its pieces, and its sizes. Drops with orders cannot be deleted — archive them instead.', { danger: true, ok: 'Delete drop' }))) return;
+        try {
+          await act(delDrop, () => api(`/api/studio/drops/${d.id}`, { method: 'DELETE' }), 'Drop deleted');
+          location.hash = '#/drops';
+        } catch (err) {
+          toast(err.message || 'Could not delete drop', { err: true, ms: 6000 });
+        }
+      },
+    },
+    svg(ICON.trash, 14),
+    'Delete drop',
+  );
   v.replaceChildren(h('div.se',
-    topBar(d, { href: '#/drops', label: 'Back to merch' }, [h('a.btn.ghost.sm', { href: `#/drops/${d.id}/advanced` }, 'Drop details')]),
+    topBar(d, { href: '#/drops', label: 'Back to merch' }, [h('a.btn.ghost.sm', { href: `#/drops/${d.id}/advanced` }, 'Drop details'), delDrop]),
     h('div.page.mc-page',
       h('div.page-hd', h('h2', `${prods.length} piece${prods.length === 1 ? '' : 's'}`), h('div.acts', add)),
       prods.length ? h('ul.mc-grid', prods.map(card)) : h('div.panel.empty', 'No pieces yet. Add the first one.'),
@@ -202,7 +219,7 @@ export async function shopEditor(v, [id, pick]) {
         await fn();
         if (ok) toast(ok);
       } catch (e) {
-        toast(e.message, { err: true });
+        toast(e.message, { err: true, ms: 6000 });
       }
       drawList();
       push();
@@ -245,7 +262,22 @@ export async function shopEditor(v, [id, pick]) {
         i.onchange = () => rename(kind, val, i.value);
         return i;
       };
-      const x_ = (kind, key, n) => h('button.ico.vt-x', { type: 'button', 'aria-label': `Remove ${kind === 'c' ? 'colour' : 'size'} ${key}`, title: 'Remove', onclick: () => confirm(`Remove ${kind === 'c' ? `the colour “${key || 'one colour'}”` : `size ${key}`} (${n} variant${n === 1 ? '' : 's'})?`) && remove(kind, key) }, svg(ICON.x, 13));
+      const x_ = (kind, key, n) =>
+        h(
+          'button.ico.vt-x',
+          {
+            type: 'button',
+            'aria-label': `Delete ${kind === 'c' ? 'colour' : 'size'} ${key}`,
+            title: 'Delete',
+            onclick: async () => {
+              const title = `Delete ${kind === 'c' ? `colour “${key || 'one colour'}”` : `size “${key}”`}?`;
+              const desc = `This removes ${n} variant${n === 1 ? '' : 's'}. Variants with existing sales cannot be deleted — set stock to 0 instead.`;
+              if (!(await confirmDlg(title, desc, { danger: true, ok: 'Delete' }))) return;
+              await remove(kind, key);
+            },
+          },
+          svg(ICON.trash, 13),
+        );
       const cell = (c, z) => {
         const x = find(c, z);
         if (!x) {
@@ -262,14 +294,31 @@ export async function shopEditor(v, [id, pick]) {
           push();
           note.textContent = stockLine(p);
         });
-        if (!counting) return h('span.vt-c', t);
+        const delV = h(
+          'button.ico',
+          {
+            type: 'button',
+            title: `Delete ${x.label}`,
+            'aria-label': `Delete variant ${x.label}`,
+            style: { width: '24px', height: '24px', minWidth: '24px', minHeight: '24px', opacity: 0.7 },
+            onclick: async () => {
+              if (!(await confirmDlg(`Delete size “${x.label}”?`, 'Sizes with existing sales cannot be deleted — set stock to 0 instead.', { danger: true, ok: 'Delete size' }))) return;
+              await run(async () => {
+                await api(`/api/studio/variants/${x.id}`, { method: 'DELETE' });
+                p.variants = p.variants.filter((y) => y !== x);
+              }, `Deleted ${x.label}`);
+            },
+          },
+          svg(ICON.x, 12),
+        );
+        if (!counting) return h('span.vt-c', t, delV);
         const n = available(x);
         const inp = h('input.stock' + (n === 0 ? '.out' : n <= 3 ? '.low' : ''), { type: 'number', min: 0, max: 100000, inputmode: 'numeric', value: n, 'aria-label': `${label(c || p.name, z)} left to sell` });
         inp.onchange = () => run(async () => {
           const res = await api(`/api/studio/variants/${x.id}/stock`, { method: 'POST', body: { op: 'set', n: Math.max(0, Math.floor(Number(inp.value) || 0)) } });
           Object.assign(x, res.variant);
         });
-        return h('span.vt-c', t, inp);
+        return h('span.vt-c', t, inp, delV);
       };
       const note = h('span.mute.small', stockLine(p));
       const grid = h('div.vt-grid', { style: { gridTemplateColumns: `minmax(130px,2.6fr) repeat(${sizes.length}, minmax(${counting ? 64 : 50}px,1fr))` } },
