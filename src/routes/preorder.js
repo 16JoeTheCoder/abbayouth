@@ -6,7 +6,7 @@ import { loadDrops, refreshSoldOut, isConstraint, slugify } from '../lib/shop.js
 import { available } from '../../public/js/shared/stock.js';
 import { normalizeEmail, normalizePhone } from '../../public/js/shared/form.js';
 import { signToken, randomId, randomCode } from '../lib/sign.js';
-import { passEmail } from '../lib/email.js';
+import { passEmail, ticketEmail, orderPlacedEmail, receiptEmail } from '../lib/email.js';
 import { wibDayStartMs } from './scan.js';
 
 const EMAIL_RE = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]{2,}$/;
@@ -140,16 +140,21 @@ export async function boot(req, env, user) {
           const slug = p.slug || slugify(p.name);
           const pSlotKey = `drop:${d.slug}:${slug}`;
           const pThumb = slots[pSlotKey]?.media ? `/img/${slots[pSlotKey].media}/480.webp` : dThumb;
-          const variants = p.variants.map((v) => ({
-            id: v.id,
-            label: v.label,
-            in_stock: v.in_stock !== 0,
-            total: v.total,
-            sold_paid: v.sold_paid,
-            held: v.held,
-            sold_onsite: v.sold_onsite,
-            available: v.in_stock !== 0 ? available(v) : 0,
-          }));
+          const variants = p.variants.map((v) => {
+            const counted = Boolean(d.counting) || Number(v.total || 0) > 0;
+            const avail = v.in_stock === 0 ? 0 : counted ? available(v) : 99;
+            return {
+              id: v.id,
+              label: v.label,
+              in_stock: v.in_stock !== 0,
+              unlimited: !counted,
+              total: v.total,
+              sold_paid: v.sold_paid,
+              held: v.held,
+              sold_onsite: v.sold_onsite,
+              available: avail,
+            };
+          });
           return {
             id: p.id,
             slug,
@@ -247,7 +252,7 @@ export async function create(req, env, ctx, user) {
 
   const vids = [...merged.keys()];
   const placeholders = vids.map(() => '?').join(',');
-  const [{ results: rows }, fulfillment] = await Promise.all([
+  const [{ results: rows }, fulfillment, cfg] = await Promise.all([
     env.DB.prepare(
       `SELECT v.id, v.product_id, v.label, v.total, v.sold_paid, v.held, v.sold_onsite, v.in_stock,
               p.name AS product_name, p.price, p.active
@@ -258,18 +263,27 @@ export async function create(req, env, ctx, user) {
       .bind(...vids)
       .all(),
     loadFulfillment(env),
+    config(env),
   ]);
 
+  const countStockSetting = Boolean(cfg?.settings?.count_stock);
   const byId = new Map((rows || []).map((r) => [r.id, r]));
   const lines = [];
   const fModes = new Set();
   for (const [vid, qty] of merged) {
     const row = byId.get(vid);
     if (!row || !row.active) fail(400, `variant #${vid} is not active or does not exist`);
-    const avail = row.in_stock === 0 ? 0 : available(row);
-    if (avail < qty) {
+    const isCounted = countStockSetting || Number(row.total || 0) > 0;
+    if (row.in_stock === 0) {
       const label = `${row.product_name} (${row.label})`;
-      return json({ error: avail ? `only ${avail} left of ${label}` : `${label} is sold out` }, 409);
+      return json({ error: `${label} is sold out` }, 409);
+    }
+    if (isCounted) {
+      const avail = available(row);
+      if (avail < qty) {
+        const label = `${row.product_name} (${row.label})`;
+        return json({ error: avail ? `only ${avail} left of ${label}` : `${label} is sold out` }, 409);
+      }
     }
     fModes.add(fulfillmentFor(fulfillment, row.product_id));
     lines.push({
@@ -278,6 +292,7 @@ export async function create(req, env, ctx, user) {
       price: Number(row.price) | 0,
       product_name: row.product_name,
       variant_label: row.label,
+      counted: isCounted,
     });
   }
 
@@ -286,7 +301,8 @@ export async function create(req, env, ctx, user) {
   const now = Date.now();
   const isOnsite = mode === 'onsite';
   const status = isOnsite ? 'collected' : mode === 'paid' ? 'paid' : 'pending';
-  const stockState = isOnsite || mode === 'paid' ? 'paid' : 'held';
+  const anyCounted = lines.some((l) => l.counted);
+  const stockState = !anyCounted ? 'released' : isOnsite || mode === 'paid' ? 'paid' : 'held';
   const holdUntil = isOnsite || mode === 'paid' ? now : now + HOLD_24H_MS;
   const decidedAt = isOnsite || mode === 'paid' ? now : null;
   const decidedBy = isOnsite || mode === 'paid' ? user.email : null;
@@ -303,7 +319,7 @@ export async function create(req, env, ctx, user) {
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
       await env.DB.batch([
-        ...lines.map((l) => env.DB.prepare(updateSql).bind(l.qty, l.variant_id)),
+        ...lines.filter((l) => l.counted).map((l) => env.DB.prepare(updateSql).bind(l.qty, l.variant_id)),
         env.DB.prepare(
           'INSERT INTO orders (id, name, whatsapp, email, status, stock_state, subtotal, created_at, hold_until, decided_at, decided_by, collected_at, collected_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         ).bind(orderId, name, whatsapp, email, status, stockState, orderSubtotal, now, holdUntil, decidedAt, decidedBy, collectedAt, collectedBy),
@@ -405,6 +421,21 @@ export async function create(req, env, ctx, user) {
     signToken(env.PASS_SECRET, 'order', orderId),
   ]);
 
+  // Send order receipt / pickup ticket email to buyer when email is present
+  const site = env.SITE_URL || new URL(req.url).origin;
+  const emailSent = Boolean(email && EMAIL_RE.test(email));
+  if (emailSent) {
+    const orderInfo = { id: orderId, name, email, subtotal: orderSubtotal };
+    const fullOrderUrl = `${site}/aboveall/order/${orderToken}`;
+    if (isOnsite) {
+      ctx.waitUntil(receiptEmail(env, orderInfo, lines, fullOrderUrl, methodNorm));
+    } else if (mode === 'paid') {
+      ctx.waitUntil(ticketEmail(env, orderInfo, lines, ticketToken));
+    } else {
+      ctx.waitUntil(orderPlacedEmail(env, orderInfo, lines, fullOrderUrl));
+    }
+  }
+
   return json({
     ok: true,
     id: orderId,
@@ -413,6 +444,7 @@ export async function create(req, env, ctx, user) {
     method: methodNorm,
     fulfillment: orderFulfillment,
     subtotal: orderSubtotal,
+    email_sent: emailSent,
     ticket_url: `/o/${ticketToken}`,
     order_url: `/aboveall/order/${orderToken}`,
     reg_pass_url,

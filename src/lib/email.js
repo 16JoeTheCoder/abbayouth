@@ -145,6 +145,23 @@ export async function ticketEmail(env, order, items, token) {
   });
 }
 
+export async function receiptEmail(env, order, items, orderUrl, method = null) {
+  const payLabel = method ? `paid via ${String(method).toUpperCase()}` : 'paid at the booth';
+  const html = wrap('order receipt', [
+    p(`thanks ${e(order.name)}, here is your receipt for your aboveall merch purchase (${e(payLabel)}, collected at the booth).`),
+    p(`<strong style="color:#FFFC00">${e(order.name)}</strong><br>${itemsHtml(items)}`),
+    p(`total <strong style="color:#FFFC00">${idr(order.subtotal)}</strong>`),
+    orderUrl ? btn(orderUrl, 'view order receipt') : '',
+    p(`order ${e(order.id)} · aboveall · to god be the glory`, '#C7B3E0'),
+  ].join(''));
+  return sendMail(env, {
+    to: order.email,
+    subject: `your receipt · order ${order.id}`,
+    html,
+    text: `Order Receipt ${order.id} (${payLabel})\n${order.name}\n${itemsText(items)}\nTotal ${idr(order.subtotal)}${orderUrl ? `\nView order: ${orderUrl}` : ''}`,
+  });
+}
+
 export async function rejectedEmail(env, order, reason, managerWa) {
   const wa = managerWa ? `https://wa.me/${managerWa.replace(/\D/g, '')}` : '';
   const html = wrap('payment not approved', [

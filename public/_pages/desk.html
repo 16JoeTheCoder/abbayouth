@@ -82,6 +82,11 @@
   <main class="dk-view dk-door-grid" id="doorView">
     <!-- Column 1: Check-In & Guest Search -->
     <section class="dk-col dk-col-guests" id="colGuests" aria-label="Guest check-in and search">
+      <button class="dk-rail-tab dk-rail-left" type="button" id="openLeftBtn" title="Expand Guests panel" aria-label="Expand Guests panel">
+        <span class="dk-rail-arrow">›</span>
+        <span class="dk-rail-label">Guests</span>
+        <span class="dk-rail-cnt" id="railLeftCnt">0</span>
+      </button>
       <!-- Collapsible Camera Stage -->
       <div class="dk-cam-box" id="camBox" hidden>
         <div class="dk-cam-stage" id="camStage">
@@ -112,6 +117,10 @@
 
       <!-- Unified Search & Code Input -->
       <div class="dk-col-hd">
+        <div class="dk-col-title-row dk-panel-bar">
+          <h2 class="dk-col-title">Guests &amp; Check-In</h2>
+          <button class="dk-btn dk-btn-xs dk-collapse-btn" type="button" id="collapseLeftBtn" title="Collapse Guests panel" aria-label="Collapse Guests panel">« Hide</button>
+        </div>
         <form class="dk-search-form" id="guestSearchForm" autocomplete="off">
           <div class="dk-search-box" id="guestSearchBox">
             <svg class="dk-search-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
@@ -142,17 +151,21 @@
       </div>
     </section>
 
-    <!-- Column 2: Compact Rapid-Fire Walk-In Desk -->
+    <!-- Column 2: One-by-One Rapid-Fire Walk-In Desk -->
     <section class="dk-col dk-col-walkin" id="colWalkin" aria-label="Walk-in registration">
       <div class="dk-col-hd dk-walkin-hd">
         <div class="dk-col-title-row">
-          <h2 class="dk-col-title">Walk-In Registration</h2>
+          <div class="dk-walkin-title-left">
+            <button class="dk-btn dk-btn-xs dk-side-toggle" type="button" id="toggleLeftFromCenter" title="Toggle Guests panel">‹ Guests</button>
+            <h2 class="dk-col-title">Walk-In Registration</h2>
+          </div>
           <div class="dk-walkin-hd-acts">
             <label class="dk-toggle">
               <input type="checkbox" id="autoCheckInCb" checked>
               <span>Auto Check-In</span>
             </label>
             <button class="dk-btn dk-btn-xs" type="button" id="walkinClearBtn" title="Clear form (Alt+R)">Clear <kbd>Alt+R</kbd></button>
+            <button class="dk-btn dk-btn-xs dk-side-toggle" type="button" id="toggleRightFromCenter" title="Toggle Live Activity panel">Live ›</button>
           </div>
         </div>
       </div>
@@ -182,35 +195,46 @@
         </div>
       </div>
 
-      <!-- Compact High-Density Form Body -->
+      <!-- One-by-One Wide Walk-In Form Body -->
       <div class="dk-scroll dk-walkin-body" id="walkinBody">
-        <form id="walkinForm" class="dk-walkin-grid" autocomplete="off" novalidate></form>
+        <div class="dk-step-progress" id="walkinProgress">
+          <div class="dk-step-bar"><i id="walkinBarFill"></i></div>
+          <div class="dk-step-trail" id="walkinTrail"></div>
+        </div>
+        <form id="walkinForm" class="dk-walkin-stage" autocomplete="off" novalidate></form>
       </div>
 
-      <!-- Inline Confirm / Submit Footer -->
+      <!-- Inline Confirm / Step Navigation Footer -->
       <div class="dk-walkin-foot" id="walkinFoot">
         <div class="dk-confirm-bar" id="walkinConfirmBar" hidden>
           <div class="dk-confirm-summary" id="walkinConfirmSummary"></div>
           <div class="dk-confirm-acts">
-            <button class="dk-btn dk-btn-sm" type="button" id="walkinEditBtn">Edit (Esc)</button>
+            <button class="dk-btn dk-btn-sm" type="button" id="walkinEditBtn">← Edit (Esc)</button>
             <button class="dk-btn dk-btn-sm dk-btn-orange" type="button" id="walkinFinalBtn">Confirm &amp; Check In (Enter)</button>
           </div>
         </div>
         <div class="dk-submit-bar" id="walkinSubmitBar">
+          <button class="dk-btn dk-btn-sm" type="button" id="walkinBackBtn" hidden>← Back</button>
           <span class="dk-form-err" id="walkinErr" role="alert"></span>
-          <button class="dk-btn dk-btn-orange dk-submit-btn" type="button" id="walkinReviewBtn">Register &amp; Check In →</button>
+          <button class="dk-btn dk-btn-orange dk-submit-btn" type="button" id="walkinReviewBtn">Next →</button>
         </div>
       </div>
     </section>
 
     <!-- Column 3: Live Activity Feed (Auto-polls every 6s) -->
     <section class="dk-col dk-col-live" id="colLive" aria-label="Live activity feed">
+      <button class="dk-rail-tab dk-rail-right" type="button" id="openRightBtn" title="Expand Live Activity panel" aria-label="Expand Live Activity panel">
+        <span class="dk-rail-arrow">‹</span>
+        <span class="dk-rail-label">Live Feed</span>
+        <span class="dk-rail-cnt" id="railRightCnt">0</span>
+      </button>
       <div class="dk-col-hd">
         <div class="dk-col-title-row">
           <h2 class="dk-col-title">Live Activity</h2>
           <div class="dk-live-hd-acts">
             <span class="dk-mute dk-xs" id="liveUpdatedAt">Syncing…</span>
             <button class="dk-btn dk-btn-xs dk-btn-danger" type="button" id="deskClearLogBtn" hidden>Clear Log</button>
+            <button class="dk-btn dk-btn-xs dk-collapse-btn" type="button" id="collapseRightBtn" title="Collapse Live Activity panel" aria-label="Collapse Live Activity panel">Hide »</button>
           </div>
         </div>
         <div class="dk-pills" id="liveFilters" role="group" aria-label="Filter activity">
@@ -225,116 +249,87 @@
     </section>
   </main>
 
-  <!-- Mode 2: Merch Booth POS & Preorder (Desktop 2-Zone Split: 1.55fr 0.95fr) -->
+  <!-- Mode 2: Merch Booth — Focused Per-Person Wizard (to god be the glory drop) + Collapsible Order History -->
   <main class="dk-view dk-merch-grid" id="merchView" hidden>
-    <!-- Left/Main: Visual Product & Variant POS Grid -->
-    <section class="dk-col dk-merch-catalog" id="merchCatalog" aria-label="Merch products">
+    <!-- Main Focused Merch Stage -->
+    <section class="dk-col dk-merch-stage-col" id="merchCatalog" aria-label="Merch order flow">
       <div class="dk-col-hd dk-merch-hd">
-        <div class="dk-merch-top-row">
-          <div class="dk-search-box dk-merch-search">
-            <svg class="dk-search-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-            <input id="merchSearchIn" class="dk-input dk-search-in" type="search" placeholder="Search merch piece or size…" autocomplete="off" spellcheck="false">
+        <div class="dk-col-title-row">
+          <div class="dk-walkin-title-left">
+            <h2 class="dk-col-title">aboveall · to god be the glory</h2>
+            <span class="dk-badge dk-badge-ful" id="merchStageFulBadge">PREORDER</span>
           </div>
-          <div class="dk-bulk-ful" id="merchBulkFul">
-            <button class="dk-btn dk-btn-xs" type="button" id="bulkInStockBtn">All In Stock · POS</button>
-            <button class="dk-btn dk-btn-xs" type="button" id="bulkPreorderBtn">All Preorder</button>
+          <div class="dk-walkin-hd-acts">
+            <button class="dk-btn dk-btn-xs" type="button" id="merchResetBtn" title="Reset current person's order">Reset Order</button>
+            <button class="dk-btn dk-btn-xs dk-side-toggle" type="button" id="toggleHistoryFromMerch" title="Toggle Order History panel">History ›</button>
           </div>
         </div>
-        <div class="dk-pills" id="dropFilters" role="group" aria-label="Filter by drop"></div>
+        <!-- 5-Step Cohesive Stepper -->
+        <div class="dk-mstepper" id="merchStepper" role="navigation" aria-label="Order steps">
+          <button class="dk-mstep" type="button" data-mstep="1" aria-current="step"><em>1</em><span>Person</span></button>
+          <button class="dk-mstep" type="button" data-mstep="2"><em>2</em><span>Merch</span></button>
+          <button class="dk-mstep" type="button" data-mstep="3"><em>3</em><span>Color</span></button>
+          <button class="dk-mstep" type="button" data-mstep="4"><em>4</em><span>Size</span></button>
+          <button class="dk-mstep" type="button" data-mstep="5"><em>5</em><span>Confirm</span></button>
+        </div>
       </div>
-      <div class="dk-scroll dk-pos-grid-wrap">
-        <div class="dk-pos-grid" id="posGrid"></div>
+
+      <!-- Locked Person Strip (visible once person is locked in) -->
+      <div class="dk-locked-bar" id="merchLockedBar" hidden>
+        <div class="dk-locked-info">
+          <span class="dk-tag dk-tag-teal">LOCKED IN</span>
+          <strong id="merchLockedName"></strong>
+          <span class="dk-mute dk-xs" id="merchLockedMeta"></span>
+        </div>
+        <div class="dk-locked-acts">
+          <button class="dk-btn dk-btn-xs dk-btn-teal" type="button" id="merchJumpCartBtn" hidden>Cart (<span id="merchJumpCartCnt">0</span>) →</button>
+          <button class="dk-btn dk-btn-xs" type="button" id="merchChangePersonBtn">Change Person</button>
+        </div>
+      </div>
+
+      <!-- Main Focused Step Content (Large Selectable Cards) -->
+      <div class="dk-scroll dk-merch-body" id="merchBody">
+        <div class="dk-merch-inner" id="merchStage"></div>
+      </div>
+
+      <!-- Bottom Step Bar -->
+      <div class="dk-walkin-foot dk-merch-foot" id="merchFoot">
+        <div class="dk-submit-bar dk-merch-foot-bar">
+          <button class="dk-btn dk-btn-sm" type="button" id="merchBackBtn" hidden>← Back</button>
+          <span class="dk-form-err" id="checkoutErr" role="alert"></span>
+          <div class="dk-merch-foot-right">
+            <button class="dk-btn dk-btn-sm dk-btn-teal" type="button" id="merchOpenHistPhoneBtn" hidden>History (<span id="merchPhoneHistCnt">0</span>)</button>
+          </div>
+        </div>
       </div>
     </section>
 
-    <!-- Right: Sticky Checkout & Buyer Rail -->
-    <aside class="dk-col dk-merch-rail" id="merchRail" aria-label="Buyer and checkout">
-      <!-- Phone drawer handle -->
+    <!-- Collapsible Right Order History / Purchase Log Rail -->
+    <aside class="dk-col dk-merch-rail" id="merchRail" aria-label="Order history and purchase log">
+      <button class="dk-rail-tab dk-rail-right" type="button" id="openHistoryBtn" title="Expand Order History" aria-label="Expand Order History">
+        <span class="dk-rail-arrow">‹</span>
+        <span class="dk-rail-label">Orders</span>
+        <span class="dk-rail-cnt" id="railHistCnt">0</span>
+      </button>
       <div class="dk-drawer-hd">
-        <strong>Checkout &amp; Buyer</strong>
+        <strong>Order History</strong>
         <button class="dk-btn dk-btn-xs" type="button" id="closeMerchDrawerBtn">Close</button>
       </div>
-
-      <!-- Compact Buyer Bar -->
-      <div class="dk-buyer-box" id="buyerBox">
-        <div class="dk-buyer-row" id="buyerSearchWrap">
-          <div class="dk-combo-wrap">
-            <input id="buyerComboIn" class="dk-input dk-combo-in" type="search" placeholder="Search registered guest, phone, or 5-digit code…" autocomplete="off" spellcheck="false">
-            <div class="dk-combo-drop" id="buyerComboDrop" hidden role="listbox"></div>
+      <div class="dk-col-hd">
+        <div class="dk-col-title-row">
+          <h2 class="dk-col-title">Purchase Log</h2>
+          <div class="dk-live-hd-acts">
+            <span class="dk-badge dk-badge-in" id="recentOrdersCnt">0</span>
+            <button class="dk-btn dk-btn-xs dk-collapse-btn" type="button" id="collapseHistoryBtn" title="Collapse Order History">Hide »</button>
           </div>
-          <button class="dk-btn dk-btn-xs" type="button" id="newBuyerBtn">+ New Buyer</button>
         </div>
-        <div class="dk-buyer-quick-row" id="quickPosRow">
-          <button class="dk-quick-chip" type="button" id="quickPosChip">
-            <i class="dk-chip-dot" aria-hidden="true"></i>
-            <span>Quick Cash/QRIS Walk-In</span>
-          </button>
-        </div>
-        <div class="dk-buyer-chip" id="buyerChip" hidden>
-          <div class="dk-buyer-chip-info">
-            <strong id="buyerChipName"></strong>
-            <span id="buyerChipMeta"></span>
-          </div>
-          <button class="dk-btn dk-btn-xs" type="button" id="buyerChangeBtn">Change</button>
-        </div>
-        <!-- Compact Inline New Buyer Form -->
-        <div class="dk-new-buyer" id="newBuyerForm" hidden>
-          <div class="dk-nb-grid">
-            <input id="nbName" class="dk-input dk-input-sm" type="text" placeholder="Buyer full name *">
-            <input id="nbWa" class="dk-input dk-input-sm" type="tel" placeholder="WhatsApp (0812…) *">
-            <input id="nbEmail" class="dk-input dk-input-sm dk-span2" type="email" placeholder="Email (name@email.com) *">
-          </div>
-          <div class="dk-nb-foot">
-            <label class="dk-toggle dk-xs"><input type="checkbox" id="nbCreateReg"><span>Also register for event</span></label>
-            <div class="dk-nb-acts">
-              <button class="dk-btn dk-btn-xs" type="button" id="nbCancelBtn">Cancel</button>
-              <button class="dk-btn dk-btn-xs dk-btn-orange" type="button" id="nbUseBtn">Use Buyer</button>
-            </div>
-          </div>
+        <div class="dk-hist-summary">
+          <span>Today: <strong id="histTodayOrders">0</strong> orders</span>
+          <strong class="dk-teal" id="histTodayRev">Rp 0</strong>
         </div>
       </div>
-
-      <!-- Cart List -->
-      <div class="dk-scroll dk-cart-list" id="cartList"></div>
-
-      <!-- Auto-Determined Checkout Footer -->
-      <div class="dk-checkout-foot" id="checkoutFoot">
-        <div class="dk-mixed-note" id="mixedCallout" hidden></div>
-        <div class="dk-pay-controls" id="payControls">
-          <!-- Mode toggle (Preorder mode only: Paid Now vs Hold 24h) -->
-          <div class="dk-seg-row" id="preorderModeRow" hidden>
-            <button class="dk-seg-btn" type="button" data-pm="paid" aria-pressed="true">Paid Now</button>
-            <button class="dk-seg-btn" type="button" data-pm="hold" aria-pressed="false">Hold / Pay Later (24h)</button>
-          </div>
-          <!-- Payment method (QRIS | Cash) -->
-          <div class="dk-seg-row" id="payMethodRow">
-            <button class="dk-seg-btn" type="button" data-method="qris" aria-pressed="true">QRIS</button>
-            <button class="dk-seg-btn" type="button" data-method="cash" aria-pressed="false">Cash</button>
-          </div>
-        </div>
-        <div class="dk-total-row">
-          <span class="dk-mute">Total (<span id="cartQtyTotal">0</span>)</span>
-          <strong class="dk-total-val" id="cartTotalVal">Rp 0</strong>
-        </div>
-        <span class="dk-form-err" id="checkoutErr" role="alert"></span>
-        <button class="dk-btn dk-checkout-cta" type="button" id="checkoutCta" disabled>Add items to start</button>
-        <button class="dk-link-btn" type="button" id="altPickupLink" hidden>Mark Paid · Pickup Later instead</button>
-      </div>
-
-      <!-- Collapsible Recent Booth Orders Drawer -->
-      <details class="dk-recent-drawer" id="recentOrdersDrawer">
-        <summary>Recent Booth Orders (<span id="recentOrdersCnt">0</span>)</summary>
-        <div class="dk-recent-list" id="recentOrdersList"></div>
-      </details>
+      <div class="dk-scroll dk-hist-list" id="recentOrdersList" role="list"></div>
     </aside>
-
-    <!-- Phone Sticky Bottom Cart Bar -->
-    <div class="dk-phone-cart-bar" id="phoneCartBar" hidden>
-      <button class="dk-btn dk-btn-orange dk-phone-cart-btn" type="button" id="phoneCartOpenBtn">
-        <span id="phoneCartLabel">Cart (0) · Rp 0</span>
-        <span>Checkout →</span>
-      </button>
-    </div>
   </main>
 
   <!-- Phone / Tablet Bottom Navigation (< 1024px) -->

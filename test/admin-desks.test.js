@@ -646,4 +646,33 @@ test('Fulfillment mode toggle (in_stock vs preorder) & On-Site POS checkout (mod
   assert.equal(overPos.status, 409);
   const v2After = await env.DB.prepare('SELECT sold_onsite FROM variants WHERE id = ?').bind(var2).first();
   assert.equal(v2After.sold_onsite, 0, 'failed onsite batch must not partially decrement var2');
+
+  // Uncounted variant (total: 0, in_stock: 1, count_stock off — like live TGBTG drop) is sellable and emails receipt
+  const varUnl = (
+    await env.DB.prepare(
+      "INSERT INTO variants (product_id, label, total, sold_paid, held, sold_onsite, in_stock, sort) VALUES (?, 'Black · XL', 0, 0, 0, 0, 1, 3)",
+    )
+      .bind(prod1)
+      .run()
+  ).meta.last_row_id;
+
+  const bootUnl = await (await hit(env, '/api/admin/preorder/boot', { email: 'shop@church.id' })).json();
+  const unlVar = bootUnl.drops.find((d) => d.slug === 'pos-drop').products.find((p) => p.id === prod1).variants.find((v) => v.id === varUnl);
+  assert.equal(unlVar.unlimited, true);
+  assert.ok(unlVar.available > 0);
+
+  const unlOrder = await hit(env, '/api/admin/preorder/create', {
+    method: 'POST',
+    email: 'shop@church.id',
+    body: {
+      buyer: { name: 'Josef Yang', email: 'josef@example.com', whatsapp: '081234567890' },
+      items: [{ variant_id: varUnl, qty: 1 }],
+      mode: 'onsite',
+      method: 'qris',
+    },
+  });
+  assert.equal(unlOrder.status, 200);
+  const unlJson = await unlOrder.json();
+  assert.equal(unlJson.ok, true);
+  assert.equal(unlJson.email_sent, true);
 });

@@ -4,15 +4,17 @@ import {
   live,
   visible,
   labelFor,
+  check,
   checkAll,
   isChoice,
   optionsOf,
+  answerText,
   normalizeEmail,
   OTHER,
   otherKey,
 } from './shared/form.js';
 import { checkPhone, formatPhone, waLink } from './shared/phone.js';
-import { leadPhoto, src as tgSrc } from './tg/looks.js';
+import { leadPhoto, coloursOf, colourOf, sizeOf, src as tgSrc } from './tg/looks.js';
 
 const D = pageData();
 const ME_EMAIL = String(D.email || '').toLowerCase();
@@ -27,6 +29,9 @@ const CODE_RE = /^\d{5}$/;
 const PASS_RE = /\/p\/[A-Za-z0-9-]{4,40}\.[A-Za-z0-9_-]{22}/;
 const K_ONETAP = 'ditl.desk.onetap';
 const K_QUEUE = 'ditl.scanq';
+const K_COLLAPSE_L = 'ditl.desk.col_left';
+const K_COLLAPSE_R = 'ditl.desk.col_right';
+const K_COLLAPSE_H = 'ditl.desk.col_hist';
 
 const idr = (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
 const shortActor = (actor) => {
@@ -73,6 +78,14 @@ const authBanner = $('#authBanner');
 
 const doorView = $('#doorView');
 const merchView = $('#merchView');
+const openLeftBtn = $('#openLeftBtn');
+const collapseLeftBtn = $('#collapseLeftBtn');
+const openRightBtn = $('#openRightBtn');
+const collapseRightBtn = $('#collapseRightBtn');
+const toggleLeftFromCenter = $('#toggleLeftFromCenter');
+const toggleRightFromCenter = $('#toggleRightFromCenter');
+const railLeftCnt = $('#railLeftCnt');
+const railRightCnt = $('#railRightCnt');
 
 // Door Col 1
 const camBox = $('#camBox');
@@ -113,6 +126,9 @@ const walkinDupSub = $('#walkinDupSub');
 const walkinDupCheckInBtn = $('#walkinDupCheckInBtn');
 const walkinDupDismissBtn = $('#walkinDupDismissBtn');
 const walkinForm = $('#walkinForm');
+const walkinBarFill = $('#walkinBarFill');
+const walkinTrail = $('#walkinTrail');
+const walkinBackBtn = $('#walkinBackBtn');
 const walkinConfirmBar = $('#walkinConfirmBar');
 const walkinConfirmSummary = $('#walkinConfirmSummary');
 const walkinEditBtn = $('#walkinEditBtn');
@@ -125,43 +141,29 @@ const walkinReviewBtn = $('#walkinReviewBtn');
 const liveUpdatedAt = $('#liveUpdatedAt');
 const liveListEl = $('#liveList');
 
-// Merch Mode
-const merchSearchIn = $('#merchSearchIn');
-const dropFiltersEl = $('#dropFilters');
-const posGridEl = $('#posGrid');
-const bulkInStockBtn = $('#bulkInStockBtn');
-const bulkPreorderBtn = $('#bulkPreorderBtn');
-const buyerSearchWrap = $('#buyerSearchWrap');
-const buyerComboIn = $('#buyerComboIn');
-const buyerComboDrop = $('#buyerComboDrop');
-const newBuyerBtn = $('#newBuyerBtn');
-const quickPosRow = $('#quickPosRow');
-const quickPosChip = $('#quickPosChip');
-const buyerChip = $('#buyerChip');
-const buyerChipName = $('#buyerChipName');
-const buyerChipMeta = $('#buyerChipMeta');
-const buyerChangeBtn = $('#buyerChangeBtn');
-const newBuyerForm = $('#newBuyerForm');
-const nbName = $('#nbName');
-const nbWa = $('#nbWa');
-const nbEmail = $('#nbEmail');
-const nbCreateReg = $('#nbCreateReg');
-const nbCancelBtn = $('#nbCancelBtn');
-const nbUseBtn = $('#nbUseBtn');
-const cartListEl = $('#cartList');
-const mixedCallout = $('#mixedCallout');
-const preorderModeRow = $('#preorderModeRow');
-const payMethodRow = $('#payMethodRow');
-const cartQtyTotal = $('#cartQtyTotal');
-const cartTotalVal = $('#cartTotalVal');
+// Merch Mode (Focused Per-Person Wizard + Collapsible Purchase Log)
+const merchStageFulBadge = $('#merchStageFulBadge');
+const merchResetBtn = $('#merchResetBtn');
+const toggleHistoryFromMerch = $('#toggleHistoryFromMerch');
+const openHistoryBtn = $('#openHistoryBtn');
+const collapseHistoryBtn = $('#collapseHistoryBtn');
+const railHistCnt = $('#railHistCnt');
+const merchStepper = $('#merchStepper');
+const merchLockedBar = $('#merchLockedBar');
+const merchLockedName = $('#merchLockedName');
+const merchLockedMeta = $('#merchLockedMeta');
+const merchJumpCartBtn = $('#merchJumpCartBtn');
+const merchJumpCartCnt = $('#merchJumpCartCnt');
+const merchChangePersonBtn = $('#merchChangePersonBtn');
+const merchStageEl = $('#merchStage');
+const merchBackBtn = $('#merchBackBtn');
 const checkoutErr = $('#checkoutErr');
-const checkoutCta = $('#checkoutCta');
-const altPickupLink = $('#altPickupLink');
+const merchOpenHistPhoneBtn = $('#merchOpenHistPhoneBtn');
+const merchPhoneHistCnt = $('#merchPhoneHistCnt');
 const recentOrdersCnt = $('#recentOrdersCnt');
+const histTodayOrders = $('#histTodayOrders');
+const histTodayRev = $('#histTodayRev');
 const recentOrdersList = $('#recentOrdersList');
-const phoneCartBar = $('#phoneCartBar');
-const phoneCartOpenBtn = $('#phoneCartOpenBtn');
-const phoneCartLabel = $('#phoneCartLabel');
 const closeMerchDrawerBtn = $('#closeMerchDrawerBtn');
 
 // Modals & Toast
@@ -206,11 +208,13 @@ let guestFilter = 'not';
 let oneTap = store.get(K_ONETAP, false) === true;
 let camExpandedDesktop = false;
 
-// Walk-in state
+// Walk-in state (one-question-at-a-time wizard)
 let formDef = { questions: [] };
 let skipIds = new Set();
 let walkinAnswers = {};
+let walkinDateDrafts = {}; // qid -> raw DD/MM/YYYY text while typing
 let walkinErrors = {};
+let walkinStepIdx = 0;
 let walkinConfirmOpen = false;
 let walkinWaitKeyUp = false;
 let walkinUnlockTimer = 0;
@@ -219,6 +223,10 @@ let lastWalkinPass = null;
 let lastDupExisting = null;
 let activeWalkinQid = null;
 
+// Collapsible side panels (desktop Door & Walk-In)
+let leftCollapsed = store.get(K_COLLAPSE_L, false) === true;
+let rightCollapsed = store.get(K_COLLAPSE_R, false) === true;
+
 // Live feed & offline queue state
 let activityEvents = [];
 let liveFilter = 'all';
@@ -226,22 +234,27 @@ let todayMerch = { count: 0, revenue: 0 };
 let pollTimer = null;
 let deskFlushing = false;
 
-// Merch state
+// Merch state (Focused Per-Person Wizard — To God Be The Glory drop only)
 let drops = [];
 let attendees = [];
 let recentOrders = [];
 let fulfillment = { default: 'preorder', products: {} };
 let todayBooth = { count: 0, revenue: 0, onsite_count: 0, preorder_count: 0 };
 let variantIndex = new Map();
-let merchDropFilter = 'all';
-let merchQuery = '';
 const cart = new Map(); // String(variantId) -> qty
+let merchStep = 1; // 1 Person | 2 Merch | 3 Color | 4 Size | 5 Confirm | 6 Done
+let merchPersonQuery = '';
+let merchShowNewBuyer = false;
+let merchNbDraft = { name: '', whatsapp: '', email: '', create_reg: false };
 let selectedBuyer = null; // { type: 'reg'|'new'|'quick_pos', reg_id?, name, email, whatsapp, code?, create_reg?, quick_pos? }
+let selectedProductId = null;
+let selectedColorKey = null;
 let preorderPayMode = 'paid'; // 'paid' | 'hold'
 let payMethod = 'qris'; // 'qris' | 'cash'
 let forcePickupLater = false;
 let merchSubmitting = false;
 let lastReceipt = null;
+let histCollapsed = store.get(K_COLLAPSE_H, false) === true;
 
 // Confirm modal state (with anti-double-fire waitForKeyUp guard)
 let modalConfirmFn = null;
@@ -347,8 +360,17 @@ confirmModal.addEventListener('click', (e) => {
 });
 
 // ---------------- Top Bar & Mode / Phone Tab Switching
+function focusedDrop() {
+  return drops.find((d) => d.slug === 'tgbtg' || /to god be the glory/i.test(d.name || '')) || drops[0] || null;
+}
+
+function focusedProducts() {
+  const d = focusedDrop();
+  return d ? (d.products || []) : [];
+}
+
 function computeBoothSummary() {
-  const prods = drops.flatMap((d) => d.products || []);
+  const prods = focusedProducts();
   if (!prods.length) return fulfillment.default === 'in_stock' ? 'in_stock' : 'preorder';
   let hasIn = false;
   let hasPre = false;
@@ -366,19 +388,22 @@ function syncHeaderStats() {
   statWalkins.textContent = String(todayWalkins);
   statTally.textContent = `${tally.in} / ${tally.total}`;
   modeDoorBadge.textContent = `${tally.in} / ${tally.total}`;
+  if (railLeftCnt) railLeftCnt.textContent = String(Math.max(0, tally.total - tally.in));
+  if (railRightCnt) railRightCnt.textContent = String(activityEvents.length);
 
   statBoothRev.textContent = idr(todayBooth.revenue);
   statBoothOrders.textContent = String(todayBooth.count);
+  if (histTodayOrders) histTodayOrders.textContent = String(todayBooth.count);
+  if (histTodayRev) histTodayRev.textContent = idr(todayBooth.revenue);
 
   const summary = computeBoothSummary();
   const label = summary === 'in_stock' ? 'IN STOCK · POS' : summary === 'mixed' ? 'MIXED' : 'PREORDER';
-  modeMerchBadge.textContent = label;
-  modeMerchBadge.classList.toggle('is-stock', summary === 'in_stock');
-  modeMerchBadge.classList.toggle('is-mixed', summary === 'mixed');
-
-  statFulPill.textContent = label;
-  statFulPill.classList.toggle('is-stock', summary === 'in_stock');
-  statFulPill.classList.toggle('is-mixed', summary === 'mixed');
+  for (const el of [modeMerchBadge, statFulPill, merchStageFulBadge]) {
+    if (!el) continue;
+    el.textContent = label;
+    el.classList.toggle('is-stock', summary === 'in_stock');
+    el.classList.toggle('is-mixed', summary === 'mixed');
+  }
 }
 
 function syncModeUI() {
@@ -401,7 +426,6 @@ function syncModeUI() {
     appEl.classList.remove('merch-drawer-open');
   }
   syncCamVisibility();
-  syncPhoneCartBar();
 }
 
 function setMode(next) {
@@ -437,6 +461,39 @@ function setPhoneTab(tab, { fromMode = false } = {}) {
   appEl.classList.remove('merch-drawer-open');
   syncModeUI();
 }
+
+function syncSidePanels() {
+  doorView.classList.toggle('left-collapsed', leftCollapsed);
+  doorView.classList.toggle('right-collapsed', rightCollapsed);
+  if (toggleLeftFromCenter) {
+    toggleLeftFromCenter.textContent = leftCollapsed ? '› Guests' : '‹ Guests';
+    toggleLeftFromCenter.setAttribute('aria-pressed', String(!leftCollapsed));
+  }
+  if (toggleRightFromCenter) {
+    toggleRightFromCenter.textContent = rightCollapsed ? 'Live ‹' : 'Live ›';
+    toggleRightFromCenter.setAttribute('aria-pressed', String(!rightCollapsed));
+  }
+}
+
+function setLeftCollapsed(val) {
+  leftCollapsed = !!val;
+  store.set(K_COLLAPSE_L, leftCollapsed);
+  syncSidePanels();
+}
+
+function setRightCollapsed(val) {
+  rightCollapsed = !!val;
+  store.set(K_COLLAPSE_R, rightCollapsed);
+  syncSidePanels();
+}
+
+collapseLeftBtn?.addEventListener('click', () => setLeftCollapsed(true));
+openLeftBtn?.addEventListener('click', () => setLeftCollapsed(false));
+toggleLeftFromCenter?.addEventListener('click', () => setLeftCollapsed(!leftCollapsed));
+collapseRightBtn?.addEventListener('click', () => setRightCollapsed(true));
+openRightBtn?.addEventListener('click', () => setRightCollapsed(false));
+toggleRightFromCenter?.addEventListener('click', () => setRightCollapsed(!rightCollapsed));
+syncSidePanels();
 
 modeDoorBtn.addEventListener('click', () => setMode('door'));
 modeMerchBtn.addEventListener('click', () => setMode('merch'));
@@ -957,18 +1014,14 @@ function renderGuests() {
 
 function triggerWalkinBridge() {
   const name = guestSearchIn.value.trim();
+  walkinStepIdx = 0;
+  closeWalkinConfirm();
   if (name.length >= 2 && !CODE_RE.test(name)) {
     walkinAnswers.name = name;
-    renderWalkinForm();
+    walkinStepIdx = 1; // name filled -> jump straight to question 2 (birthday)
   }
+  renderWalkinForm({ autoFocus: true });
   if (!isDesktop()) setPhoneTab('walkin');
-  setTimeout(() => {
-    const inp = walkinForm.querySelector('[data-qid="name"]');
-    if (inp) {
-      inp.focus();
-      inp.setSelectionRange?.(inp.value.length, inp.value.length);
-    }
-  }, 20);
 }
 
 walkinBridgeBtn.addEventListener('click', triggerWalkinBridge);
@@ -1008,7 +1061,7 @@ for (const b of document.querySelectorAll('#guestFilters .dk-pill')) {
   });
 }
 
-// ---------------- Door Column 2: Compact Rapid-Fire Walk-In Desk
+// ---------------- Door Column 2: One-Question-at-a-Time Rapid-Fire Walk-In Desk
 function activeWalkinDef() {
   return {
     ...formDef,
@@ -1020,120 +1073,257 @@ function visibleWalkinQuestions() {
   return visible(activeWalkinDef(), walkinAnswers);
 }
 
+// DD/MM/YYYY helpers (stores ISO YYYY-MM-DD in walkinAnswers for shared/form.js + backend compatibility)
+function formatDmyDigits(raw) {
+  const digits = String(raw || '').replace(/\D/g, '').slice(0, 8);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+}
+
+function dmyToIso(dmy) {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(dmy || '').trim());
+  if (!m) return null;
+  return `${m[3]}-${m[2]}-${m[1]}`;
+}
+
+function isoToDmy(val) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(val || '').trim());
+  if (!m) return String(val || '');
+  return `${m[3]}/${m[2]}/${m[1]}`;
+}
+
 function smartPlaceholder(q) {
   if (q.core === 'name' || q.id === 'name') return 'Full name';
   if (q.core === 'whatsapp' || q.type === 'phone') return '0812 3456 7890';
   if (q.core === 'email' || q.type === 'email') return 'name@email.com';
   if (q.id === 'place') return 'School / Uni / Work';
-  if (q.type === 'date') return 'YYYY-MM-DD';
+  if (q.type === 'date') return 'DD/MM/YYYY';
   return q.placeholder || 'Type answer…';
 }
 
-function isFullWidthField(q) {
-  if (q.core === 'name' || q.id === 'name') return true;
-  if (q.core === 'email' || q.type === 'email') return true;
-  if (isChoice(q) || q.type === 'longtext') return true;
-  return false;
+function formatWalkinDisplay(q) {
+  if (q.type === 'date') return isoToDmy(walkinAnswers[q.id] || '');
+  if (q.type === 'phone' || q.core === 'whatsapp') return formatPhone(walkinAnswers[q.id] || '');
+  return answerText(q, walkinAnswers);
 }
 
-function focusWalkinField(qid) {
-  const el = walkinForm.querySelector(`[data-qid="${qid}"]`);
-  if (el) el.focus();
+function focusCurrentWalkinStep() {
+  setTimeout(() => {
+    const otherInp = walkinForm.querySelector('[data-other-input="1"]');
+    const primary = walkinForm.querySelector('[data-step-focus="1"]');
+    const target = otherInp || primary;
+    if (target) {
+      target.focus();
+      if (target.tagName === 'INPUT') {
+        try { target.setSelectionRange(target.value.length, target.value.length); } catch {}
+      }
+    }
+  }, 15);
 }
 
-function advanceWalkinField(currentQid) {
+function goToWalkinStep(idx, { autoFocus = true } = {}) {
   const qs = visibleWalkinQuestions();
-  const idx = qs.findIndex((q) => q.id === currentQid);
-  if (idx >= 0 && idx < qs.length - 1) {
-    focusWalkinField(qs[idx + 1].id);
+  if (!qs.length) return;
+  closeWalkinConfirm();
+  walkinStepIdx = Math.max(0, Math.min(qs.length - 1, idx));
+  renderWalkinForm({ autoFocus });
+}
+
+function stepBackWalkin() {
+  if (walkinConfirmOpen) {
+    closeWalkinConfirm();
+    renderWalkinForm({ autoFocus: true });
+    return;
+  }
+  if (walkinStepIdx > 0) {
+    walkinStepIdx -= 1;
+    walkinErr.textContent = '';
+    renderWalkinForm({ autoFocus: true });
+  }
+}
+
+function stepNextWalkin() {
+  const qs = visibleWalkinQuestions();
+  if (!qs.length) return;
+  const q = qs[Math.min(walkinStepIdx, qs.length - 1)];
+  const r = check(q, walkinAnswers[q.id], walkinAnswers[otherKey(q.id)]);
+  if (r.error) {
+    const msg = q.type === 'date' ? 'Enter a valid birthday as DD/MM/YYYY' : r.error;
+    walkinErrors[q.id] = msg;
+    walkinErr.textContent = msg;
+    renderWalkinForm({ autoFocus: true });
+    return;
+  }
+  delete walkinErrors[q.id];
+  walkinErr.textContent = '';
+
+  const nextQs = visibleWalkinQuestions();
+  const curIdx = nextQs.findIndex((x) => x.id === q.id);
+  if (curIdx >= 0 && curIdx < nextQs.length - 1) {
+    walkinStepIdx = curIdx + 1;
+    renderWalkinForm({ autoFocus: true });
   } else {
     openWalkinConfirm();
   }
 }
 
-function renderWalkinForm() {
+function renderWalkinForm({ autoFocus = false } = {}) {
   const qs = visibleWalkinQuestions();
-  const focusedQid = document.activeElement?.dataset?.qid || null;
+  if (!qs.length) {
+    walkinForm.replaceChildren(h('div.dk-empty', 'Loading registration questions…'));
+    return;
+  }
+  if (walkinStepIdx >= qs.length) walkinStepIdx = qs.length - 1;
+  if (walkinStepIdx < 0) walkinStepIdx = 0;
 
-  const nodes = qs.map((q) => {
-    const lbl = labelFor(q, walkinAnswers);
-    const err = walkinErrors[q.id] || '';
-    const spanCls = isFullWidthField(q) ? '.dk-span2' : '';
+  // Progress bar & clickable answered trail
+  const pct = walkinConfirmOpen ? 100 : Math.round(((walkinStepIdx + 1) / qs.length) * 100);
+  if (walkinBarFill) walkinBarFill.style.width = `${pct}%`;
 
-    if (isChoice(q)) {
-      const opts = [...optionsOf(q), ...(q.other ? [{ value: OTHER, label: 'Other' }] : [])];
-      const multi = q.type === 'multi';
-      const cur = walkinAnswers[q.id];
-      const selected = (val) => (multi ? Array.isArray(cur) && cur.includes(val) : cur === val);
-
-      const chipWrap = h(
-        'div.dk-chips',
-        {
-          tabindex: 0,
-          'data-qid': q.id,
-          onfocus: () => { activeWalkinQid = q.id; },
-          onkeydown: (e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              advanceWalkinField(q.id);
-              return;
-            }
-            if (/^[1-9]$/.test(e.key)) {
-              const i = Number(e.key) - 1;
-              if (i < opts.length) {
-                e.preventDefault();
-                pickChoice(q, opts[i].value, multi);
-              }
-            }
+  if (walkinTrail) {
+    const pills = qs
+      .map((q, idx) => {
+        const disp = formatWalkinDisplay(q);
+        const isCur = !walkinConfirmOpen && idx === walkinStepIdx;
+        if (!disp && !isCur) return null;
+        return h(
+          'button.dk-trail-pill' + (isCur ? '.is-active' : ''),
+          {
+            type: 'button',
+            title: `Jump to ${labelFor(q, walkinAnswers)}`,
+            onclick: () => goToWalkinStep(idx, { autoFocus: true }),
           },
+          h('span', `${idx + 1}.`),
+          h('strong', disp || labelFor(q, walkinAnswers)),
+        );
+      })
+      .filter(Boolean);
+    walkinTrail.replaceChildren(...pills);
+  }
+
+  // Review summary card when confirm bar is open
+  if (walkinConfirmOpen) {
+    const rows = qs.map((q, idx) =>
+      h(
+        'div.dk-review-row',
+        { onclick: () => goToWalkinStep(idx, { autoFocus: true }) },
+        h('span.dk-review-k', labelFor(q, walkinAnswers)),
+        h('strong.dk-review-v', formatWalkinDisplay(q) || '—'),
+      ),
+    );
+    walkinForm.replaceChildren(
+      h(
+        'div.dk-step-card',
+        h('div.dk-step-kicker', h('span', 'Ready to submit'), h('span.dk-mute', 'Click any row to edit')),
+        h('h3.dk-step-q', 'Review & Confirm Walk-In'),
+        h('div.dk-review-card', ...rows),
+      ),
+    );
+    return;
+  }
+
+  const q = qs[walkinStepIdx];
+  activeWalkinQid = q.id;
+  const lbl = labelFor(q, walkinAnswers);
+  const err = walkinErrors[q.id] || '';
+  const isLast = walkinStepIdx === qs.length - 1;
+
+  if (walkinBackBtn) walkinBackBtn.hidden = walkinStepIdx === 0;
+  if (walkinReviewBtn) {
+    walkinReviewBtn.textContent = isLast
+      ? (autoCheckInCb.checked ? 'Review & Check In →' : 'Review & Register →')
+      : 'Next →';
+  }
+
+  let controlNode;
+  let extraNode = null;
+  let hintText = 'Press Enter to continue';
+
+  if (isChoice(q)) {
+    const opts = [...optionsOf(q), ...(q.other ? [{ value: OTHER, label: 'Other' }] : [])];
+    const multi = q.type === 'multi';
+    const cur = walkinAnswers[q.id];
+    const selected = (val) => (multi ? Array.isArray(cur) && cur.includes(val) : cur === val);
+    hintText = multi ? 'Press 1–9 to toggle · Enter to continue' : 'Press 1–9 or tap an option to continue';
+
+    controlNode = h(
+      'div.dk-chips',
+      {
+        tabindex: 0,
+        'data-qid': q.id,
+        'data-step-focus': '1',
+        onkeydown: (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            stepNextWalkin();
+            return;
+          }
+          if (/^[1-9]$/.test(e.key)) {
+            const i = Number(e.key) - 1;
+            if (i < opts.length) {
+              e.preventDefault();
+              e.stopPropagation();
+              pickChoice(q, opts[i].value, multi);
+            }
+          }
         },
-        ...opts.map((o, idx) =>
-          h(
-            'button.dk-choice-chip',
-            {
-              type: 'button',
-              'aria-pressed': String(selected(o.value)),
-              onclick: () => pickChoice(q, o.value, multi),
-            },
-            idx < 9 ? h('em', String(idx + 1)) : null,
-            o.label,
-          ),
+      },
+      ...opts.map((o, idx) =>
+        h(
+          'button.dk-choice-chip',
+          {
+            type: 'button',
+            'aria-pressed': String(selected(o.value)),
+            onclick: () => pickChoice(q, o.value, multi),
+          },
+          idx < 9 ? h('em', String(idx + 1)) : null,
+          o.label,
         ),
-      );
+      ),
+    );
 
-      let otherInput = null;
-      if (q.other && selected(OTHER)) {
-        const ok = otherKey(q.id);
-        otherInput = h('input.dk-input.dk-input-sm', {
-          type: 'text',
-          placeholder: 'Please specify…',
-          value: walkinAnswers[ok] || '',
-          oninput: (e) => { walkinAnswers[ok] = e.target.value; },
-          onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); advanceWalkinField(q.id); } },
-        });
-      }
-
-      return h(
-        `div.dk-field${spanCls}`,
-        h('label.dk-label', h('span', lbl, q.required ? h('span.req', ' *') : null), h('span.dk-xs.dk-mute', '1–9')),
-        chipWrap,
-        otherInput,
-        err ? h('span.dk-field-err', err) : null,
-      );
+    if (q.other && selected(OTHER)) {
+      const ok = otherKey(q.id);
+      extraNode = h('input.dk-step-input', {
+        type: 'text',
+        'data-other-input': '1',
+        placeholder: 'Please specify…',
+        value: walkinAnswers[ok] || '',
+        oninput: (e) => {
+          walkinAnswers[ok] = e.target.value;
+          delete walkinErrors[q.id];
+          walkinErr.textContent = '';
+        },
+        onkeydown: (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            stepNextWalkin();
+          }
+        },
+      });
     }
-
-    const inputType = q.type === 'email' ? 'email' : q.type === 'phone' ? 'tel' : q.type === 'date' ? 'date' : 'text';
-    const inp = h('input.dk-input.dk-input-sm', {
-      type: inputType,
+  } else if (q.type === 'date') {
+    hintText = 'Type 8 digits — format DD/MM/YYYY (e.g. 19/12/2006) · Enter to continue';
+    const displayVal = walkinDateDrafts[q.id] ?? isoToDmy(walkinAnswers[q.id] || '');
+    controlNode = h('input.dk-step-input.is-date', {
+      type: 'text',
+      inputmode: 'numeric',
+      maxlength: 10,
+      autocomplete: 'off',
       'data-qid': q.id,
-      placeholder: smartPlaceholder(q),
-      value: walkinAnswers[q.id] || '',
-      onfocus: () => { activeWalkinQid = q.id; },
+      'data-step-focus': '1',
+      placeholder: 'DD/MM/YYYY',
+      value: displayVal,
       oninput: (e) => {
-        walkinAnswers[q.id] = e.target.value;
+        const formatted = formatDmyDigits(e.target.value);
+        e.target.value = formatted;
+        walkinDateDrafts[q.id] = formatted;
+        const iso = dmyToIso(formatted);
+        walkinAnswers[q.id] = iso || formatted;
         if (walkinErrors[q.id]) {
           delete walkinErrors[q.id];
-          const errEl = e.target.closest('.dk-field')?.querySelector('.dk-field-err');
+          const errEl = walkinForm.querySelector('.dk-field-err');
           if (errEl) errEl.textContent = '';
         }
         walkinErr.textContent = '';
@@ -1141,24 +1331,53 @@ function renderWalkinForm() {
       onkeydown: (e) => {
         if (e.key === 'Enter') {
           e.preventDefault();
-          advanceWalkinField(q.id);
+          stepNextWalkin();
         }
       },
     });
-
-    return h(
-      `div.dk-field${spanCls}`,
-      h('label.dk-label', h('span', lbl, q.required || q.core ? h('span.req', ' *') : null)),
-      inp,
-      err ? h('span.dk-field-err', err) : null,
-    );
-  });
-
-  walkinForm.replaceChildren(...nodes);
-  if (focusedQid) {
-    const el = walkinForm.querySelector(`[data-qid="${focusedQid}"]`);
-    if (el && document.activeElement !== el) el.focus();
+  } else {
+    const inputType = q.type === 'email' ? 'email' : q.type === 'phone' ? 'tel' : 'text';
+    controlNode = h('input.dk-step-input', {
+      type: inputType,
+      'data-qid': q.id,
+      'data-step-focus': '1',
+      placeholder: smartPlaceholder(q),
+      value: walkinAnswers[q.id] || '',
+      oninput: (e) => {
+        walkinAnswers[q.id] = e.target.value;
+        if (walkinErrors[q.id]) {
+          delete walkinErrors[q.id];
+          const errEl = walkinForm.querySelector('.dk-field-err');
+          if (errEl) errEl.textContent = '';
+        }
+        walkinErr.textContent = '';
+      },
+      onkeydown: (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          stepNextWalkin();
+        }
+      },
+    });
   }
+
+  walkinForm.replaceChildren(
+    h(
+      'div.dk-step-card',
+      h(
+        'div.dk-step-kicker',
+        h('span', `Question ${walkinStepIdx + 1} of ${qs.length}`),
+        q.type === 'date' ? h('span.dk-mute', 'DD / MM / YYYY') : isChoice(q) ? h('span.dk-mute', 'Keys 1–9') : null,
+      ),
+      h('h3.dk-step-q', lbl, q.required || q.core ? h('span.req', ' *') : null),
+      controlNode,
+      extraNode,
+      h('div.dk-field-err', err),
+      h('div.dk-step-hint', hintText),
+    ),
+  );
+
+  if (autoFocus) focusCurrentWalkinStep();
 }
 
 function pickChoice(q, val, multi) {
@@ -1168,13 +1387,26 @@ function pickChoice(q, val, multi) {
     if (i >= 0) cur.splice(i, 1);
     else cur.push(val);
     walkinAnswers[q.id] = cur;
-  } else {
-    walkinAnswers[q.id] = val;
+    delete walkinErrors[q.id];
+    walkinErr.textContent = '';
+    renderWalkinForm({ autoFocus: true });
+    return;
   }
+  walkinAnswers[q.id] = val;
   delete walkinErrors[q.id];
-  renderWalkinForm();
-  if (!multi && val !== OTHER) {
-    setTimeout(() => advanceWalkinField(q.id), 20);
+  walkinErr.textContent = '';
+  if (val === OTHER) {
+    renderWalkinForm({ autoFocus: true });
+    return;
+  }
+  // Auto-advance immediately on single-choice pick
+  const qs = visibleWalkinQuestions();
+  const curIdx = qs.findIndex((x) => x.id === q.id);
+  if (curIdx >= 0 && curIdx < qs.length - 1) {
+    walkinStepIdx = curIdx + 1;
+    renderWalkinForm({ autoFocus: true });
+  } else {
+    openWalkinConfirm();
   }
 }
 
@@ -1183,10 +1415,12 @@ function validateWalkin() {
   const { answers: cleanAnswers, errors: errs } = checkAll(def, walkinAnswers);
   walkinErrors = errs;
   if (Object.keys(errs).length) {
-    renderWalkinForm();
     const firstId = Object.keys(errs)[0];
+    const qs = visibleWalkinQuestions();
+    const errIdx = qs.findIndex((q) => q.id === firstId);
+    if (errIdx >= 0) walkinStepIdx = errIdx;
     walkinErr.textContent = errs[firstId];
-    focusWalkinField(firstId);
+    renderWalkinForm({ autoFocus: true });
     return null;
   }
   walkinErr.textContent = '';
@@ -1216,6 +1450,7 @@ function openWalkinConfirm() {
   walkinWaitKeyUp = true;
   walkinSubmitBar.hidden = true;
   walkinConfirmBar.hidden = false;
+  renderWalkinForm({ autoFocus: false });
   clearTimeout(walkinUnlockTimer);
   window.addEventListener('keyup', unlockWalkinConfirm, { capture: true, once: true });
   walkinUnlockTimer = setTimeout(unlockWalkinConfirm, 160);
@@ -1233,14 +1468,15 @@ function closeWalkinConfirm() {
 
 function clearWalkinForm({ keepPassStrip = false } = {}) {
   walkinAnswers = {};
+  walkinDateDrafts = {};
   walkinErrors = {};
+  walkinStepIdx = 0;
   walkinErr.textContent = '';
   walkinDupBanner.hidden = true;
   lastDupExisting = null;
   if (!keepPassStrip) lastPassStrip.hidden = true;
   closeWalkinConfirm();
-  renderWalkinForm();
-  setTimeout(() => focusWalkinField('name'), 10);
+  renderWalkinForm({ autoFocus: true });
 }
 
 async function submitWalkin() {
@@ -1316,10 +1552,12 @@ async function submitWalkin() {
   }
 }
 
-walkinReviewBtn.addEventListener('click', openWalkinConfirm);
+walkinReviewBtn.addEventListener('click', stepNextWalkin);
+walkinBackBtn?.addEventListener('click', stepBackWalkin);
+autoCheckInCb.addEventListener('change', () => renderWalkinForm({ autoFocus: false }));
 walkinEditBtn.addEventListener('click', () => {
   closeWalkinConfirm();
-  focusWalkinField('name');
+  renderWalkinForm({ autoFocus: true });
 });
 walkinFinalBtn.addEventListener('click', submitWalkin);
 walkinClearBtn.addEventListener('click', () => clearWalkinForm());
@@ -1529,7 +1767,28 @@ function startPolling() {
   }, 6000);
 }
 
-// ---------------- Mode 2: Merch Booth POS & Preorder
+// ---------------- Mode 2: Focused Per-Person Merch Wizard (To God Be The Glory drop only)
+function syncHistoryPanel() {
+  merchView.classList.toggle('hist-collapsed', histCollapsed);
+  if (toggleHistoryFromMerch) {
+    toggleHistoryFromMerch.textContent = histCollapsed ? 'History ‹' : 'History ›';
+    toggleHistoryFromMerch.setAttribute('aria-pressed', String(!histCollapsed));
+  }
+}
+
+function setHistCollapsed(val) {
+  histCollapsed = !!val;
+  store.set(K_COLLAPSE_H, histCollapsed);
+  syncHistoryPanel();
+}
+
+collapseHistoryBtn?.addEventListener('click', () => setHistCollapsed(true));
+openHistoryBtn?.addEventListener('click', () => setHistCollapsed(false));
+toggleHistoryFromMerch?.addEventListener('click', () => setHistCollapsed(!histCollapsed));
+merchOpenHistPhoneBtn?.addEventListener('click', () => appEl.classList.add('merch-drawer-open'));
+closeMerchDrawerBtn?.addEventListener('click', () => appEl.classList.remove('merch-drawer-open'));
+syncHistoryPanel();
+
 function rebuildVariantIndex() {
   variantIndex = new Map();
   for (const d of drops) {
@@ -1542,10 +1801,25 @@ function rebuildVariantIndex() {
   }
 }
 
+function photoUrlOf(photo, fallbackThumb = '') {
+  if (!photo) return fallbackThumb || '';
+  return tgSrc(photo, 640);
+}
+
 function productThumb(p) {
   if (p.thumb) return p.thumb;
   const ph = leadPhoto({ ...p, slug: p.slug || '' });
   return ph ? tgSrc(ph, 640) : '';
+}
+
+function colorThumb(p, colorObj) {
+  if (colorObj?.photos?.length) return photoUrlOf(colorObj.photos[0]);
+  return productThumb(p);
+}
+
+function variantAvail(v) {
+  if (!v || v.in_stock === false || v.in_stock === 0) return 0;
+  return v.unlimited ? 99 : Math.max(0, Number(v.available || 0));
 }
 
 function cartLines() {
@@ -1555,11 +1829,16 @@ function cartLines() {
     const entry = variantIndex.get(vid);
     if (!entry) continue;
     const fMode = entry.product.fulfillment_mode || 'preorder';
+    const cKey = colourOf(entry.variant.label);
+    const cObj = coloursOf(entry.product).find((c) => c.key === cKey);
     out.push({
       variantId: entry.variant.id,
       drop: entry.drop,
       product: entry.product,
       variant: entry.variant,
+      colorName: cObj?.name || cKey || '',
+      sizeLabel: sizeOf(entry.variant.label),
+      thumb: colorThumb(entry.product, cObj),
       fulfillmentMode: fMode,
       qty,
       lineTotal: Number(entry.product.price || 0) * qty,
@@ -1583,36 +1862,86 @@ function cartFulfillmentKind(lines = cartLines()) {
 function addToCart(vid, delta = 1) {
   const key = String(vid);
   const entry = variantIndex.get(key);
-  if (!entry) return;
+  if (!entry) return false;
   const cur = cart.get(key) || 0;
-  const avail = Number(entry.variant.available || 0);
+  const avail = variantAvail(entry.variant);
   const next = Math.max(0, Math.min(avail, cur + delta));
   if (delta > 0 && cur >= avail) {
     showToast(`Only ${avail} left of ${entry.product.name} (${entry.variant.label})`);
-    return;
+    return false;
   }
   if (next === 0) cart.delete(key);
   else cart.set(key, next);
   forcePickupLater = false;
-  renderPosGrid();
-  renderCart();
+  return true;
 }
+
+function resetMerchOrder({ keepBuyer = false } = {}) {
+  cart.clear();
+  if (!keepBuyer) {
+    selectedBuyer = null;
+    merchPersonQuery = '';
+    merchShowNewBuyer = false;
+    merchNbDraft = { name: '', whatsapp: '', email: '', create_reg: false };
+  }
+  selectedProductId = null;
+  selectedColorKey = null;
+  forcePickupLater = false;
+  lastReceipt = null;
+  checkoutErr.textContent = '';
+  merchStep = keepBuyer && selectedBuyer ? 2 : 1;
+  renderMerchWizard();
+}
+
+merchResetBtn?.addEventListener('click', () => {
+  resetMerchOrder({ keepBuyer: false });
+  showToast('Order reset — ready for next person');
+});
+
+merchChangePersonBtn?.addEventListener('click', () => {
+  merchStep = 1;
+  merchShowNewBuyer = false;
+  renderMerchWizard();
+});
+
+merchJumpCartBtn?.addEventListener('click', () => {
+  if (cartLines().length) {
+    merchStep = 5;
+    renderMerchWizard();
+  }
+});
+
+merchBackBtn?.addEventListener('click', () => {
+  checkoutErr.textContent = '';
+  if (merchStep === 6) {
+    resetMerchOrder({ keepBuyer: false });
+    return;
+  }
+  if (merchStep === 5) {
+    merchStep = selectedProductId ? 4 : 2;
+  } else if (merchStep === 4) {
+    const p = focusedProducts().find((x) => x.id === selectedProductId);
+    const cols = p ? coloursOf(p) : [];
+    merchStep = cols.length > 1 ? 3 : 2;
+  } else if (merchStep > 1) {
+    merchStep -= 1;
+  }
+  renderMerchWizard();
+});
 
 async function updateFulfillment(payload, toastMsg) {
   try {
     const res = await api('/api/admin/preorder/fulfillment', { method: 'POST', body: payload });
     fulfillment = res.fulfillment || { default: 'preorder', products: {} };
     rebuildVariantIndex();
-    // If cart became non-in-stock while Quick POS was selected, clear quick_pos buyer
     if (selectedBuyer?.type === 'quick_pos' && cartFulfillmentKind() !== 'in_stock') {
       selectedBuyer = null;
+      if (merchStep === 5) merchStep = 1;
     }
     forcePickupLater = false;
     syncHeaderStats();
-    renderPosGrid();
     renderBoothStatusPopover();
-    renderBuyerBox();
-    renderCart();
+    renderMerchWizard();
     if (toastMsg) showToast(toastMsg);
   } catch (err) {
     if (!handleApiErr(err)) showToast(err.message || 'Could not update booth status');
@@ -1620,7 +1949,7 @@ async function updateFulfillment(payload, toastMsg) {
 }
 
 function renderBoothStatusPopover() {
-  const prods = drops.flatMap((d) => (d.products || []).map((p) => ({ d, p })));
+  const prods = focusedProducts();
   boothStatusPop.replaceChildren(
     h('div.dk-col-title-row', h('strong', 'Booth Fulfillment Status'), h('button.dk-btn.dk-btn-xs', { type: 'button', onclick: () => { boothStatusPop.hidden = true; boothStatusBtn.setAttribute('aria-expanded', 'false'); } }, '×')),
     h(
@@ -1630,7 +1959,7 @@ function renderBoothStatusPopover() {
     ),
     h(
       'div.dk-pop-list',
-      ...prods.map(({ p }) => {
+      ...prods.map((p) => {
         const isIn = p.fulfillment_mode === 'in_stock';
         return h(
           'div.dk-pop-row',
@@ -1681,371 +2010,697 @@ document.addEventListener('click', (e) => {
   }
 });
 
-bulkInStockBtn.addEventListener('click', () => updateFulfillment({ default: 'in_stock', products: {} }, 'All products set to In Stock · POS'));
-bulkPreorderBtn.addEventListener('click', () => updateFulfillment({ default: 'preorder', products: {} }, 'All products set to Preorder'));
-
-function renderDropFilters() {
-  const pills = [
-    { id: 'all', label: 'All Drops' },
-    ...drops.map((d) => ({ id: String(d.id), label: d.name })),
-  ];
-  dropFiltersEl.replaceChildren(
-    ...pills.map((x) =>
-      h(
-        'button.dk-pill',
-        {
-          type: 'button',
-          'aria-pressed': String(merchDropFilter === x.id),
-          onclick: () => {
-            merchDropFilter = x.id;
-            renderDropFilters();
-            renderPosGrid();
-          },
-        },
-        x.label,
-      ),
-    ),
-  );
-}
-
-function renderPosGrid() {
-  const q = merchQuery.trim().toLowerCase();
-  const cards = [];
-
-  for (const d of drops) {
-    if (merchDropFilter !== 'all' && String(d.id) !== merchDropFilter) continue;
-    for (const p of d.products || []) {
-      if (q) {
-        const hit =
-          String(p.name || '').toLowerCase().includes(q) ||
-          (p.variants || []).some((v) => String(v.label || '').toLowerCase().includes(q));
-        if (!hit) continue;
-      }
-      const isIn = p.fulfillment_mode === 'in_stock';
-      const thumbUrl = productThumb(p);
-
-      const fulBtn = h(
-        'button.dk-pcard-ful' + (isIn ? '.is-stock' : '.is-preorder'),
-        {
-          type: 'button',
-          title: 'Click to switch between In Stock · POS and Preorder',
-          onclick: () =>
-            updateFulfillment(
-              { product_id: p.id, mode: isIn ? 'preorder' : 'in_stock' },
-              `${p.name}: ${isIn ? 'Preorder' : 'In Stock · POS'}`,
-            ),
-        },
-        isIn ? 'IN STOCK · Hand Over' : 'PREORDER · Pickup Later',
-      );
-
-      const vBtns = (p.variants || []).map((v) => {
-        const inCart = cart.get(String(v.id)) || 0;
-        const avail = Number(v.available || 0);
-        const soldOut = avail <= 0;
-        return h(
-          'button.dk-vbtn' + (inCart > 0 ? '.in-cart' : ''),
-          {
-            type: 'button',
-            disabled: soldOut,
-            onclick: () => addToCart(v.id, 1),
-          },
-          h('span', v.label),
-          h('span.dk-vbtn-stock', soldOut ? '0' : `· ${avail}`),
-          inCart > 0 ? h('span.dk-vbtn-qty', String(inCart)) : null,
-        );
-      });
-
-      cards.push(
-        h(
-          'article.dk-pcard' + (isIn ? '.is-stock' : ''),
-          h(
-            'div.dk-pcard-head',
-            thumbUrl
-              ? h('img.dk-pcard-thumb', { src: thumbUrl, alt: '', loading: 'lazy', decoding: 'async' })
-              : h('div.dk-pcard-thumb.dk-no-img', p.name.slice(0, 14)),
-            h(
-              'div.dk-pcard-info',
-              h('span.dk-pcard-name', p.name),
-              h('span.dk-pcard-price', idr(p.price)),
-              fulBtn,
-            ),
-          ),
-          h('div.dk-variants', ...vBtns),
-        ),
-      );
+// Wire clickable stepper pills
+for (const btn of merchStepper?.querySelectorAll('.dk-mstep') || []) {
+  btn.addEventListener('click', () => {
+    const target = Number(btn.dataset.mstep);
+    if (merchStep === 6) return;
+    if (target === 1) {
+      merchStep = 1;
+      renderMerchWizard();
+    } else if (target === 2 && selectedBuyer) {
+      merchStep = 2;
+      renderMerchWizard();
+    } else if (target === 3 && selectedBuyer && selectedProductId) {
+      merchStep = 3;
+      renderMerchWizard();
+    } else if (target === 4 && selectedBuyer && selectedProductId && selectedColorKey !== null) {
+      merchStep = 4;
+      renderMerchWizard();
+    } else if (target === 5 && selectedBuyer && cartLines().length) {
+      merchStep = 5;
+      renderMerchWizard();
     }
-  }
-
-  if (!cards.length) {
-    posGridEl.replaceChildren(h('div.dk-empty', 'No merch products found.'));
-  } else {
-    posGridEl.replaceChildren(...cards);
-  }
+  });
 }
 
-merchSearchIn.addEventListener('input', () => {
-  merchQuery = merchSearchIn.value;
-  renderPosGrid();
-});
+function syncMerchChrome() {
+  const lines = cartLines();
+  const qty = lines.reduce((s, l) => s + l.qty, 0);
 
-// ---------------- Merch Right Rail: Compact Buyer Combobox & Quick POS
-function renderBuyerBox() {
-  const kind = cartFulfillmentKind();
-  const allowQuickPos = kind === 'in_stock' && !forcePickupLater;
-
-  if (selectedBuyer) {
-    buyerSearchWrap.hidden = true;
-    quickPosRow.hidden = true;
-    newBuyerForm.hidden = true;
-    buyerChip.hidden = false;
-    buyerChipName.textContent = selectedBuyer.name;
-    buyerChipMeta.textContent =
+  // Locked person bar
+  if (selectedBuyer && merchStep > 1 && merchStep < 6) {
+    merchLockedBar.hidden = false;
+    merchLockedName.textContent = selectedBuyer.name;
+    merchLockedMeta.textContent =
       selectedBuyer.type === 'quick_pos'
         ? 'Quick POS · Walk-In'
-        : selectedBuyer.code
-          ? `#${selectedBuyer.code}`
-          : selectedBuyer.whatsapp || selectedBuyer.email || '';
+        : [selectedBuyer.code ? `#${selectedBuyer.code}` : '', selectedBuyer.email || '', selectedBuyer.whatsapp ? formatPhone(selectedBuyer.whatsapp) : '']
+            .filter(Boolean)
+            .join(' · ');
+    merchJumpCartBtn.hidden = !(qty > 0 && merchStep < 5);
+    merchJumpCartCnt.textContent = String(qty);
   } else {
-    buyerChip.hidden = true;
-    buyerSearchWrap.hidden = false;
-    quickPosRow.hidden = !allowQuickPos;
+    merchLockedBar.hidden = true;
   }
+
+  // Stepper states
+  for (const btn of merchStepper?.querySelectorAll('.dk-mstep') || []) {
+    const s = Number(btn.dataset.mstep);
+    const cur = merchStep === 6 ? 5 : merchStep;
+    btn.classList.toggle('is-done', s < cur || merchStep === 6);
+    if (s === cur && merchStep !== 6) btn.setAttribute('aria-current', 'step');
+    else btn.removeAttribute('aria-current');
+
+    let enabled = false;
+    if (s === 1) enabled = merchStep !== 6;
+    if (s === 2) enabled = Boolean(selectedBuyer) && merchStep !== 6;
+    if (s === 3) enabled = Boolean(selectedBuyer && selectedProductId) && merchStep !== 6;
+    if (s === 4) enabled = Boolean(selectedBuyer && selectedProductId && selectedColorKey !== null) && merchStep !== 6;
+    if (s === 5) enabled = Boolean(selectedBuyer && qty > 0) && merchStep !== 6;
+    btn.disabled = !enabled;
+  }
+
+  merchBackBtn.hidden = merchStep <= 1 || merchStep === 6;
 }
 
-function renderBuyerCombo() {
-  const q = buyerComboIn.value.trim().toLowerCase();
-  if (!q) {
-    buyerComboDrop.hidden = true;
-    return;
-  }
+function renderMerchStep1Person() {
+  const allowQuickPos = computeBoothSummary() === 'in_stock';
+  const q = merchPersonQuery.trim().toLowerCase();
   const matches = attendees
     .filter(
       (a) =>
+        !q ||
         String(a.name || '').toLowerCase().includes(q) ||
         String(a.code || '').includes(q) ||
         String(a.whatsapp || '').includes(q) ||
         String(a.email || '').toLowerCase().includes(q),
     )
-    .slice(0, 8);
+    .slice(0, 12);
 
-  if (!matches.length) {
-    buyerComboDrop.replaceChildren(h('div.dk-empty', { style: { padding: '10px' } }, 'No registered guest found. Click + New Buyer.'));
-  } else {
-    buyerComboDrop.replaceChildren(
-      ...matches.map((a) =>
+  const searchIn = h('input.dk-step-input', {
+    type: 'search',
+    placeholder: 'Search name, 5-digit code, WhatsApp, or email…',
+    value: merchPersonQuery,
+    autocomplete: 'off',
+    oninput: (e) => {
+      merchPersonQuery = e.target.value;
+      renderPersonCardsOnly();
+    },
+    onkeydown: (e) => {
+      if (e.key === 'Enter' && matches.length === 1) {
+        e.preventDefault();
+        lockInRegisteredPerson(matches[0]);
+      }
+    },
+  });
+
+  const personGrid = h('div.dk-person-grid');
+  const lockInRegisteredPerson = (a) => {
+    selectedBuyer = {
+      type: 'reg',
+      reg_id: a.id,
+      name: a.name,
+      email: a.email,
+      whatsapp: a.whatsapp,
+      code: a.code,
+    };
+    checkoutErr.textContent = '';
+    merchStep = 2;
+    renderMerchWizard();
+  };
+
+  const renderPersonCardsOnly = () => {
+    const qq = merchPersonQuery.trim().toLowerCase();
+    const list = attendees
+      .filter(
+        (a) =>
+          !qq ||
+          String(a.name || '').toLowerCase().includes(qq) ||
+          String(a.code || '').includes(qq) ||
+          String(a.whatsapp || '').includes(qq) ||
+          String(a.email || '').toLowerCase().includes(qq),
+      )
+      .slice(0, 12);
+
+    if (!list.length) {
+      personGrid.replaceChildren(
         h(
-          'button.dk-combo-item',
-          {
-            type: 'button',
-            onclick: () => {
-              selectedBuyer = {
-                type: 'reg',
-                reg_id: a.id,
-                name: a.name,
-                email: a.email,
-                whatsapp: a.whatsapp,
-                code: a.code,
-              };
-              buyerComboIn.value = '';
-              buyerComboDrop.hidden = true;
-              checkoutErr.textContent = '';
-              renderBuyerBox();
-              renderCart();
+          'div.dk-empty',
+          qq ? `No registered guest matching “${merchPersonQuery.trim()}”. Click “+ New Buyer” above.` : 'No registered guests loaded yet.',
+        ),
+      );
+      return;
+    }
+
+    personGrid.replaceChildren(
+      ...list.map((a) =>
+        h(
+          'button.dk-person-card',
+          { type: 'button', onclick: () => lockInRegisteredPerson(a) },
+          h('div.dk-person-card-top', h('strong', a.name), h('span.dk-person-code', `#${a.code}`)),
+          h('span.dk-person-meta', a.email || 'No email'),
+          h('span.dk-person-meta', formatPhone(a.whatsapp || '')),
+        ),
+      ),
+    );
+  };
+  renderPersonCardsOnly();
+
+  let newBuyerBox = null;
+  if (merchShowNewBuyer) {
+    const nameIn = h('input.dk-input', { type: 'text', placeholder: 'Full name *', value: merchNbDraft.name, oninput: (e) => { merchNbDraft.name = e.target.value; } });
+    const waIn = h('input.dk-input', { type: 'tel', placeholder: 'WhatsApp (0812…) *', value: merchNbDraft.whatsapp, oninput: (e) => { merchNbDraft.whatsapp = e.target.value; } });
+    const emailIn = h('input.dk-input.dk-span2', { type: 'email', placeholder: 'Email for receipt (name@email.com) *', value: merchNbDraft.email, oninput: (e) => { merchNbDraft.email = e.target.value; } });
+    const createRegCb = h('input', { type: 'checkbox', checked: merchNbDraft.create_reg, onchange: (e) => { merchNbDraft.create_reg = e.target.checked; } });
+
+    newBuyerBox = h(
+      'div.dk-new-buyer-card',
+      h('strong', 'New Buyer Details (receipt will be emailed here)'),
+      h('div.dk-nb-grid', nameIn, waIn, emailIn),
+      h(
+        'div.dk-nb-foot',
+        h('label.dk-toggle', createRegCb, h('span', 'Also register for Dwell in the Light')),
+        h(
+          'div.dk-nb-acts',
+          h('button.dk-btn.dk-btn-sm', { type: 'button', onclick: () => { merchShowNewBuyer = false; renderMerchWizard(); } }, 'Cancel'),
+          h(
+            'button.dk-btn.dk-btn-sm.dk-btn-orange',
+            {
+              type: 'button',
+              onclick: () => {
+                const nm = merchNbDraft.name.trim();
+                const em = normalizeEmail(merchNbDraft.email);
+                const ph = checkPhone(merchNbDraft.whatsapp);
+                if (nm.length < 2) { checkoutErr.textContent = 'Enter buyer name (2+ characters)'; return nameIn.focus(); }
+                if (ph.error) { checkoutErr.textContent = `WhatsApp: ${ph.error}`; return waIn.focus(); }
+                if (!EMAIL_RE.test(em)) { checkoutErr.textContent = 'Enter a valid email address for the receipt'; return emailIn.focus(); }
+                checkoutErr.textContent = '';
+                selectedBuyer = { type: 'new', name: nm, email: em, whatsapp: ph.e164, create_reg: merchNbDraft.create_reg };
+                merchShowNewBuyer = false;
+                merchStep = 2;
+                renderMerchWizard();
+              },
             },
-          },
-          h('strong', a.name),
-          h('small', `#${a.code} · ${formatPhone(a.whatsapp || '')}`),
+            'Lock In Person →',
+          ),
         ),
       ),
     );
   }
-  buyerComboDrop.hidden = false;
+
+  merchStageEl.replaceChildren(
+    h(
+      'div.dk-mstep-head',
+      h('h3.dk-mstep-title', 'Step 1 · Who is ordering?'),
+      h('p.dk-mstep-sub', 'Lock in the person first so their order receipt is sent straight to their email.'),
+    ),
+    h(
+      'div.dk-person-bar',
+      h('div.dk-person-search', searchIn),
+      h(
+        'button.dk-btn.dk-btn-orange',
+        {
+          type: 'button',
+          onclick: () => {
+            merchShowNewBuyer = !merchShowNewBuyer;
+            if (merchShowNewBuyer && merchPersonQuery.trim() && !merchNbDraft.name) {
+              merchNbDraft.name = merchPersonQuery.trim();
+            }
+            renderMerchWizard();
+          },
+        },
+        '+ New Buyer',
+      ),
+      allowQuickPos
+        ? h(
+            'button.dk-btn.dk-btn-teal',
+            {
+              type: 'button',
+              onclick: () => {
+                selectedBuyer = { type: 'quick_pos', name: 'Walk-in Guest', email: '', whatsapp: '', quick_pos: true };
+                checkoutErr.textContent = '';
+                merchStep = 2;
+                renderMerchWizard();
+              },
+            },
+            'Quick Walk-In',
+          )
+        : null,
+    ),
+    newBuyerBox,
+    !merchShowNewBuyer ? personGrid : null,
+  );
+
+  if (!merchShowNewBuyer) setTimeout(() => searchIn.focus(), 15);
 }
 
-buyerComboIn.addEventListener('input', renderBuyerCombo);
-buyerComboIn.addEventListener('focus', () => { if (buyerComboIn.value.trim()) renderBuyerCombo(); });
-document.addEventListener('click', (e) => {
-  if (!buyerComboDrop.hidden && !buyerSearchWrap.contains(e.target)) buyerComboDrop.hidden = true;
-});
-
-quickPosChip.addEventListener('click', () => {
-  selectedBuyer = { type: 'quick_pos', name: 'Walk-in Guest', email: '', whatsapp: '', quick_pos: true };
-  checkoutErr.textContent = '';
-  renderBuyerBox();
-  renderCart();
-});
-
-buyerChangeBtn.addEventListener('click', () => {
-  selectedBuyer = null;
-  renderBuyerBox();
-  renderCart();
-  buyerComboIn.focus();
-});
-
-newBuyerBtn.addEventListener('click', () => {
-  newBuyerForm.hidden = !newBuyerForm.hidden;
-  if (!newBuyerForm.hidden) {
-    if (buyerComboIn.value.trim() && !nbName.value) nbName.value = buyerComboIn.value.trim();
-    nbName.focus();
-  }
-});
-nbCancelBtn.addEventListener('click', () => { newBuyerForm.hidden = true; });
-nbUseBtn.addEventListener('click', () => {
-  const nm = nbName.value.trim();
-  const em = normalizeEmail(nbEmail.value);
-  const ph = checkPhone(nbWa.value);
-  if (nm.length < 2) { checkoutErr.textContent = 'Enter buyer name (2+ chars)'; return nbName.focus(); }
-  if (ph.error) { checkoutErr.textContent = `WhatsApp: ${ph.error}`; return nbWa.focus(); }
-  if (!EMAIL_RE.test(em)) { checkoutErr.textContent = 'Enter a valid email address'; return nbEmail.focus(); }
-  checkoutErr.textContent = '';
-  selectedBuyer = {
-    type: 'new',
-    name: nm,
-    email: em,
-    whatsapp: ph.e164,
-    create_reg: nbCreateReg.checked,
-  };
-  nbName.value = '';
-  nbWa.value = '';
-  nbEmail.value = '';
-  nbCreateReg.checked = false;
-  newBuyerForm.hidden = true;
-  renderBuyerBox();
-  renderCart();
-});
-
-// ---------------- Cart & Auto-Determined Checkout Footer
-function syncPhoneCartBar() {
-  if (isDesktop() || activeMode !== 'merch' || phoneTab === 'live') {
-    phoneCartBar.hidden = true;
+function renderMerchStep2Piece() {
+  const prods = focusedProducts();
+  if (!prods.length) {
+    merchStageEl.replaceChildren(h('div.dk-empty', 'No pieces found in the To God Be The Glory drop.'));
     return;
   }
-  const lines = cartLines();
-  const qty = lines.reduce((s, l) => s + l.qty, 0);
-  const total = lines.reduce((s, l) => s + l.lineTotal, 0);
-  phoneCartLabel.textContent = `Cart (${qty}) · ${idr(total)}`;
-  phoneCartBar.hidden = false;
-}
 
-phoneCartOpenBtn.addEventListener('click', () => appEl.classList.add('merch-drawer-open'));
-closeMerchDrawerBtn.addEventListener('click', () => appEl.classList.remove('merch-drawer-open'));
+  const cards = prods.map((p) => {
+    const isIn = p.fulfillment_mode === 'in_stock';
+    const thumbUrl = productThumb(p);
+    const cols = coloursOf(p);
+    const anySellable = (p.variants || []).some((v) => variantAvail(v) > 0);
 
-function renderCart() {
-  const lines = cartLines();
-  const totalQty = lines.reduce((s, l) => s + l.qty, 0);
-  const subtotal = lines.reduce((s, l) => s + l.lineTotal, 0);
-  const kind = cartFulfillmentKind(lines);
-  const isOnsitePos = kind === 'in_stock' && !forcePickupLater;
+    const fulToggle = h(
+      'button.dk-pcard-ful' + (isIn ? '.is-stock' : '.is-preorder'),
+      {
+        type: 'button',
+        title: 'Switch this piece between In Stock and Preorder',
+        onclick: (e) => {
+          e.stopPropagation();
+          updateFulfillment(
+            { product_id: p.id, mode: isIn ? 'preorder' : 'in_stock' },
+            `${p.name}: ${isIn ? 'Preorder' : 'In Stock · POS'}`,
+          );
+        },
+      },
+      isIn ? 'IN STOCK' : 'PREORDER',
+    );
 
-  cartQtyTotal.textContent = String(totalQty);
-  cartTotalVal.textContent = idr(subtotal);
-
-  if (!lines.length) {
-    cartListEl.replaceChildren(h('div.dk-cart-empty', 'Tap any size pill on the left to add items to the cart.'));
-  } else {
-    cartListEl.replaceChildren(
-      ...lines.map((l) =>
+    return h(
+      'article.dk-big-card',
+      {
+        role: 'button',
+        tabindex: anySellable ? 0 : -1,
+        'aria-disabled': String(!anySellable),
+        onclick: () => {
+          if (!anySellable) return showToast(`${p.name} is sold out`);
+          selectedProductId = p.id;
+          if (cols.length <= 1) {
+            selectedColorKey = cols[0]?.key ?? '';
+            merchStep = 4; // single color -> skip straight to Size!
+          } else {
+            selectedColorKey = null;
+            merchStep = 3;
+          }
+          renderMerchWizard();
+        },
+      },
+      h(
+        'div.dk-big-card-media',
+        thumbUrl ? h('img', { src: thumbUrl, alt: p.name, loading: 'lazy', decoding: 'async' }) : h('div.dk-no-img', p.name),
+        h(`span.dk-big-card-badge${isIn ? '.is-stock' : ''}`, isIn ? 'In Stock · Hand Over' : 'Preorder'),
+      ),
+      h(
+        'div.dk-big-card-body',
+        h('span.dk-big-card-title', p.name),
+        h('span.dk-big-card-price', idr(p.price)),
         h(
-          'div.dk-cart-row',
-          h(
-            'div.dk-cart-info',
-            h('span.dk-cart-title', l.product.name),
-            h(
-              'span.dk-cart-sub',
-              h('span.dk-tag.dk-tag-mute', l.variant.label),
-              h(`span.dk-tag.${l.fulfillmentMode === 'in_stock' ? 'dk-tag-teal' : 'dk-tag-orange'}`, l.fulfillmentMode === 'in_stock' ? 'In Stock' : 'Preorder'),
-            ),
-          ),
-          h(
-            'div.dk-cart-ctrl',
-            h('button.dk-step-btn', { type: 'button', 'aria-label': 'Decrease qty', onclick: () => addToCart(l.variantId, -1) }, '−'),
-            h('span.dk-step-qty', String(l.qty)),
-            h('button.dk-step-btn', { type: 'button', 'aria-label': 'Increase qty', onclick: () => addToCart(l.variantId, 1) }, '+'),
-            h('span.dk-cart-price', idr(l.lineTotal)),
-            h('button.dk-step-btn', { type: 'button', 'aria-label': 'Remove item', onclick: () => addToCart(l.variantId, -l.qty) }, '×'),
-          ),
+          'div.dk-big-card-meta',
+          ...cols.map((c) => h('span.dk-swatch-dot', { style: { background: c.hex }, title: c.name })),
+          h('span', `${cols.length} color${cols.length === 1 ? '' : 's'}`),
         ),
+        h('div.dk-big-card-foot', fulToggle, h('span.dk-mute.dk-xs', anySellable ? 'Select →' : 'Sold out')),
       ),
     );
-  }
+  });
 
-  // Mixed cart callout
-  if (kind === 'mixed' && lines.length) {
-    const inNames = lines.filter((l) => l.fulfillmentMode === 'in_stock').map((l) => `${l.product.name} (${l.variant.label})`).join(', ');
-    const preNames = lines.filter((l) => l.fulfillmentMode !== 'in_stock').map((l) => `${l.product.name} (${l.variant.label})`).join(', ');
-    mixedCallout.textContent = `Mixed order — Hand over now: ${inNames}. Preorder pickup later: ${preNames}.`;
-    mixedCallout.hidden = false;
-  } else {
-    mixedCallout.hidden = true;
-  }
+  merchStageEl.replaceChildren(
+    h(
+      'div.dk-mstep-head',
+      h('h3.dk-mstep-title', 'Step 2 · Select Merch Piece'),
+      h('p.dk-mstep-sub', 'aboveall · to god be the glory drop'),
+    ),
+    h('div.dk-big-cards', ...cards),
+  );
+}
 
-  // Auto-determine checkout mode controls
-  preorderModeRow.hidden = isOnsitePos;
-  payMethodRow.hidden = !isOnsitePos && preorderPayMode === 'hold';
-
-  for (const b of preorderModeRow.querySelectorAll('.dk-seg-btn')) {
-    b.setAttribute('aria-pressed', String(b.dataset.pm === preorderPayMode));
+function renderMerchStep3Color() {
+  const p = focusedProducts().find((x) => x.id === selectedProductId);
+  if (!p) {
+    merchStep = 2;
+    return renderMerchWizard();
   }
-  for (const b of payMethodRow.querySelectorAll('.dk-seg-btn')) {
-    b.setAttribute('aria-pressed', String(b.dataset.method === payMethod));
-  }
+  const cols = coloursOf(p);
+  const cards = cols.map((c) => {
+    const vs = (p.variants || []).filter((v) => colourOf(v.label) === c.key);
+    const sellableCount = vs.filter((v) => variantAvail(v) > 0).length;
+    const thumbUrl = colorThumb(p, c);
+    return h(
+      'button.dk-big-card',
+      {
+        type: 'button',
+        disabled: sellableCount === 0,
+        onclick: () => {
+          selectedColorKey = c.key;
+          merchStep = 4;
+          renderMerchWizard();
+        },
+      },
+      h(
+        'div.dk-big-card-media',
+        thumbUrl ? h('img', { src: thumbUrl, alt: `${p.name} ${c.name}`, loading: 'lazy', decoding: 'async' }) : h('div.dk-no-img', c.name),
+      ),
+      h(
+        'div.dk-big-card-body',
+        h('div.dk-big-card-meta', h('span.dk-swatch-dot', { style: { background: c.hex } }), h('span', p.name)),
+        h('span.dk-big-card-title', c.name || p.name),
+        h('span.dk-mute.dk-xs', sellableCount ? `${sellableCount} size${sellableCount === 1 ? '' : 's'} available →` : 'Sold out'),
+      ),
+    );
+  });
 
+  merchStageEl.replaceChildren(
+    h(
+      'div.dk-mstep-head',
+      h('h3.dk-mstep-title', `Step 3 · Pick Color — ${p.name}`),
+      h('p.dk-mstep-sub', `${idr(p.price)} · Select a colorway`),
+    ),
+    h('div.dk-big-cards', ...cards),
+  );
+}
+
+function renderMerchStep4Size() {
+  const p = focusedProducts().find((x) => x.id === selectedProductId);
+  if (!p) {
+    merchStep = 2;
+    return renderMerchWizard();
+  }
+  const cols = coloursOf(p);
+  const cObj = cols.find((c) => c.key === selectedColorKey) || cols[0];
+  const cKey = cObj?.key ?? '';
+  const vs = (p.variants || []).filter((v) => colourOf(v.label) === cKey);
+  const thumbUrl = colorThumb(p, cObj);
+
+  const sizeCards = vs.map((v) => {
+    const avail = variantAvail(v);
+    const inCart = cart.get(String(v.id)) || 0;
+    const sz = sizeOf(v.label) || v.label;
+    const stockTxt = avail <= 0 ? 'Sold out' : inCart > 0 ? `${inCart} in order` : v.unlimited ? 'Available' : `${avail} left`;
+
+    return h(
+      'button.dk-size-card' + (inCart > 0 ? '.in-cart' : ''),
+      {
+        type: 'button',
+        disabled: avail <= 0,
+        onclick: () => {
+          if (addToCart(v.id, 1)) {
+            merchStep = 5;
+            renderMerchWizard();
+          }
+        },
+      },
+      h('span.dk-size-lbl', sz),
+      h('span.dk-size-stock', stockTxt),
+    );
+  });
+
+  merchStageEl.replaceChildren(
+    h(
+      'div.dk-mstep-head',
+      h('h3.dk-mstep-title', 'Step 4 · Pick Size'),
+      h('p.dk-mstep-sub', 'Tap a size to add it to this person’s order and review.'),
+    ),
+    h(
+      'div.dk-size-preview',
+      thumbUrl ? h('img', { src: thumbUrl, alt: p.name }) : null,
+      h(
+        'div',
+        h('div', { style: { fontFamily: 'var(--fd)', fontWeight: 700, fontSize: '17px', textTransform: 'lowercase' } }, `${p.name}${cObj?.name ? ` · ${cObj.name}` : ''}`),
+        h('div.dk-teal', { style: { fontFamily: 'var(--fd)', fontWeight: 700 } }, idr(p.price)),
+      ),
+    ),
+    h('div.dk-size-grid', ...sizeCards),
+  );
+}
+
+async function submitMerchOrder() {
+  if (merchSubmitting) return;
+  const lines = cartLines();
+  if (!lines.length || !selectedBuyer) return;
+  const kind = cartFulfillmentKind(lines);
+  const isOnsitePos = kind === 'in_stock' && !forcePickupLater;
+  const mode = isOnsitePos ? 'onsite' : preorderPayMode;
+  const method = mode === 'hold' ? null : payMethod;
+
+  if (mode !== 'onsite' && selectedBuyer.type === 'quick_pos') {
+    checkoutErr.textContent = 'Preorders need the buyer’s email & WhatsApp so we can send their ticket.';
+    return;
+  }
+  checkoutErr.textContent = '';
+  merchSubmitting = true;
+  renderMerchWizard();
+
+  try {
+    const res = await api('/api/admin/preorder/create', {
+      method: 'POST',
+      body: {
+        buyer: {
+          reg_id: selectedBuyer.reg_id || undefined,
+          name: selectedBuyer.name,
+          email: selectedBuyer.email || '',
+          whatsapp: selectedBuyer.whatsapp || '',
+          create_reg: !!selectedBuyer.create_reg,
+          quick_pos: selectedBuyer.type === 'quick_pos',
+        },
+        items: lines.map((l) => ({ variant_id: l.variantId, qty: l.qty })),
+        mode,
+        method,
+      },
+    });
+    beep(true);
+    const itemsSummary = lines.map((l) => `${l.product.name} (${l.variant.label}) ×${l.qty}`).join(', ');
+    for (const l of lines) {
+      if (!l.variant.unlimited) {
+        l.variant.available = Math.max(0, Number(l.variant.available || 0) - l.qty);
+      }
+    }
+    todayBooth.count += 1;
+    todayBooth.revenue += Number(res.subtotal || 0);
+    const newOrderRec = {
+      id: res.id,
+      name: selectedBuyer.name,
+      email: selectedBuyer.email || '',
+      whatsapp: selectedBuyer.whatsapp || '',
+      status: res.status,
+      mode,
+      method,
+      subtotal: res.subtotal,
+      created_at: Date.now(),
+      onsite: mode === 'onsite',
+      items_summary: itemsSummary,
+      email_sent: !!res.email_sent,
+      ticket_url: res.ticket_url,
+      order_url: res.order_url,
+    };
+    recentOrders.unshift(newOrderRec);
+    lastReceipt = newOrderRec;
+    cart.clear();
+    merchStep = 6;
+    syncHeaderStats();
+    renderRecentOrders();
+    renderMerchWizard();
+    pollActivity({ silent: true });
+    showToast(res.email_sent ? `Order ${res.id} complete · Receipt emailed!` : `Order ${res.id} complete`);
+  } catch (err) {
+    if (!handleApiErr(err)) {
+      checkoutErr.textContent = err.message || 'Could not complete order';
+      showToast(err.message || 'Could not complete order');
+      if (err?.status === 409) loadMerchData().catch(() => {});
+    }
+  } finally {
+    merchSubmitting = false;
+    if (merchStep !== 6) renderMerchWizard();
+  }
+}
+
+function renderMerchStep5Confirm() {
+  const lines = cartLines();
   if (!lines.length) {
-    checkoutCta.disabled = true;
-    checkoutCta.className = 'dk-btn dk-checkout-cta';
-    checkoutCta.textContent = 'Add items to start';
-    altPickupLink.hidden = true;
-  } else if (isOnsitePos) {
-    checkoutCta.disabled = false;
-    checkoutCta.className = 'dk-btn dk-btn-teal dk-checkout-cta';
-    checkoutCta.textContent = `Take Payment & Complete · ${idr(subtotal)}`;
-    altPickupLink.hidden = false;
-    altPickupLink.textContent = 'Mark Paid · Pickup Later instead';
-  } else {
-    checkoutCta.disabled = false;
-    checkoutCta.className = 'dk-btn dk-btn-orange dk-checkout-cta';
-    checkoutCta.textContent =
-      preorderPayMode === 'hold'
-        ? `Hold 24h Preorder · ${idr(subtotal)}`
-        : `Review & Confirm Preorder · ${idr(subtotal)}`;
-    altPickupLink.hidden = kind !== 'in_stock';
-    if (kind === 'in_stock') altPickupLink.textContent = 'Switch back to On-Site Hand Over';
+    merchStep = 2;
+    return renderMerchWizard();
   }
+  const subtotal = lines.reduce((s, l) => s + l.lineTotal, 0);
+  const totalQty = lines.reduce((s, l) => s + l.qty, 0);
+  const kind = cartFulfillmentKind(lines);
+  const isOnsitePos = kind === 'in_stock' && !forcePickupLater;
+  const mode = isOnsitePos ? 'onsite' : preorderPayMode;
 
-  renderBuyerBox();
-  syncPhoneCartBar();
+  const itemRows = lines.map((l) =>
+    h(
+      'div.dk-cart-row',
+      l.thumb ? h('img.dk-cart-thumb', { src: l.thumb, alt: '' }) : null,
+      h(
+        'div.dk-cart-info',
+        h('span.dk-cart-title', l.product.name),
+        h(
+          'span.dk-cart-sub',
+          h('span.dk-tag.dk-tag-mute', l.variant.label),
+          h(`span.dk-tag.${l.fulfillmentMode === 'in_stock' ? 'dk-tag-teal' : 'dk-tag-orange'}`, l.fulfillmentMode === 'in_stock' ? 'In Stock' : 'Preorder'),
+        ),
+      ),
+      h(
+        'div.dk-cart-ctrl',
+        h('button.dk-step-btn', { type: 'button', onclick: () => { addToCart(l.variantId, -1); renderMerchWizard(); } }, '−'),
+        h('span.dk-step-qty', String(l.qty)),
+        h('button.dk-step-btn', { type: 'button', onclick: () => { addToCart(l.variantId, 1); renderMerchWizard(); } }, '+'),
+        h('span.dk-cart-price', idr(l.lineTotal)),
+        h('button.dk-step-btn', { type: 'button', onclick: () => { addToCart(l.variantId, -l.qty); renderMerchWizard(); } }, '×'),
+      ),
+    ),
+  );
+
+  const mixedEl =
+    kind === 'mixed'
+      ? h('div.dk-mixed-note', 'Mixed order: In-Stock items handed over now; Preorder items ready for pickup later.')
+      : null;
+
+  const emailNotice = selectedBuyer?.email
+    ? h('div.dk-email-notice', `✉ Order receipt will be emailed to ${selectedBuyer.email}`)
+    : h('div.dk-mute.dk-xs', 'Quick Walk-In order (no email attached).');
+
+  const ctaLabel = merchSubmitting
+    ? 'Processing & Sending Receipt…'
+    : isOnsitePos
+      ? `Confirm & Send Receipt · ${idr(subtotal)}`
+      : preorderPayMode === 'hold'
+        ? `Confirm Hold (24h) & Email · ${idr(subtotal)}`
+        : `Confirm Paid & Email Ticket · ${idr(subtotal)}`;
+
+  merchStageEl.replaceChildren(
+    h(
+      'div.dk-mstep-head',
+      h('h3.dk-mstep-title', 'Step 5 · Confirm Order & Send Receipt'),
+      h('p.dk-mstep-sub', `Review ${selectedBuyer.name}’s items, confirm payment, and email their receipt.`),
+    ),
+    h(
+      'div.dk-confirm-grid',
+      h(
+        'div.dk-confirm-panel',
+        h(
+          'div.dk-col-title-row',
+          h('strong', `Items (${totalQty})`),
+          h('button.dk-btn.dk-btn-xs', { type: 'button', onclick: () => { merchStep = 2; renderMerchWizard(); } }, '+ Add Another Piece'),
+        ),
+        ...itemRows,
+        mixedEl,
+      ),
+      h(
+        'div.dk-confirm-panel',
+        h('strong', 'Payment & Receipt'),
+        !isOnsitePos
+          ? h(
+              'div.dk-seg-row',
+              h('button.dk-seg-btn', { type: 'button', 'aria-pressed': String(preorderPayMode === 'paid'), onclick: () => { preorderPayMode = 'paid'; renderMerchWizard(); } }, 'Paid Now'),
+              h('button.dk-seg-btn', { type: 'button', 'aria-pressed': String(preorderPayMode === 'hold'), onclick: () => { preorderPayMode = 'hold'; renderMerchWizard(); } }, 'Hold 24h'),
+            )
+          : null,
+        isOnsitePos || preorderPayMode === 'paid'
+          ? h(
+              'div.dk-seg-row',
+              h('button.dk-seg-btn', { type: 'button', 'aria-pressed': String(payMethod === 'qris'), onclick: () => { payMethod = 'qris'; renderMerchWizard(); } }, 'QRIS'),
+              h('button.dk-seg-btn', { type: 'button', 'aria-pressed': String(payMethod === 'cash'), onclick: () => { payMethod = 'cash'; renderMerchWizard(); } }, 'Cash'),
+            )
+          : null,
+        emailNotice,
+        h('div.dk-total-row', h('span.dk-mute', 'Total'), h('strong.dk-total-val', idr(subtotal))),
+        h(
+          `button.dk-btn.${isOnsitePos ? 'dk-btn-teal' : 'dk-btn-orange'}.dk-checkout-cta`,
+          { type: 'button', disabled: merchSubmitting, onclick: submitMerchOrder },
+          ctaLabel,
+        ),
+        kind === 'in_stock'
+          ? h(
+              'button.dk-link-btn',
+              {
+                type: 'button',
+                onclick: () => {
+                  forcePickupLater = !forcePickupLater;
+                  if (forcePickupLater && selectedBuyer?.type === 'quick_pos') {
+                    selectedBuyer = null;
+                    merchStep = 1;
+                  }
+                  renderMerchWizard();
+                },
+              },
+              forcePickupLater ? 'Switch back to On-Site Hand Over' : 'Mark Paid · Pickup Later instead',
+            )
+          : null,
+      ),
+    ),
+  );
 }
 
-for (const b of preorderModeRow.querySelectorAll('.dk-seg-btn')) {
-  b.addEventListener('click', () => {
-    preorderPayMode = b.dataset.pm;
-    renderCart();
-  });
+function renderMerchStep6Done() {
+  const r = lastReceipt;
+  if (!r) return resetMerchOrder();
+  const isOnsite = r.mode === 'onsite' || r.status === 'collected';
+  const isHold = r.mode === 'hold' || r.status === 'pending';
+  const badgeText = isOnsite ? 'COMPLETED · ON-SITE' : isHold ? 'PREORDER · HOLD (24H)' : 'PREORDER · PAID';
+  const badgeCls = isOnsite ? 'dk-tag-teal' : isHold ? 'dk-tag-gold' : 'dk-tag-orange';
+
+  const qrBlock =
+    !isOnsite && r.ticket_url
+      ? h(
+          'div.dk-receipt-qr',
+          h('img', { src: `/qr/o/${r.ticket_url.replace(/^\/o\//, '')}.png`, alt: 'Pickup QR' }),
+          h('span.dk-xs', `Pickup Ticket · ${r.id}`),
+        )
+      : null;
+
+  const waBtn = r.whatsapp
+    ? h(
+        'a.dk-btn',
+        {
+          href: waLink(
+            r.whatsapp,
+            isOnsite
+              ? `Hi ${r.name}! Thanks for your AbbaYouth merch purchase (${r.id}, ${idr(r.subtotal)}).`
+              : `Hi ${r.name}! Here is your AbbaYouth merch order ${r.id} (${idr(r.subtotal)}): ${location.origin}${r.order_url || ''}`,
+          ),
+          target: '_blank',
+          rel: 'noopener',
+        },
+        'Share WhatsApp',
+      )
+    : null;
+
+  merchStageEl.replaceChildren(
+    h(
+      'div.dk-done-card',
+      h('div.dk-done-top', h(`span.dk-tag.${badgeCls}`, badgeText), h('strong.dk-receipt-id', r.id)),
+      h('h3.dk-mstep-title', `${r.name} — ${idr(r.subtotal)}`),
+      h('div.dk-mute', r.items_summary),
+      r.email_sent
+        ? h('div.dk-email-notice', `✓ Receipt emailed to ${r.email} and logged in Purchase History`)
+        : h('div.dk-mute.dk-xs', '✓ Added to Purchase History & Live Activity Log'),
+      qrBlock,
+      h(
+        'div.dk-done-acts',
+        h('button.dk-btn.dk-btn-orange', { type: 'button', onclick: () => resetMerchOrder({ keepBuyer: false }) }, 'Next Person · Reset Order →'),
+        waBtn,
+        r.order_url ? h('a.dk-btn', { href: r.order_url, target: '_blank', rel: 'noopener' }, 'Open Order Page') : null,
+      ),
+    ),
+  );
 }
-for (const b of payMethodRow.querySelectorAll('.dk-seg-btn')) {
-  b.addEventListener('click', () => {
-    payMethod = b.dataset.method;
-    renderCart();
-  });
+
+function renderMerchWizard() {
+  syncMerchChrome();
+  if (merchStep === 1) return renderMerchStep1Person();
+  if (merchStep === 2) return renderMerchStep2Piece();
+  if (merchStep === 3) return renderMerchStep3Color();
+  if (merchStep === 4) return renderMerchStep4Size();
+  if (merchStep === 5) return renderMerchStep5Confirm();
+  return renderMerchStep6Done();
 }
-altPickupLink.addEventListener('click', () => {
-  forcePickupLater = !forcePickupLater;
-  if (forcePickupLater && selectedBuyer?.type === 'quick_pos') selectedBuyer = null;
-  renderCart();
-});
 
 function renderRecentOrders() {
   recentOrdersCnt.textContent = String(recentOrders.length);
+  if (railHistCnt) railHistCnt.textContent = String(recentOrders.length);
+  if (merchPhoneHistCnt) merchPhoneHistCnt.textContent = String(recentOrders.length);
   if (!recentOrders.length) {
-    recentOrdersList.replaceChildren(h('div.dk-empty', 'No booth orders yet.'));
+    recentOrdersList.replaceChildren(h('div.dk-empty', 'Completed booth orders will appear here.'));
     return;
   }
   recentOrdersList.replaceChildren(
-    ...recentOrders.slice(0, 15).map((o) =>
-      h(
-        'button.dk-recent-row',
+    ...recentOrders.slice(0, 25).map((o) => {
+      const isOnsite = o.onsite || o.status === 'collected';
+      const isHold = o.status === 'pending';
+      const tagCls = isOnsite ? 'dk-tag-teal' : isHold ? 'dk-tag-gold' : 'dk-tag-orange';
+      const tagTxt = isOnsite ? 'POS' : isHold ? 'HOLD' : 'PAID';
+      return h(
+        'button.dk-hist-card',
         {
           type: 'button',
+          role: 'listitem',
           onclick: () => openReceiptSheet({
             id: o.id,
             status: o.status,
@@ -2053,17 +2708,20 @@ function renderRecentOrders() {
             subtotal: o.subtotal,
             buyerName: o.name,
             itemsSummary: o.items_summary,
+            ticket_url: o.ticket_url,
+            order_url: o.order_url,
           }),
         },
-        h('div', h('strong', `${o.id} · ${o.name}`), h('div.dk-mute.dk-xs', o.items_summary || '')),
-        h('div', { style: { textAlign: 'right' } }, h('strong', idr(o.subtotal)), h('div.dk-xs.dk-teal', o.onsite ? 'POS' : o.status)),
-      ),
-    ),
+        h('div.dk-hist-card-top', h('span.dk-hist-card-id', o.id), h(`span.dk-tag.${tagCls}`, tagTxt)),
+        h('span.dk-hist-card-name', o.name),
+        h('span.dk-hist-card-items', o.items_summary || 'Merch order'),
+        h('div.dk-hist-card-foot', h('span.dk-mute', relTime(o.created_at)), h('strong', idr(o.subtotal))),
+      );
+    }),
   );
 }
 
 function openReceiptSheet(r) {
-  lastReceipt = r;
   const isOnsite = r.mode === 'onsite' || r.status === 'collected';
   const isHold = r.mode === 'hold' || r.status === 'pending';
   receiptBadge.textContent = isOnsite ? 'COMPLETED · ON-SITE' : isHold ? 'PREORDER · HOLD (24H)' : 'PREORDER · PAID';
@@ -2090,17 +2748,7 @@ function openReceiptSheet(r) {
     bodyNodes.push(h('a.dk-btn.dk-btn-xs', { href: r.order_url, target: '_blank', rel: 'noopener' }, 'Open Order Page →'));
   }
   receiptBody.replaceChildren(...bodyNodes);
-
-  if (r.whatsapp) {
-    const msg = isOnsite
-      ? `Hi ${r.buyerName}! Thanks for your AbbaYouth merch purchase (${r.id}, ${idr(r.subtotal)}).`
-      : `Hi ${r.buyerName}! Here is your AbbaYouth merch order ${r.id} (${idr(r.subtotal)}): ${location.origin}${r.order_url || ''}`;
-    receiptWaBtn.href = waLink(r.whatsapp, msg);
-    receiptWaBtn.hidden = false;
-  } else {
-    receiptWaBtn.hidden = true;
-  }
-
+  receiptWaBtn.hidden = true;
   receiptModal.hidden = false;
   receiptNewBtn.focus();
 }
@@ -2110,136 +2758,6 @@ receiptNewBtn.addEventListener('click', () => {
 });
 receiptModal.addEventListener('click', (e) => {
   if (e.target === receiptModal) receiptModal.hidden = true;
-});
-
-checkoutCta.addEventListener('click', () => {
-  const lines = cartLines();
-  if (!lines.length) return;
-  const kind = cartFulfillmentKind(lines);
-  const isOnsitePos = kind === 'in_stock' && !forcePickupLater;
-  const mode = isOnsitePos ? 'onsite' : preorderPayMode;
-  const method = mode === 'hold' ? null : payMethod;
-
-  // Validate buyer
-  let buyerPayload = selectedBuyer;
-  if (!buyerPayload) {
-    if (mode === 'onsite') {
-      buyerPayload = { type: 'quick_pos', name: 'Walk-in Guest', email: '', whatsapp: '', quick_pos: true };
-      selectedBuyer = buyerPayload;
-      renderBuyerBox();
-    } else {
-      checkoutErr.textContent = 'Select a registered guest or click + New Buyer first.';
-      buyerComboIn.focus();
-      return;
-    }
-  }
-  if (mode !== 'onsite' && buyerPayload.type === 'quick_pos') {
-    checkoutErr.textContent = 'Preorders require a buyer with email and WhatsApp.';
-    return;
-  }
-  checkoutErr.textContent = '';
-
-  const subtotal = lines.reduce((s, l) => s + l.lineTotal, 0);
-  const summaryEl = h(
-    'div',
-    { style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
-    h('div', h('span.dk-mute', 'Buyer: '), h('strong', buyerPayload.name)),
-    h(
-      'div',
-      h('span.dk-mute', 'Mode: '),
-      h(
-        'strong',
-        mode === 'onsite'
-          ? `On-Site POS (${String(method).toUpperCase()}) · Hand Over Now`
-          : mode === 'paid'
-            ? `Preorder Paid (${String(method).toUpperCase()})`
-            : 'Preorder Hold (24h)',
-      ),
-    ),
-    h(
-      'ul',
-      { style: { margin: '4px 0', paddingLeft: '18px' } },
-      ...lines.map((l) => h('li', `${l.product.name} (${l.variant.label}) ×${l.qty} — ${idr(l.lineTotal)}`)),
-    ),
-    h('div', { style: { fontSize: '16px', fontWeight: 700, paddingTop: '4px', borderTop: '1px solid var(--line)' } }, `Total: ${idr(subtotal)}`),
-  );
-
-  openConfirmModal({
-    title: mode === 'onsite' ? 'Complete On-Site Sale?' : 'Confirm Preorder?',
-    bodyEl: summaryEl,
-    okLabel: mode === 'onsite' ? 'Complete Sale (Enter)' : 'Confirm Preorder (Enter)',
-    okClass: mode === 'onsite' ? 'dk-btn-teal' : 'dk-btn-orange',
-    onConfirm: async () => {
-      if (merchSubmitting) return;
-      merchSubmitting = true;
-      try {
-        const res = await api('/api/admin/preorder/create', {
-          method: 'POST',
-          body: {
-            buyer: {
-              reg_id: buyerPayload.reg_id || undefined,
-              name: buyerPayload.name,
-              email: buyerPayload.email || '',
-              whatsapp: buyerPayload.whatsapp || '',
-              create_reg: !!buyerPayload.create_reg,
-              quick_pos: buyerPayload.type === 'quick_pos',
-            },
-            items: lines.map((l) => ({ variant_id: l.variantId, qty: l.qty })),
-            mode,
-            method,
-          },
-        });
-        beep(true);
-        const itemsSummary = lines.map((l) => `${l.product.name} (${l.variant.label}) x${l.qty}`).join(', ');
-        // Decrement local variant stock immediately
-        for (const l of lines) {
-          l.variant.available = Math.max(0, Number(l.variant.available || 0) - l.qty);
-        }
-        todayBooth.count += 1;
-        todayBooth.revenue += Number(res.subtotal || subtotal);
-        recentOrders.unshift({
-          id: res.id,
-          name: buyerPayload.name,
-          status: res.status,
-          subtotal: res.subtotal,
-          created_at: Date.now(),
-          onsite: mode === 'onsite',
-          items_summary: itemsSummary,
-        });
-        cart.clear();
-        selectedBuyer = null;
-        forcePickupLater = false;
-        appEl.classList.remove('merch-drawer-open');
-        syncHeaderStats();
-        renderPosGrid();
-        renderBuyerBox();
-        renderCart();
-        renderRecentOrders();
-        pollActivity({ silent: true });
-
-        openReceiptSheet({
-          id: res.id,
-          status: res.status,
-          mode,
-          method,
-          subtotal: res.subtotal,
-          buyerName: buyerPayload.name,
-          whatsapp: buyerPayload.whatsapp,
-          itemsSummary,
-          ticket_url: res.ticket_url,
-          order_url: res.order_url,
-        });
-      } catch (err) {
-        if (err?.status === 409) {
-          checkoutErr.textContent = err.message || 'Not enough stock left — refreshing stock…';
-          loadMerchData().catch(() => {});
-        }
-        throw err;
-      } finally {
-        merchSubmitting = false;
-      }
-    },
-  });
 });
 
 // ---------------- Global Keyboard Shortcuts & KeyUp Anti-Double-Fire Guard
@@ -2283,7 +2801,7 @@ window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       e.preventDefault();
       closeWalkinConfirm();
-      focusWalkinField('name');
+      renderWalkinForm({ autoFocus: true });
       return;
     }
     if (e.key === 'Enter') {
@@ -2291,6 +2809,13 @@ window.addEventListener('keydown', (e) => {
       if (!walkinWaitKeyUp && !e.repeat) submitWalkin();
       return;
     }
+  }
+
+  // Esc while inside Walk-In steps > 0 steps back one question
+  if (e.key === 'Escape' && activeMode === 'door' && walkinStepIdx > 0 && walkinForm.contains(document.activeElement)) {
+    e.preventDefault();
+    stepBackWalkin();
+    return;
   }
 
   // Alt+W -> Bridge search query to Walk-In Name
@@ -2311,14 +2836,28 @@ window.addEventListener('keydown', (e) => {
   // "/" or Ctrl+K -> focus unified search
   const tag = document.activeElement?.tagName;
   const inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+  if (!inInput && !e.altKey && !e.ctrlKey && !e.metaKey && /^[1-9]$/.test(e.key) && activeMode === 'door' && CAN_DOOR && !walkinConfirmOpen) {
+    const qs = visibleWalkinQuestions();
+    const curQ = qs[walkinStepIdx];
+    if (curQ && isChoice(curQ)) {
+      const opts = [...optionsOf(curQ), ...(curQ.other ? [{ value: OTHER, label: 'Other' }] : [])];
+      const idx = Number(e.key) - 1;
+      if (idx < opts.length) {
+        e.preventDefault();
+        pickChoice(curQ, opts[idx].value, curQ.type === 'multi');
+        return;
+      }
+    }
+  }
   if ((e.key === '/' && !inInput) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) {
     e.preventDefault();
     if (activeMode === 'door') {
+      if (leftCollapsed && isDesktop()) setLeftCollapsed(false);
       guestSearchIn.focus();
       guestSearchIn.select();
     } else {
-      merchSearchIn.focus();
-      merchSearchIn.select();
+      const s = merchStageEl.querySelector('input[type="search"]');
+      if (s) { s.focus(); s.select(); }
     }
   }
 });
@@ -2353,10 +2892,7 @@ async function loadMerchData() {
   fulfillment = b.fulfillment || { default: 'preorder', products: {} };
   if (b.today_booth) todayBooth = b.today_booth;
   rebuildVariantIndex();
-  renderDropFilters();
-  renderPosGrid();
-  renderBuyerBox();
-  renderCart();
+  renderMerchWizard();
   renderRecentOrders();
 }
 
