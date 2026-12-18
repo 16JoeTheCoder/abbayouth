@@ -8,6 +8,8 @@ import { join } from 'node:path';
 import { makeDB, makeCtx } from './d1.js';
 import worker from '../src/index.js';
 import { wibDayStartMs } from '../src/routes/scan.js';
+import { purgeExpiredSoftRuns } from '../src/lib/soft-run.js';
+import { scheduled } from '../src/cron.js';
 import { DEFAULT_FORM } from '../public/js/shared/form.js';
 import { bust } from '../src/lib/store.js';
 
@@ -306,6 +308,8 @@ test('GET /admin redirects registration-only staff to /scan and serves 200 to ad
     assert.equal(scanRes.status, 200);
     const html = await scanRes.text();
     assert.ok(html.includes('<link rel="manifest" href="/scan.webmanifest">'), 'uses /scan.webmanifest');
+    assert.ok(html.includes('<meta name="apple-mobile-web-app-capable" content="yes">'), 'includes iOS PWA capable meta');
+    assert.ok(html.includes('<meta name="apple-mobile-web-app-title" content="AY Scanner">'), 'includes AY Scanner PWA title');
     assert.equal(html.includes('--panel:#0B0012'), false, 'must not inject legacy D1 theme --panel');
   });
 });
@@ -467,9 +471,175 @@ test('Scanner APIs: /api/scan/me (WIB my_today), /api/scan/guests (sorted & gate
   const siteManifest = JSON.parse(readFileSync('public/site.webmanifest', 'utf8'));
   const scanManifest = JSON.parse(readFileSync('public/scan.webmanifest', 'utf8'));
   assert.equal(siteManifest.display, 'standalone');
+  assert.equal(scanManifest.id, '/scan');
   assert.equal(scanManifest.display, 'standalone');
   assert.equal(scanManifest.start_url, '/scan');
   assert.equal(scanManifest.scope, '/scan');
   assert.ok(readFileSync('wrangler.jsonc', 'utf8').includes('!/scan.webmanifest'));
+  assert.ok(readFileSync('wrangler.jsonc', 'utf8').includes('!/scan-sw.js'));
   assert.ok(readFileSync('public/_headers', 'utf8').includes('/scan.webmanifest'));
+  assert.ok(readFileSync('public/_headers', 'utf8').includes('/scan-sw.js'));
+  assert.ok(readFileSync('public/_headers', 'utf8').includes('Service-Worker-Allowed: /scan'));
+  assert.ok(readFileSync('public/scan-sw.js', 'utf8').includes('skipWaiting'));
+});
+
+test('Soft-Run MCP tool, /b/<token> folder, scanning, cron auto-delete, and production batch protection', async () => {
+  await withMockRewriter(async () => {
+    const env = await makeEnv();
+    env.MCP_API_KEY = 'test-mcp-secret-key';
+    const ctx = makeCtx();
+
+    // Seed a real production batch + guest to verify soft-run cleanup NEVER touches production data
+    await env.DB.prepare(
+      "INSERT INTO bulk_batches (id, label, shared_email, created_by, created_at) VALUES ('prod-batch-1', 'Real Group', 'leader@church.id', 'admin@church.id', 100)",
+    ).run();
+    await env.DB.prepare(
+      "INSERT INTO registrations (id, code, name, email, whatsapp, answers, form_version, registered_at, batch_id) VALUES ('prod-guest-1', '55555', 'Real Guest', 'real@church.id', '+628111112222', '{}', 1, 100, 'prod-batch-1')",
+    ).run();
+
+    async function callMcp(args) {
+      const res = await worker.fetch(
+        new Request('https://abbayouthpluit.com/api/mcp', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: 'Bearer test-mcp-secret-key',
+          },
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: 1,
+            method: 'tools/call',
+            params: { name: 'soft_run_manage', arguments: args },
+          }),
+        }),
+        env,
+        ctx,
+      );
+      assert.equal(res.status, 200);
+      const body = await res.json();
+      return {
+        isError: !!body.result?.isError,
+        data: JSON.parse(body.result.content[0].text),
+      };
+    }
+
+    // 1. Create soft-run folder with 3 test passes (TTL 60 min)
+    const created = await callMcp({ action: 'create', count: 3, ttl_minutes: 60, label: 'Rehearsal Night' });
+    assert.equal(created.isError, false);
+    assert.equal(created.data.ok, true);
+    assert.equal(created.data.count, 3);
+    assert.equal(created.data.passes.length, 3);
+    assert.match(created.data.folder_url, /^https:\/\/abbayouthpluit\.com\/b\/sr-[A-Za-z0-9-]+\.[A-Za-z0-9_-]{22}$/);
+
+    // 2. GET /b/<token> returns 200 with all 3 QR cards
+    const folderRes = await worker.fetch(new Request(created.data.folder_url), env, ctx);
+    assert.equal(folderRes.status, 200);
+    const folderHtml = await folderRes.text();
+    const pdMatch = folderHtml.match(/<script[^>]*id="page-data"[^>]*>([\s\S]*?)<\/script>/);
+    assert.ok(pdMatch, 'batch portal page-data present');
+    const pd = JSON.parse(pdMatch[1]);
+    assert.equal(pd.members.length, 3);
+
+    // 3. Scanning one soft-run pass via POST /api/scan/door succeeds
+    const scanRes = await worker.fetch(
+      new Request('https://abbayouthpluit.com/api/scan/door', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://abbayouthpluit.com',
+          'X-Dev-Email': 'usher@church.id',
+        },
+        body: JSON.stringify({ text: created.data.passes[0].pass_url }),
+      }),
+      env,
+      ctx,
+    );
+    assert.equal(scanRes.status, 200);
+    const scanBody = await scanRes.json();
+    assert.equal(scanBody.valid, true);
+    assert.equal(scanBody.id, created.data.passes[0].id);
+
+    // 4. List soft runs via MCP and Admin HTTP API shows live checked_in count = 1
+    const listed = await callMcp({ action: 'list' });
+    assert.equal(listed.data.runs.length, 1);
+    assert.equal(listed.data.runs[0].total, 3);
+    assert.equal(listed.data.runs[0].checked_in, 1);
+
+    const apiListRes = await worker.fetch(
+      new Request('https://abbayouthpluit.com/api/admin/soft-run', { headers: { 'X-Dev-Email': 'admin@church.id' } }),
+      env,
+      ctx,
+    );
+    assert.equal(apiListRes.status, 200);
+    const apiList = await apiListRes.json();
+    assert.equal(apiList.runs.length, 1);
+
+    // 5. Attempting to delete a normal production batch_id MUST be refused
+    const refusedMcp = await callMcp({ action: 'delete', batch_id: 'prod-batch-1' });
+    assert.equal(refusedMcp.isError, true);
+    assert.match(refusedMcp.data.error, /refusing to delete production/i);
+
+    const refusedApi = await worker.fetch(
+      new Request('https://abbayouthpluit.com/api/admin/soft-run/prod-batch-1', {
+        method: 'DELETE',
+        headers: { Origin: 'https://abbayouthpluit.com', 'X-Dev-Email': 'admin@church.id' },
+      }),
+      env,
+      ctx,
+    );
+    assert.equal(refusedApi.status, 404);
+
+    // Production guest still exists untouched
+    const prodStill = await env.DB.prepare("SELECT id FROM registrations WHERE id = 'prod-guest-1'").first();
+    assert.ok(prodStill, 'production guest must remain intact');
+
+    // 6. purgeExpiredSoftRuns with future timestamp removes all 3 test guests, folder & kv marker, leaving prod intact
+    const futureMs = created.data.expires_at + 10_000;
+    const purged = await purgeExpiredSoftRuns(env, futureMs);
+    assert.equal(purged.purged_batches, 1);
+    assert.equal(purged.deleted_registrations, 3);
+
+    const remainingSoft = await env.DB.prepare('SELECT COUNT(*) AS n FROM registrations WHERE batch_id = ?')
+      .bind(created.data.batch_id)
+      .first();
+    assert.equal(remainingSoft.n, 0);
+    const batchGone = await env.DB.prepare('SELECT id FROM bulk_batches WHERE id = ?').bind(created.data.batch_id).first();
+    assert.equal(batchGone, null);
+    const kvGone = await env.DB.prepare('SELECT key FROM kv WHERE key = ?').bind('soft_run:' + created.data.batch_id).first();
+    assert.equal(kvGone, null);
+
+    const prodAfterPurge = await env.DB.prepare("SELECT id FROM registrations WHERE id = 'prod-guest-1'").first();
+    assert.ok(prodAfterPurge, 'production guest must survive soft-run cron purge');
+
+    // 7. Create another soft-run via HTTP API and verify cron scheduled() purges it when expired
+    const apiCreateRes = await worker.fetch(
+      new Request('https://abbayouthpluit.com/api/admin/soft-run', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://abbayouthpluit.com',
+          'X-Dev-Email': 'admin@church.id',
+        },
+        body: JSON.stringify({ count: 2, ttl_minutes: 15, label: 'Cron Test' }),
+      }),
+      env,
+      ctx,
+    );
+    assert.equal(apiCreateRes.status, 200);
+    const apiCreated = await apiCreateRes.json();
+    assert.equal(apiCreated.count, 2);
+
+    // Force its expiry into the past and run cron scheduled()
+    const kvKey = 'soft_run:' + apiCreated.batch_id;
+    await env.DB.prepare('UPDATE kv SET value = ? WHERE key = ?')
+      .bind(JSON.stringify({ batch_id: apiCreated.batch_id, label: 'Cron Test', expires_at: Date.now() - 1000, created_at: Date.now() - 60000, created_by: 'admin@church.id', count: 2 }), kvKey)
+      .run();
+    await scheduled({ cron: '*/5 * * * *' }, env);
+
+    const cronPurged = await env.DB.prepare('SELECT COUNT(*) AS n FROM registrations WHERE batch_id = ?')
+      .bind(apiCreated.batch_id)
+      .first();
+    assert.equal(cronPurged.n, 0);
+    await ctx.done();
+  });
 });

@@ -9,7 +9,11 @@ import { version } from './lib/edge.js';
 import { fileOf, textSwapper } from './lib/text.js';
 
 // Brand-separated favicons and theme color: AbbaYouth XYZ ('ay') vs standalone streetwear label ('aboveall').
-const iconsAy = (manifest = '/site.webmanifest') => `<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png"><link rel="manifest" href="${escapeHtml(manifest)}"><meta name="theme-color" content="#0E0C0B">`;
+const iconsAy = (manifest = '/site.webmanifest', pwaAppTitle = null) =>
+  `<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png"><link rel="manifest" href="${escapeHtml(manifest)}"><meta name="theme-color" content="#0E0C0B">` +
+  (pwaAppTitle
+    ? `<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="${escapeHtml(pwaAppTitle)}">`
+    : '');
 const ICONS_ABOVEALL = '<link rel="icon" href="/assets/icons/aboveall-favicon.svg" type="image/svg+xml"><link rel="icon" href="/assets/icons/aboveall-favicon-192.png" sizes="192x192" type="image/png"><link rel="apple-touch-icon" href="/assets/icons/aboveall-favicon-192.png"><meta name="theme-color" content="#000000">';
 
 // Only same-site paths, anchors, https and wa.me/mailto links are ever written into an href.
@@ -51,7 +55,7 @@ const jsonForHtml = (data) => JSON.stringify(data).replace(/</g, '\\u003c').repl
 // music: page key for the studio music settings (home | ditl | register | pass | shop).
 // frame: true lets the studio preview show the page in an iframe (same origin only).
 // brand: 'ay' (default) | 'aboveall' (standalone streetwear icons, theme-color, footer).
-export async function page(env, req, path, { data, status = 200, cfg, slotPrefix = '', music, frame = false, seo = null, brand = 'ay', manifest = '/site.webmanifest', injectTheme = true } = {}) {
+export async function page(env, req, path, { data, status = 200, cfg, slotPrefix = '', music, frame = false, seo = null, brand = 'ay', manifest = '/site.webmanifest', injectTheme = true, pwaAppTitle = null } = {}) {
   cfg = cfg || (await config(env));
   const url = new URL(path, req.url);
   const asset = await env.ASSETS.fetch(new Request(url, { headers: { Accept: 'text/html' } }));
@@ -74,7 +78,7 @@ export async function page(env, req, path, { data, status = 200, cfg, slotPrefix
     })
     .on('head', {
       element(el) {
-        const icons = brand === 'aboveall' ? ICONS_ABOVEALL : iconsAy(manifest);
+        const icons = brand === 'aboveall' ? ICONS_ABOVEALL : iconsAy(manifest, pwaAppTitle);
         const themeStyle = injectTheme ? `<style>${themeCss(theme)}</style>` : '';
         el.append(`${themeStyle}${icons}${seo?.tags || ''}`, { html: true });
         // a page that has no canonical link of its own gets the one seo gave it

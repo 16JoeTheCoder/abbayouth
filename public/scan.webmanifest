@@ -1,9 +1,11 @@
 {
+  "id": "/scan",
   "name": "AbbaYouth Door Scanner",
   "short_name": "AY Scanner",
   "start_url": "/scan",
   "scope": "/scan",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#0E0C0B",
   "theme_color": "#0E0C0B",
   "icons": [

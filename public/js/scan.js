@@ -10,9 +10,13 @@ const K_TAB = 'ditl.scan.tab';
 const K_FILTER = 'ditl.scan.filter';
 const K_ONETAP = 'ditl.scan.onetap';
 const K_CAM_WANTED = 'ditl.scan.cam_wanted';
+const K_INSTALL_DISMISSED = 'ditl.scan.install_dismissed';
 const K_CACHE = 'ditl.guests.cache';
 const K_HISTORY = 'ditl.scan.history';
 const K_QUEUE = 'ditl.scanq';
+
+// Register scoped service worker for installable /scan PWA
+navigator.serviceWorker?.register('/scan-sw.js', { scope: '/scan' }).catch(() => {});
 
 const PASS_RE = /\/p\/[A-Za-z0-9-]{4,40}\.[A-Za-z0-9_-]{22}/;
 const CODE_RE = /^\d{5}$/;
@@ -53,6 +57,13 @@ const guestListEl = $('#guestList');
 const historyListEl = $('#historyList');
 const refreshBtn = $('#refreshBtn');
 const torchBtn = $('#torch');
+const installBtn = $('#installBtn');
+const installSheet = $('#installSheet');
+const installSub = $('#installSub');
+const installSteps = $('#installSteps');
+const installClose = $('#installClose');
+const installDone = $('#installDone');
+const installDismiss = $('#installDismiss');
 const authBanner = $('#authBanner');
 const netEl = $('#net');
 const confirmSheet = $('#confirmSheet');
@@ -83,6 +94,7 @@ let guestLimit = 80;
 
 // Camera & loop state
 let stream = null;
+let startingCam = false;
 let detector = null;
 let loopTimer = null;
 let loopRunning = false;
@@ -96,8 +108,114 @@ let confirmAction = null;
 let confirmReturnFocus = null;
 let toastTimer = null;
 let toastUndoFn = null;
+let deferredPrompt = null;
 
 const isDesktop = () => window.innerWidth >= 900;
+
+// ---------- Installable App (iPhone Safari, iPhone Chrome, Android Chrome) ----------
+function isStandalone() {
+  return Boolean(
+    window.matchMedia?.('(display-mode: standalone)').matches ||
+    window.navigator.standalone === true
+  );
+}
+
+function getInstallPlatform() {
+  const ua = navigator.userAgent || '';
+  const isIOS = /iPhone|iPad|iPod/.test(ua);
+  if (isIOS && /CriOS/.test(ua)) return 'ios-chrome';
+  if (isIOS && !/CriOS|FxiOS/.test(ua)) return 'ios-safari';
+  return 'generic';
+}
+
+function syncInstallBtn() {
+  if (!installBtn) return;
+  const dismissed = prefGet(K_INSTALL_DISMISSED, '0') === '1';
+  installBtn.hidden = isStandalone() || dismissed;
+}
+
+function openInstallSheet() {
+  const platform = getInstallPlatform();
+  let steps;
+  if (platform === 'ios-safari') {
+    installSub.textContent = 'Install Door Scanner in Safari for full-screen camera scanning.';
+    steps = [
+      'Tap the Share button (□↑) at the bottom of Safari',
+      'Scroll down and tap “Add to Home Screen”',
+    ];
+  } else if (platform === 'ios-chrome') {
+    installSub.textContent = 'Install Door Scanner from Chrome on iPhone for quick Home Screen access.';
+    steps = [
+      'Tap the Share icon (□↑) in the top-right address bar',
+      'Tap “Add to Home Screen”',
+    ];
+  } else {
+    installSub.textContent = 'Add Door Scanner to your Home Screen or apps list for instant reopen.';
+    steps = [
+      'Open your browser menu (⋮ or ⋯)',
+      'Tap “Install app” or “Add to Home Screen”',
+    ];
+  }
+  installSteps.replaceChildren(
+    ...steps.map((text, idx) =>
+      h(
+        'li.install-step',
+        h('span.install-step-num', String(idx + 1)),
+        h('span', text),
+      ),
+    ),
+  );
+  installSheet.hidden = false;
+  installDone.focus();
+}
+
+function closeInstallSheet() {
+  if (installSheet) installSheet.hidden = true;
+}
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  syncInstallBtn();
+});
+
+window.addEventListener('appinstalled', () => {
+  deferredPrompt = null;
+  closeInstallSheet();
+  syncInstallBtn();
+  showToast('Door Scanner installed', { ms: 2600 });
+});
+
+window.matchMedia?.('(display-mode: standalone)').addEventListener?.('change', syncInstallBtn);
+
+installBtn?.addEventListener('click', async () => {
+  if (deferredPrompt) {
+    const promptEv = deferredPrompt;
+    deferredPrompt = null;
+    try {
+      await promptEv.prompt();
+      const choice = await promptEv.userChoice;
+      if (choice?.outcome === 'accepted') {
+        installBtn.hidden = true;
+      }
+    } catch {
+      openInstallSheet();
+    }
+    return;
+  }
+  openInstallSheet();
+});
+
+installClose?.addEventListener('click', closeInstallSheet);
+installDone?.addEventListener('click', closeInstallSheet);
+installSheet?.addEventListener('click', (e) => {
+  if (e.target === installSheet) closeInstallSheet();
+});
+installDismiss?.addEventListener('click', () => {
+  prefSet(K_INSTALL_DISMISSED, '1');
+  closeInstallSheet();
+  syncInstallBtn();
+});
 
 // ---------- Time helpers ----------
 function toEpoch(v) {
@@ -435,31 +553,39 @@ async function startCam({ auto = false } = {}) {
     resumeLoop();
     return;
   }
+  if (startingCam) return;
   if (!navigator.mediaDevices?.getUserMedia) {
     if (!auto) $('#aim').textContent = 'Camera unavailable in this browser. Type the 5-digit code below.';
     return;
   }
+  startingCam = true;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: 'environment', width: { ideal: 1280 } },
       audio: false,
     });
   } catch {
+    startingCam = false;
     if (!auto) {
       $('#aim').textContent = 'Camera blocked. Allow access in browser settings, or type the code below.';
     }
     $('#start').hidden = false;
     return;
   }
+  video.muted = true;
+  video.playsInline = true;
+  video.setAttribute('playsinline', '');
   video.srcObject = stream;
   try {
     await video.play();
   } catch {
+    startingCam = false;
     if (auto) {
       stopCamTracks();
       return;
     }
   }
+  startingCam = false;
   cam.classList.add('on');
   $('#start').hidden = true;
   $('#aim').textContent = mode === 'door' ? 'Point at the guest’s QR pass' : 'Point at the order ticket';
@@ -521,7 +647,7 @@ async function loop() {
     loopRunning = false;
     return;
   }
-  if (!busy && !isResultSheetOpen() && confirmSheet.hidden) {
+  if (!busy && !isResultSheetOpen() && confirmSheet.hidden && (!installSheet || installSheet.hidden) && !manualFocused) {
     const text = await decode();
     if (text && !(text === lastText && Date.now() - lastAt < 4000)) {
       lastText = text;
@@ -950,7 +1076,7 @@ async function flush() {
     const nextQ = [...remaining, ...appended];
     store.set(K_QUEUE, nextQ);
 
-    if (drained > 0 && nextQ.length === 0) {
+    if (drained > 0) {
       await refreshGuests({ silent: true });
     }
   } finally {
@@ -967,20 +1093,56 @@ window.addEventListener('online', () => {
 window.addEventListener('offline', () => netBanner());
 
 // ---------- Confirm Sheet (Two-Tap Check-In & Undo) ----------
-function openConfirm({ title, sub, okLabel, danger = false, onConfirm, returnFocus = null }) {
+let confirmReady = true;
+let confirmUnlockTimer = null;
+
+function openConfirm({ title, sub, okLabel, danger = false, onConfirm, returnFocus = null, waitForKeyUp = false }) {
   confirmTitle.textContent = title;
   confirmSub.textContent = sub;
   confirmOk.textContent = okLabel;
   confirmOk.classList.toggle('is-danger', danger);
   confirmAction = onConfirm;
   confirmReturnFocus = returnFocus;
+  if (confirmUnlockTimer) {
+    clearTimeout(confirmUnlockTimer);
+    confirmUnlockTimer = null;
+  }
+  if (document.activeElement && typeof document.activeElement.blur === 'function') {
+    document.activeElement.blur();
+  }
   confirmSheet.hidden = false;
-  requestAnimationFrame(() => confirmOk.focus());
+
+  if (waitForKeyUp) {
+    confirmReady = false;
+    const unlock = () => {
+      if (confirmUnlockTimer) {
+        clearTimeout(confirmUnlockTimer);
+        confirmUnlockTimer = null;
+      }
+      window.removeEventListener('keyup', unlock, true);
+      confirmReady = true;
+      setTimeout(() => {
+        if (!confirmSheet.hidden) confirmOk.focus();
+      }, 0);
+    };
+    window.addEventListener('keyup', unlock, { capture: true, once: true });
+    confirmUnlockTimer = setTimeout(unlock, 120);
+  } else {
+    confirmReady = true;
+    requestAnimationFrame(() => {
+      if (!confirmSheet.hidden) confirmOk.focus();
+    });
+  }
 }
 
 function closeConfirm({ restoreFocus = true } = {}) {
   confirmSheet.hidden = true;
   confirmAction = null;
+  confirmReady = true;
+  if (confirmUnlockTimer) {
+    clearTimeout(confirmUnlockTimer);
+    confirmUnlockTimer = null;
+  }
   const rf = confirmReturnFocus;
   confirmReturnFocus = null;
   if (restoreFocus && rf && typeof rf.focus === 'function') rf.focus();
@@ -991,6 +1153,7 @@ confirmSheet.addEventListener('click', (e) => {
   if (e.target === confirmSheet) closeConfirm();
 });
 confirmOk.addEventListener('click', () => {
+  if (!confirmReady) return;
   const fn = confirmAction;
   closeConfirm({ restoreFocus: false });
   if (fn) fn();
@@ -1003,6 +1166,7 @@ function promptGuestCheckIn(guest, { fromSearch = false } = {}) {
     okLabel: 'Confirm Check-In',
     danger: false,
     returnFocus: fromSearch ? guestSearch : null,
+    waitForKeyUp: fromSearch,
     onConfirm: async () => {
       await checkInGuestCard(guest, { optimisticToast: false });
       if (fromSearch) {
@@ -1077,7 +1241,7 @@ guestSearch.addEventListener('paste', (e) => {
     guestSearch.value = '';
     updateSearchClear();
     if (mode !== 'door' && modes.includes('door')) setMode('door');
-    door({ text: pasted.trim() }, { showResultSheet: true });
+    handleScan({ text: pasted.trim() });
   }
 });
 
@@ -1089,7 +1253,7 @@ guestSearch.addEventListener('keydown', (e) => {
       guestSearch.value = '';
       updateSearchClear();
       if (mode !== 'door' && modes.includes('door')) setMode('door');
-      door({ text: raw }, { showResultSheet: true });
+      handleScan({ text: raw });
       return;
     }
     const matches = getFilteredGuests();
@@ -1338,7 +1502,7 @@ document.addEventListener('keydown', (e) => {
     return;
   }
 
-  if (e.key === '/' && !inInput && confirmSheet.hidden) {
+  if (e.key === '/' && !inInput && confirmSheet.hidden && (!installSheet || installSheet.hidden)) {
     e.preventDefault();
     if (!isDesktop()) setTab('guests');
     else setDeskSub('guests');
@@ -1348,6 +1512,11 @@ document.addEventListener('keydown', (e) => {
   }
 
   if (e.key === 'Escape') {
+    if (installSheet && !installSheet.hidden) {
+      e.preventDefault();
+      closeInstallSheet();
+      return;
+    }
     if (!confirmSheet.hidden) {
       e.preventDefault();
       closeConfirm();
@@ -1516,6 +1685,7 @@ function restoreSavedState() {
   setFilter(activeFilter, { persist: false });
   setDeskSub(deskSub);
   renderHistory();
+  syncInstallBtn();
   netBanner();
 }
 

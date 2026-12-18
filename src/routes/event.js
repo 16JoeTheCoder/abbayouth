@@ -105,9 +105,10 @@ export async function passQr(req, env, kind, token) {
 
 export async function resend(req, env) {
   const b = await body(req);
-  await rateLimit(env.RL_STRICT, 'resend:' + ip(req));
+  await rateLimit(env.RL_PUBLIC, 'resend:' + ip(req));
   const reg = await regByToken(env, str(b.token, 80));
   if (!reg) fail(404, 'we couldn’t find that pass');
+  await rateLimit(env.RL_STRICT, 'resend:' + reg.id);
   const cfg = await config(env);
   const ok = await passEmail(env, cfg, reg, str(b.token, 80));
   if (!ok) fail(502, 'email didn’t send, please try again soon');

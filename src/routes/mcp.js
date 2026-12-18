@@ -12,6 +12,7 @@ import { TEXT_FILES, pageIndex } from '../lib/text.js';
 import { available } from '../../public/js/shared/stock.js';
 import * as studio from './studio.js';
 import { cleanValue, publishChanges, pageOf, search as v2Search, searchWords as v2SearchWords } from './studio-v2.js';
+import { createSoftRun, listSoftRuns, deleteSoftRun, deleteAllSoftRuns } from '../lib/soft-run.js';
 
 const SUPPORTED_VERSIONS = ['2025-03-26', '2024-11-05'];
 
@@ -113,6 +114,7 @@ function isWriteCall(name, args) {
   }
   if (name === 'orders_manage') return a.action !== 'list';
   if (name === 'registrations_manage') return a.action !== 'list' && a.action !== 'batches';
+  if (name === 'soft_run_manage') return a.action !== 'list';
   if (name === 'studio_call') return String(a.method || 'GET').toUpperCase() !== 'GET';
   if (name === 'shop_update_stock' || name === 'shop_update_product' || name === 'shop_update_drop') return true;
   return false;
@@ -130,6 +132,7 @@ function summarizeCall(tname, targs, res, isErr) {
   else if (tname === 'page_text_update') parts.push(a.updates?.length ? `update ${a.updates.length} node(s)` : `list ${a.file || 'all'}`);
   else if (tname === 'orders_manage') parts.push(`${a.action || ''}${a.order_id ? ` ${a.order_id}` : ''}${a.status ? ` status=${a.status}` : ''}`);
   else if (tname === 'registrations_manage') parts.push(`${a.action || ''}${a.attendee_id ? ` ${a.attendee_id}` : ''}${a.attendees?.length ? ` (${a.attendees.length})` : ''}`);
+  else if (tname === 'soft_run_manage') parts.push(`${a.action || ''}${a.batch_id ? ` ${a.batch_id}` : ''}${a.all ? ' all' : ''}${a.count != null ? ` (${a.count})` : ''}`);
   else if (tname === 'site_search') parts.push(`q="${str(a.query, 40)}"`);
   else if (tname === 'shop_catalog' && a.drop_slug) parts.push(`drop=${a.drop_slug}`);
   if (a.dry_run) parts.push('dry_run');
@@ -390,6 +393,25 @@ const TOOLS = [
             required: ['name', 'community'],
           },
         },
+        dry_run: { type: 'boolean' },
+      },
+      required: ['action'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'soft_run_manage',
+    description: 'Create, list, or delete temporary Soft-Run Test QR Folders (/b/<token>) for door-scanner practice. No real emails sent; auto-purged on TTL; delete refuses non-soft-run batches.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['create', 'list', 'delete'] },
+        count: { type: 'integer', minimum: 1, maximum: 50, description: 'Number of test passes (default 10, 1..50)' },
+        label: { type: 'string', description: 'Folder label (default "Soft Run Practice")' },
+        ttl_minutes: { type: 'integer', minimum: 15, maximum: 1440, description: 'Auto-delete TTL in minutes (default 240, 15..1440)' },
+        prefix: { type: 'string', description: 'Guest name prefix (default "Test Guest")' },
+        batch_id: { type: 'string', description: 'Soft-run batch_id to delete' },
+        all: { type: 'boolean', description: 'Delete all active soft-run batches (for action="delete")' },
         dry_run: { type: 'boolean' },
       },
       required: ['action'],
@@ -826,6 +848,47 @@ async function execTool(name, args, req, env, ctx, user) {
       return r.data;
     }
     return { error: `unknown registrations action "${a.action}"` };
+  }
+
+  if (name === 'soft_run_manage') {
+    if (a.action === 'list') {
+      return await listSoftRuns(env, origin);
+    }
+    if (a.action === 'create') {
+      const count = a.count == null ? 10 : Math.min(50, Math.max(1, Math.round(Number(a.count) || 10)));
+      const ttl_minutes = a.ttl_minutes == null ? 240 : Math.min(1440, Math.max(15, Math.round(Number(a.ttl_minutes) || 240)));
+      const label = str(a.label || 'Soft Run Practice', 80) || 'Soft Run Practice';
+      const prefix = str(a.prefix || 'Test Guest', 40) || 'Test Guest';
+      if (dry) return { dry_run: true, action: 'create', count, label, ttl_minutes, prefix };
+      const res = await createSoftRun(env, origin, user.email, { count, label, ttl_minutes, prefix });
+      await afterWrite('mcp.soft_run_create', res.batch_id, { count: res.count, ttl_minutes });
+      return res;
+    }
+    if (a.action === 'delete') {
+      if (a.all) {
+        if (dry) {
+          const cur = await listSoftRuns(env, origin);
+          return { dry_run: true, action: 'delete', all: true, runs: cur.runs };
+        }
+        const res = await deleteAllSoftRuns(env, user.email);
+        await afterWrite('mcp.soft_run_delete_all', 'all', res);
+        return res;
+      }
+      const batchId = str(a.batch_id, 60);
+      if (!batchId) return { error: 'batch_id is required (or set all: true)' };
+      if (dry) {
+        const row = await env.DB.prepare('SELECT key, value FROM kv WHERE key = ?').bind('soft_run:' + batchId).first();
+        if (!row) return { error: 'not a soft-run batch (refusing to delete production data)', refused: true, status: 404 };
+        let meta = null;
+        try { meta = JSON.parse(row.value); } catch {}
+        return { dry_run: true, action: 'delete', batch_id: batchId, meta };
+      }
+      const res = await deleteSoftRun(env, user.email, batchId);
+      if (!res.ok) return { error: res.error, refused: !!res.refused, status: 404 };
+      await afterWrite('mcp.soft_run_delete', batchId, { deleted_registrations: res.deleted_registrations });
+      return res;
+    }
+    return { error: `unknown soft_run_manage action "${a.action}"` };
   }
 
   if (name === 'studio_endpoints') {

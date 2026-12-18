@@ -65,12 +65,12 @@ test('mcp: initialize, tools/list, site_overview, stock dry_run+write, content_u
   assert.equal(init.result.protocolVersion, '2025-03-26');
   assert.equal(init.result.serverInfo.name, 'abbayouth-admin');
 
-  // 2. tools/list -> all 13 tools present
+  // 2. tools/list -> all 14 tools present
   const listRes = await rpc(env, { jsonrpc: '2.0', id: 2, method: 'tools/list' });
   const list = await listRes.json();
-  assert.equal(list.result.tools.length, 13);
+  assert.equal(list.result.tools.length, 14);
   const names = new Set(list.result.tools.map((t) => t.name));
-  for (const n of ['site_overview', 'site_search', 'shop_catalog', 'shop_update_stock', 'shop_update_product', 'shop_update_drop', 'content_update', 'sections_update', 'page_text_update', 'orders_manage', 'registrations_manage', 'studio_endpoints', 'studio_call']) {
+  for (const n of ['site_overview', 'site_search', 'shop_catalog', 'shop_update_stock', 'shop_update_product', 'shop_update_drop', 'content_update', 'sections_update', 'page_text_update', 'orders_manage', 'registrations_manage', 'soft_run_manage', 'studio_endpoints', 'studio_call']) {
     assert.ok(names.has(n), `missing tool ${n}`);
   }
 

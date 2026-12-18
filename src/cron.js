@@ -1,6 +1,7 @@
 // Cron: every 5 min release expired holds (+ abuse alerts, sold-out/archive refresh, final backup);
 // nightly 02:00 WIB back up every D1 table to R2 as JSON + CSV, kept forever.
 import { expireHolds, refreshSoldOut } from './lib/shop.js';
+import { purgeExpiredSoftRuns } from './lib/soft-run.js';
 import { alertEmail } from './lib/email.js';
 import { config, audit } from './lib/store.js';
 import { toCsv, localDate } from '../public/js/shared/csv.js';
@@ -62,6 +63,7 @@ export async function scheduled(event, env) {
     return;
   }
   const expired = await expireHolds(env, now);
+  await purgeExpiredSoftRuns(env, now);
   await abuseAlerts(env, expired, now);
   await refreshSoldOut(env, now);
   // Final event backup once registration has closed.

@@ -32,6 +32,10 @@
       </div>
     </div>
     <div class="sc-actions">
+      <button class="sc-install-btn" type="button" id="installBtn" hidden aria-label="Install Door Scanner app">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        <span>Install</span>
+      </button>
       <button class="sc-icon-btn" type="button" id="torch" aria-label="Toggle torch" aria-pressed="false" hidden>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 3h8l-1 6H9zM9 9v4l-1 2v6h8v-6l-1-2V9"/></svg>
       </button>
@@ -58,7 +62,7 @@
 
       <div class="cam-stage" id="camStage">
         <div class="cam" id="cam">
-          <video id="video" playsinline muted aria-hidden="true"></video>
+          <video id="video" playsinline webkit-playsinline muted autoplay aria-hidden="true"></video>
           <div class="cam-idle" aria-hidden="true"></div>
           <div class="frame" aria-hidden="true"><span></span><span></span><span></span><span></span><i class="beam"></i></div>
           <p class="aim" id="aim">Point at the guest’s QR pass</p>
@@ -201,6 +205,24 @@
     <div class="modal-actions">
       <button class="modal-btn modal-cancel" type="button" id="confirmCancel">Cancel</button>
       <button class="modal-btn modal-ok" type="button" id="confirmOk">Confirm Check-In</button>
+    </div>
+  </div>
+</div>
+
+<!-- Install App Bottom Sheet (iPhone Safari / iPhone Chrome / Fallback) -->
+<div class="modal-backdrop" id="installSheet" role="dialog" aria-modal="true" aria-labelledby="installTitle" hidden>
+  <div class="modal-card install-card">
+    <div class="install-head">
+      <h2 class="modal-title" id="installTitle">Install Door Scanner</h2>
+      <button class="sc-icon-btn install-x" type="button" id="installClose" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <p class="modal-sub" id="installSub">Add this scanner to your Home Screen for full-screen scanning and quick reopen.</p>
+    <ol class="install-steps" id="installSteps"></ol>
+    <div class="install-actions">
+      <button class="modal-btn modal-ok" type="button" id="installDone">Got it</button>
+      <button class="install-dismiss" type="button" id="installDismiss">Don’t show again</button>
     </div>
   </div>
 </div>

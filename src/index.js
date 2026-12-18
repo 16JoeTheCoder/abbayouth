@@ -1,5 +1,5 @@
 // abbayouthpluit.com: one Worker serving pages (static assets + injected content) and /api/*.
-import { json, secure, HttpError, sameOrigin } from './lib/http.js';
+import { json, body, secure, HttpError, sameOrigin } from './lib/http.js';
 import { identify, can } from './lib/auth.js';
 import { page } from './render.js';
 import * as ev from './routes/event.js';
@@ -14,6 +14,7 @@ import { draftConfig } from './routes/studio-v2.js';
 import { PAGES } from './defaults.js';
 import { scheduled } from './cron.js';
 import { edgeKey, edgeGet, edgePut, edgePurge } from './lib/edge.js';
+import { createSoftRun, listSoftRuns, deleteSoftRun, deleteAllSoftRuns } from './lib/soft-run.js';
 
 const TOKEN = '([A-Za-z0-9-]{4,40}\\.[A-Za-z0-9_-]{22})';
 const re = (s) => new RegExp('^' + s + '$');
@@ -37,6 +38,7 @@ const R = {
   music: re('/music/([a-z0-9]{6,24})'),
   preview: re('/admin/preview/(home|ditl|register|pass|shop|aboveall)'),
   previewItem: re('/admin/preview/item/([a-z0-9][a-z0-9-]{0,39})/([a-z0-9][a-z0-9-]{0,59})'),
+  softRunId: re('/api/admin/soft-run/([A-Za-z0-9-]{2,50})'),
 };
 
 async function route(req, env, ctx) {
@@ -85,6 +87,25 @@ async function route(req, env, ctx) {
       if (p === '/api/scan/door' && m === 'POST') return scan.door(req, env, user);
       if (p === '/api/scan/collect/lookup' && m === 'POST') return scan.collectLookup(req, env, user);
       if (p === '/api/scan/collect/mark' && m === 'POST') return scan.collectMark(req, env, user);
+      if (p === '/api/admin/soft-run' && m === 'GET') {
+        if (!can(user, 'bulk')) return json({ error: 'no access' }, 403);
+        return json(await listSoftRuns(env, env.SITE_URL || url.origin));
+      }
+      if (p === '/api/admin/soft-run' && m === 'POST') {
+        if (!can(user, 'bulk')) return json({ error: 'no access' }, 403);
+        const b = await body(req);
+        const res = await createSoftRun(env, env.SITE_URL || url.origin, user.email, b);
+        ctx.waitUntil(edgePurge(env, url.origin));
+        return json(res);
+      }
+      if ((x = R.softRunId.exec(p)) && m === 'DELETE') {
+        if (!can(user, 'bulk')) return json({ error: 'no access' }, 403);
+        const id = x[1];
+        const res = id === 'all' ? await deleteAllSoftRuns(env, user.email) : await deleteSoftRun(env, user.email, id);
+        if (!res.ok) return json(res, 404);
+        ctx.waitUntil(edgePurge(env, url.origin));
+        return json(res);
+      }
       if (p.startsWith('/api/studio/') || p.startsWith('/api/admin/')) {
         const sub = p.startsWith('/api/admin/') ? p.slice('/api/admin/'.length) : p.slice('/api/studio/'.length);
         const res = await studio.handle(req, env, ctx, user, sub);
@@ -165,7 +186,7 @@ async function route(req, env, ctx) {
       if (!user || !(can(user, 'door') || can(user, 'collect'))) {
         return page(env, req, '/_pages/no-access.html', { status: user ? 403 : 401, data: { email: user?.email || null } });
       }
-      return page(env, req, '/_pages/scan.html', { data: { email: user.email, roles: user.roles }, manifest: '/scan.webmanifest', injectTheme: false });
+      return page(env, req, '/_pages/scan.html', { data: { email: user.email, roles: user.roles }, manifest: '/scan.webmanifest', injectTheme: false, pwaAppTitle: 'AY Scanner' });
     }
     if (user && !can(user, 'studio') && (can(user, 'door') || can(user, 'collect'))) {
       return new Response(null, { status: 302, headers: { Location: new URL('/scan', req.url).href, 'Cache-Control': 'no-store' } });
