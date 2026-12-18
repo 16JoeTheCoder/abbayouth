@@ -16,10 +16,16 @@ const consentText = $('#consentText');
 const formErr = $('#formErr');
 const submitBtn = $('#submitBtn');
 
-if (!D.open || !D.form || !Array.isArray(D.form.questions) || !live(D.form).length) {
+const skipSet = new Set(Array.isArray(D.skip_ids) ? D.skip_ids : []);
+const filteredForm =
+  D.form && Array.isArray(D.form.questions)
+    ? { ...D.form, questions: D.form.questions.filter((q) => q.core || !skipSet.has(q.id)) }
+    : D.form;
+
+if (!D.open || !filteredForm || !Array.isArray(filteredForm.questions) || !live(filteredForm).length) {
   showClosed();
 } else {
-  mountForm(D.form);
+  mountForm(filteredForm);
 }
 
 function showClosed() {

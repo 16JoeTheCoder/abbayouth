@@ -57,6 +57,7 @@ const guestListEl = $('#guestList');
 const historyListEl = $('#historyList');
 const refreshBtn = $('#refreshBtn');
 const torchBtn = $('#torch');
+const walkinLink = $('#walkinLink');
 const installBtn = $('#installBtn');
 const installSheet = $('#installSheet');
 const installSub = $('#installSub');
@@ -1710,6 +1711,7 @@ async function init() {
     const hasCollect = modes.includes('collect');
     $('#tabCollect').hidden = !hasCollect;
     $('#deskModes').hidden = modes.length <= 1;
+    if (walkinLink) walkinLink.hidden = !modes.includes('door');
     renderGuests();
     renderHistory();
 

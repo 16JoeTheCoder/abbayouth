@@ -26,10 +26,10 @@ export async function createSoftRun(
   env,
   origin,
   actor,
-  { count = 10, label = 'Soft Run Practice', ttl_minutes = 240, prefix = 'Test Guest' } = {},
+  { count = 10, label = 'Soft Run Practice', ttl_minutes = 60, prefix = 'Test Guest' } = {},
 ) {
   const n = clampInt(count, 1, 50, 10);
-  const ttlMinutes = clampInt(ttl_minutes, 15, 1440, 240);
+  const ttlMinutes = clampInt(ttl_minutes, 15, 120, 60);
   const cleanLabel = str(label || 'Soft Run Practice', 80) || 'Soft Run Practice';
   const cleanPrefix = str(prefix || 'Test Guest', 40) || 'Test Guest';
   const baseOrigin = String(origin || '').replace(/\/+$/, '');

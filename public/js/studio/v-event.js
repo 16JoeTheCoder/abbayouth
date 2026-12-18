@@ -77,6 +77,7 @@ export async function regView(v, [id]) {
   search.addEventListener('input', () => { q = search.value.trim().toLowerCase(); page = 0; draw(); });
   const bulkBtn = S.boot.caps.bulk ? h('button.btn.pri', { type: 'button', onclick: () => bulkDialog(cur, () => regView(v, [])) }, 'Bulk Add') : null;
   const portalsBtn = (S.boot.caps.bulk || S.boot.caps.attendees) ? h('button.btn', { type: 'button', onclick: () => portalsDialog() }, 'QR Portals') : null;
+  const softRunBtn = S.boot.caps.bulk ? h('button.btn', { type: 'button', onclick: () => softRunDialog() }, 'Soft Run QRs') : null;
   const exp = h('button.btn', { type: 'button' }, 'Export CSV');
   exp.onclick = () => {
     const rows = visibleRows();
@@ -85,7 +86,7 @@ export async function regView(v, [id]) {
     toast(`Downloaded ${rows.length} rows`);
   };
   v.replaceChildren(h('div.page',
-    h('div.page-hd', h('h1', 'Registrations'), chip, h('div.acts', bulkBtn, portalsBtn, exp, S.boot.caps.door ? h('a.btn', { href: '#/door' }, svg(ICON.scan, 16), 'Door scanner') : null)),
+    h('div.page-hd', h('h1', 'Registrations'), chip, h('div.acts', bulkBtn, portalsBtn, softRunBtn, exp, S.boot.caps.door ? h('a.btn', { href: '#/door' }, svg(ICON.scan, 16), 'Door scanner') : null)),
     tabsEvent('reg'),
     h('div.panel.cards', { style: { overflow: 'hidden' } },
       h('div.row', { style: { padding: '10px 12px' } }, h('div', { style: { flex: '1 1 260px' } }, search)),
@@ -599,6 +600,239 @@ async function portalsDialog() {
   } catch (err) {
     body.replaceChildren(h('h2', 'QR Portals'), h('p', err.message), h('button.btn', { type: 'button', onclick: () => dialog.close() }, 'Close'));
   }
+}
+
+function softRunDialog() {
+  const TTL_OPTS = [
+    [30, '30 min'],
+    [60, '1 hour'],
+    [120, '2 hours (max)'],
+  ];
+  let ttl = 60;
+  let folders = [];
+  let tickTimer = 0;
+
+  const parseEpoch = (v) => {
+    if (v == null || v === '') return 0;
+    if (typeof v === 'number') return v < 1e12 ? v * 1000 : v;
+    const s = String(v).trim();
+    if (/^\d+$/.test(s)) {
+      const n = Number(s);
+      return n < 1e12 ? n * 1000 : n;
+    }
+    const norm = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(s) ? s.replace(' ', 'T') + 'Z' : s;
+    const t = Date.parse(norm);
+    return Number.isFinite(t) ? t : 0;
+  };
+
+  const fmtRemaining = (b) => {
+    const exp = parseEpoch(b.expires_at ?? b.expiresAt);
+    if (!exp) {
+      const m = Number(b.ttl_minutes ?? b.ttlMinutes ?? 0);
+      return m ? `${m}m TTL` : 'Active';
+    }
+    const rem = exp - Date.now();
+    if (rem <= 0) return 'Expired';
+    const mins = Math.ceil(rem / 60000);
+    if (mins < 60) return `${mins}m left`;
+    const hrs = Math.floor(mins / 60);
+    const r = mins % 60;
+    return r ? `${hrs}h ${r}m left` : `${hrs}h left`;
+  };
+
+  const folderUrl = (b) => {
+    const raw = b.folder_url || b.url || b.portalUrl || b.portal_url || (b.token ? `/b/${b.token}` : '');
+    if (!raw) return { path: '', abs: '' };
+    try {
+      const u = new URL(raw, location.origin);
+      return { path: u.pathname, abs: u.href };
+    } catch {
+      return { path: raw, abs: raw };
+    }
+  };
+
+  const countIn = h('input', { type: 'number', min: 1, max: 50, value: '10', inputmode: 'numeric' });
+  const labelIn = h('input', { type: 'text', maxlength: 120, value: 'Soft Run Practice', placeholder: 'Soft Run Practice' });
+  const ttlSegs = h('div.segs.softrun-ttl', { role: 'group', 'aria-label': 'Folder expiry' });
+  const syncTtl = () => {
+    ttlSegs.replaceChildren(
+      ...TTL_OPTS.map(([mins, text]) =>
+        h(
+          'button.seg',
+          {
+            type: 'button',
+            'aria-pressed': String(ttl === mins),
+            onclick: () => {
+              ttl = mins;
+              syncTtl();
+            },
+          },
+          text,
+        ),
+      ),
+    );
+  };
+  syncTtl();
+
+  const genBtn = h('button.btn.pri', { type: 'button' }, 'Generate Folder');
+  const delAllBtn = h('button.btn.danger.sm', { type: 'button', hidden: true }, 'Delete All');
+  const activeCount = h('span.chip.neu.num', '0 active');
+  const listEl = h('div.softrun-list', h('p.mute.small', 'Loading active folders…'));
+
+  const drawList = () => {
+    delAllBtn.hidden = !folders.length;
+    activeCount.textContent = `${folders.length} active`;
+    if (!folders.length) {
+      listEl.replaceChildren(h('div.empty', 'No active soft-run folders. Generate one above to test door scanning safely.'));
+      return;
+    }
+    listEl.replaceChildren(
+      ...folders.map((b) => {
+        const { path, abs } = folderUrl(b);
+        const label = b.label || b.name || 'Soft Run Practice';
+        const checkedIn = Number(b.checked_in ?? b.checkedIn ?? 0);
+        const total = Number(b.total ?? b.count ?? 0);
+        const rem = fmtRemaining(b);
+        const copyBtn = h(
+          'button.btn.sm',
+          {
+            type: 'button',
+            onclick: async () => {
+              if (!abs) return;
+              try {
+                await navigator.clipboard.writeText(abs);
+                toast('Copied soft-run link');
+              } catch {
+                prompt('Copy soft-run link:', abs);
+              }
+            },
+          },
+          'Copy Link',
+        );
+        const fid = b.batch_id || b.id;
+        const delBtn = h('button.btn.danger.sm', { type: 'button' }, 'Delete');
+        delBtn.onclick = () =>
+          act(
+            delBtn,
+            async () => {
+              await api(`/api/admin/soft-run/${encodeURIComponent(fid)}`, { method: 'DELETE' });
+              await loadList();
+            },
+            'Soft-run folder deleted',
+          ).catch(() => {});
+
+        return h(
+          'div.softrun-row',
+          h(
+            'div.softrun-meta',
+            h(
+              'div.softrun-title',
+              h('b', label),
+              h('span.chip.num' + (checkedIn > 0 ? '.okc' : '.neu'), `${checkedIn} / ${total}`),
+              h('span.chip.warn.num', { 'data-sr-rem': String(fid) }, rem),
+            ),
+            path
+              ? h('a.softrun-link', { href: path, target: '_blank', rel: 'noopener' }, path + ' ↗')
+              : h('span.mute.xs', 'No link'),
+          ),
+          h('div.softrun-acts', copyBtn, delBtn),
+        );
+      }),
+    );
+  };
+
+  const loadList = async () => {
+    try {
+      const r = await api('/api/admin/soft-run');
+      folders = Array.isArray(r) ? r : r.runs || r.batches || r.folders || r.items || [];
+      drawList();
+    } catch (err) {
+      listEl.replaceChildren(h('p', { role: 'alert', style: { color: 'var(--bad)' } }, err.message || 'Could not load soft-run folders.'));
+    }
+  };
+
+  genBtn.onclick = () => {
+    const count = Math.max(1, Math.min(50, Math.round(Number(countIn.value) || 10)));
+    countIn.value = String(count);
+    const label = labelIn.value.trim() || 'Soft Run Practice';
+    act(
+      genBtn,
+      async () => {
+        await api('/api/admin/soft-run', {
+          method: 'POST',
+          body: { count, label, ttl_minutes: ttl },
+        });
+        await loadList();
+      },
+      `Generated ${count} soft-run QRs`,
+    ).catch(() => {});
+  };
+
+  delAllBtn.onclick = async () => {
+    const ok = await confirmDlg('Delete all soft-run folders?', 'All temporary soft-run passes and /b/ links will be deleted immediately.', {
+      danger: true,
+      ok: 'Delete All',
+    });
+    if (!ok) return;
+    act(
+      delAllBtn,
+      async () => {
+        await api('/api/admin/soft-run/all', { method: 'DELETE' });
+        await loadList();
+      },
+      'All soft-run folders deleted',
+    ).catch(() => {});
+  };
+
+  const dialog = h(
+    'dialog.softrun-dlg',
+    { 'aria-label': 'Soft Run QRs' },
+    h(
+      'div.softrun-hd',
+      h(
+        'div',
+        h('h2', 'Soft Run QRs'),
+        h('p.mute.small', 'Temporary practice QR passes that auto-expire and stay separate from real attendees.'),
+      ),
+      h('button.ico', { type: 'button', 'aria-label': 'Close dialog', onclick: () => dialog.close() }, svg(ICON.x, 18)),
+    ),
+    h(
+      'div.softrun-create.panel',
+      h(
+        'div.softrun-grid',
+        field('Count (1–50)', countIn),
+        field('Folder label', labelIn),
+      ),
+      h(
+        'div.softrun-ttl-row',
+        h('div.col', { style: { gap: '6px' } }, h('span.xs.bold.mute', 'Auto-expire after'), ttlSegs),
+        genBtn,
+      ),
+    ),
+    h(
+      'div.softrun-list-hd',
+      h('div.row', { style: { gap: '8px' } }, h('h3', 'Active Folders'), activeCount),
+      delAllBtn,
+    ),
+    listEl,
+    h('div.row', { style: { justifyContent: 'flex-end' } }, h('button.btn', { type: 'button', onclick: () => dialog.close() }, 'Close')),
+  );
+
+  tickTimer = setInterval(() => {
+    for (const b of folders) {
+      const fid = b.batch_id || b.id;
+      const el = dialog.querySelector(`[data-sr-rem="${CSS.escape(String(fid))}"]`);
+      if (el) el.textContent = fmtRemaining(b);
+    }
+  }, 15000);
+
+  dialog.addEventListener('close', () => {
+    clearInterval(tickTimer);
+    dialog.remove();
+  });
+  document.body.append(dialog);
+  dialog.showModal();
+  loadList();
 }
 
 async function serveView(v) {

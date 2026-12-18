@@ -7,6 +7,8 @@ import * as shop from './routes/shop.js';
 import * as scan from './routes/scan.js';
 import * as studio from './routes/studio.js';
 import * as batch from './routes/batch.js';
+import * as walkin from './routes/walkin.js';
+import * as preorder from './routes/preorder.js';
 import { handleMcp } from './routes/mcp.js';
 import { serveImage, serveProof } from './routes/media.js';
 import * as site from './routes/site.js';
@@ -106,6 +108,59 @@ async function route(req, env, ctx) {
         ctx.waitUntil(edgePurge(env, url.origin));
         return json(res);
       }
+      if (p === '/api/admin/walkin/boot' && m === 'GET') {
+        if (!can(user, 'door')) return json({ error: 'no access' }, 403);
+        return walkin.boot(req, env, user);
+      }
+      if (p === '/api/admin/walkin/config' && m === 'POST') {
+        if (!can(user, 'form')) return json({ error: 'no access' }, 403);
+        const res = await walkin.saveConfig(req, env, user);
+        if (res.status < 400) ctx.waitUntil(edgePurge(env, url.origin));
+        return res;
+      }
+      if (p === '/api/admin/walkin/register' && m === 'POST') {
+        if (!can(user, 'door')) return json({ error: 'no access' }, 403);
+        const res = await walkin.register(req, env, ctx, user);
+        if (res.status < 400) ctx.waitUntil(edgePurge(env, url.origin));
+        return res;
+      }
+      if (p === '/api/admin/preorder/boot' && m === 'GET') {
+        if (!can(user, 'shop')) return json({ error: 'no access' }, 403);
+        return preorder.boot(req, env, user);
+      }
+      if (p === '/api/admin/preorder/create' && m === 'POST') {
+        if (!can(user, 'shop')) return json({ error: 'no access' }, 403);
+        const res = await preorder.create(req, env, ctx, user);
+        if (res.status < 400) ctx.waitUntil(edgePurge(env, url.origin));
+        return res;
+      }
+      if (
+        m === 'GET' &&
+        (p === '/api/studio/bootstrap' || p === '/api/admin/bootstrap' || p === '/api/studio/boot' || p === '/api/admin/boot') &&
+        !can(user, 'studio') &&
+        can(user, 'door')
+      ) {
+        return json({
+          email: user.email,
+          roles: user.roles,
+          caps: {
+            studio: false,
+            attendees: false,
+            bulk: false,
+            form: false,
+            site: false,
+            shop: false,
+            door: true,
+            collect: can(user, 'collect'),
+            settings: false,
+            shopSettings: false,
+            roles: false,
+            purge: false,
+            audit: false,
+          },
+          config: { settings: {} },
+        });
+      }
       if (p.startsWith('/api/studio/') || p.startsWith('/api/admin/')) {
         const sub = p.startsWith('/api/admin/') ? p.slice('/api/admin/'.length) : p.slice('/api/studio/'.length);
         const res = await studio.handle(req, env, ctx, user, sub);
@@ -187,6 +242,12 @@ async function route(req, env, ctx) {
         return page(env, req, '/_pages/no-access.html', { status: user ? 403 : 401, data: { email: user?.email || null } });
       }
       return page(env, req, '/_pages/scan.html', { data: { email: user.email, roles: user.roles }, manifest: '/scan.webmanifest', injectTheme: false, pwaAppTitle: 'AY Scanner' });
+    }
+    if (p === '/admin/walkin') {
+      if (!user || !(can(user, 'studio') || can(user, 'door'))) {
+        return page(env, req, '/_pages/no-access.html', { status: user ? 403 : 401, data: { email: user?.email || null } });
+      }
+      return page(env, req, '/_pages/studio.html', { data: { email: user.email, roles: user.roles, initialRoute: 'walkin' } });
     }
     if (user && !can(user, 'studio') && (can(user, 'door') || can(user, 'collect'))) {
       return new Response(null, { status: 302, headers: { Location: new URL('/scan', req.url).href, 'Cache-Control': 'no-store' } });

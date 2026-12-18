@@ -6,6 +6,7 @@ import { signToken, verifyToken, randomId, randomCode } from '../lib/sign.js';
 import { passEmail } from '../lib/email.js';
 import { page } from '../render.js';
 import { qrPng } from '../lib/qr.js';
+import { loadSkipIds, filterDefBySkipIds } from './walkin.js';
 
 const regOpen = (cfg, now = Date.now()) => now <= Number(cfg.settings.reg_close);
 
@@ -22,7 +23,7 @@ export async function passPreview(req, env, { cfg }) {
 }
 
 export async function quickRegisterPage(req, env) {
-  const form = await publishedForm(env);
+  const [form, skip_ids] = await Promise.all([publishedForm(env), loadSkipIds(env)]);
   return page(env, req, '/_pages/quick-register.html', {
     injectTheme: false,
     data: {
@@ -31,6 +32,7 @@ export async function quickRegisterPage(req, env) {
       version: form?.id || null,
       sitekey: env.TURNSTILE_SITEKEY || '',
       quick: true,
+      skip_ids,
     },
   });
 }
@@ -52,7 +54,8 @@ export async function register(req, env, ctx) {
   if (b.consent !== true) fail(400, 'please tick the consent box');
   const form = await publishedForm(env);
   if (!form) fail(503, 'registration is not set up yet');
-  const { answers, core, errors } = checkAll(form.def, b.answers);
+  const def = b.quick === true ? filterDefBySkipIds(form.def, await loadSkipIds(env)) : form.def;
+  const { answers, core, errors } = checkAll(def, b.answers);
   if (Object.keys(errors).length) fail(400, 'some answers need a look', { errors });
   const email = normalizeEmail(core.email);
   const whatsapp = normalizePhone(core.whatsapp);

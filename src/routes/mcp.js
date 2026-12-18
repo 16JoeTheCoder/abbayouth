@@ -408,7 +408,7 @@ const TOOLS = [
         action: { type: 'string', enum: ['create', 'list', 'delete'] },
         count: { type: 'integer', minimum: 1, maximum: 50, description: 'Number of test passes (default 10, 1..50)' },
         label: { type: 'string', description: 'Folder label (default "Soft Run Practice")' },
-        ttl_minutes: { type: 'integer', minimum: 15, maximum: 1440, description: 'Auto-delete TTL in minutes (default 240, 15..1440)' },
+        ttl_minutes: { type: 'integer', minimum: 15, maximum: 120, description: 'Auto-delete TTL in minutes (default 60, 15..120, max 2 hours)' },
         prefix: { type: 'string', description: 'Guest name prefix (default "Test Guest")' },
         batch_id: { type: 'string', description: 'Soft-run batch_id to delete' },
         all: { type: 'boolean', description: 'Delete all active soft-run batches (for action="delete")' },
@@ -856,7 +856,7 @@ async function execTool(name, args, req, env, ctx, user) {
     }
     if (a.action === 'create') {
       const count = a.count == null ? 10 : Math.min(50, Math.max(1, Math.round(Number(a.count) || 10)));
-      const ttl_minutes = a.ttl_minutes == null ? 240 : Math.min(1440, Math.max(15, Math.round(Number(a.ttl_minutes) || 240)));
+      const ttl_minutes = a.ttl_minutes == null ? 60 : Math.min(120, Math.max(15, Math.round(Number(a.ttl_minutes) || 60)));
       const label = str(a.label || 'Soft Run Practice', 80) || 'Soft Run Practice';
       const prefix = str(a.prefix || 'Test Guest', 40) || 'Test Guest';
       if (dry) return { dry_run: true, action: 'create', count, label, ttl_minutes, prefix };

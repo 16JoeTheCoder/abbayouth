@@ -48,16 +48,31 @@ export const svg = (d, size = 16, sw = 2) => {
 // ------------------------------------------------------------------ navigation
 // [label, route, capability]; the server applies the same rules to every API call and to search.
 const GROUPS = [
-  { k: 'shop', name: 'Merch', items: [['Merch', 'drops', 'shop'], ['Orders', 'orders', 'shop', 'more'], ['Sales', 'sales', 'shop', 'more'], ['Import / export', 'import', 'shop', 'more']] },
-  { k: 'event', name: 'Event', items: [['Registrations', 'reg', 'attendees'], ['Form', 'form', 'form'], ['Door scanner', 'door', 'door']] },
+  { k: 'shop', name: 'Merch', items: [['Merch', 'drops', 'shop'], ['Preorder Desk', 'preorder', 'shop'], ['Orders', 'orders', 'shop', 'more'], ['Sales', 'sales', 'shop', 'more'], ['Import / export', 'import', 'shop', 'more']] },
+  { k: 'event', name: 'Event', items: [['Registrations', 'reg', 'attendees'], ['Walk-in Desk', 'walkin', 'door'], ['Form', 'form', 'form'], ['Door scanner', 'door', 'door']] },
   { k: 'website', name: 'Website', items: [['Pages', 'pages', 'site'], ['Photos & music', 'media', 'site'], ['QR codes', 'qr', 'site'], ['Look', 'look', 'site']] },
   { k: 'team', name: 'Team', items: [['People & roles', 'people', 'roles'], ['Activity', 'activity', 'audit'], ['MCP', 'mcp', 'settings'], ['Settings', 'settings', 'shopSettings']] },
 ];
 const HIDDEN = [['Merch table', 'merch', 'shop', 'shop']]; // reachable from Sales, not in the sidebar
-export const allowed = (cap) => !cap || cap === 'studio' || S.boot.caps[cap] || (cap === 'shopSettings' && S.boot.caps.settings);
+function pageData() {
+  try {
+    const el = document.getElementById('page-data');
+    return el && el.textContent ? JSON.parse(el.textContent) : {};
+  } catch {
+    return {};
+  }
+}
+const hasStudio = () =>
+  S.boot?.caps?.studio !== false &&
+  (S.boot?.caps?.studio === true || (S.boot?.roles || []).some((r) => ['creator', 'admin', 'shop_manager'].includes(r)));
+const isDoorOnly = () => !hasStudio() && !!S.boot?.caps?.door;
+export const allowed = (cap) =>
+  !cap ||
+  (cap === 'studio' ? hasStudio() : Boolean(S.boot?.caps?.[cap] || (cap === 'shopSettings' && S.boot?.caps?.settings)));
 const LOAD = {
   '': () => import('./v-dash.js').then((m) => m.dashView),
   reg: () => import('./v-event.js').then((m) => m.regView),
+  walkin: () => import('./v-walkin.js').then((m) => m.walkinView),
   door: () => import('./v-event.js').then((m) => m.doorView),
   form: () => import('./v-event.js').then((m) => m.formWrap),
   pages: () => import('./v-site.js').then((m) => m.pagesView),
@@ -66,6 +81,7 @@ const LOAD = {
   look: () => import('./v-site.js').then((m) => m.lookView),
   orders: () => import('./v-shop.js').then((m) => m.ordersView),
   drops: () => import('./v-shop.js').then((m) => m.dropsList),
+  preorder: () => import('./v-preorder.js').then((m) => m.preorderView),
   sales: () => import('./v-shop.js').then((m) => m.salesView),
   merch: () => import('./shop.js').then((m) => legacy(m.merchView)),
   import: () => import('./shop.js').then((m) => legacy(m.importView)),
@@ -90,6 +106,13 @@ try {
 function drawNav(route) {
   const nav = $('#nav');
   const cur = route.split('/')[0];
+  if (isDoorOnly()) {
+    nav.replaceChildren(
+      h('a.grp', { href: '#/walkin', 'aria-current': cur === 'walkin' ? 'page' : 'false', title: 'Walk-in Desk' }, svg(ICON.form, 18), h('span.nav-t', 'Walk-in Desk')),
+      h('a.grp', { href: '/scan', title: 'Door Scanner' }, svg(ICON.scan, 18), h('span.nav-t', 'Door Scanner')),
+    );
+    return;
+  }
   const dash = h('a.grp', { href: '#/', 'aria-current': cur === '' ? 'page' : 'false', title: 'Dashboard' }, svg(ICON.dash, 18), h('span.nav-t', 'Dashboard'));
   const groups = GROUPS.map((g) => {
     // Orders, Sales and Import / export show only when Settings › Shop › "Show orders and sales in the menu" is on (or you're on one).
@@ -123,6 +146,12 @@ function crumb(route) {
   const g = GROUPS.find((x) => x.items.some((i) => i[1] === cur));
   const it = g?.items.find((i) => i[1] === cur) || HIDDEN.find((i) => i[1] === cur);
   const box = $('#crumb');
+  if (isDoorOnly()) {
+    const label = it ? it[0] : 'Walk-in Desk';
+    box.replaceChildren(h('b', label));
+    document.title = label + ' · Studio';
+    return;
+  }
   if (!cur) return box.replaceChildren(h('b', 'Dashboard'));
   box.replaceChildren(h('span.c1', g ? g.name : 'Shop'), h('span.sep', { 'aria-hidden': 'true' }, '/'), h('b', it ? it[0] : ''));
   document.title = (it ? it[0] : 'Studio') + ' · Studio';
@@ -145,7 +174,9 @@ async function route() {
   setProg(0);
   const cap = capOf(r);
   if (!LOAD[r] || !allowed(cap)) {
-    view.replaceChildren(h('div.page', h('h1', 'Not here'), h('p.mute', 'This page isn’t available on your account.'), h('a.btn', { href: '#/' }, 'Go to the dashboard')));
+    const fallbackHref = isDoorOnly() ? '#/walkin' : '#/';
+    const fallbackLabel = isDoorOnly() ? 'Go to Walk-in Desk' : 'Go to the dashboard';
+    view.replaceChildren(h('div.page', h('h1', 'Not here'), h('p.mute', 'This page isn’t available on your account.'), h('a.btn', { href: fallbackHref }, fallbackLabel)));
     return;
   }
   view.replaceChildren(h('div.page', h('p.mute', 'Loading…')));
@@ -323,6 +354,14 @@ $('#searchBtn').onclick = () => {
 };
 addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    if (isDoorOnly()) return;
+    const localSearch = view.querySelector('[data-local-search]');
+    if (localSearch) {
+      e.preventDefault();
+      localSearch.focus();
+      localSearch.select?.();
+      return;
+    }
     e.preventDefault();
     if (matchMedia('(max-width: 899px)').matches) top.classList.add('searching');
     q.focus();
@@ -340,7 +379,7 @@ const bar = $('#pubbar');
 let barT = 0;
 export function pubbar(st) {
   clearTimeout(barT);
-  if (!st || (!st.done && !st.n)) {
+  if (isDoorOnly() || !st || (!st.done && !st.n)) {
     bar.hidden = true;
     return;
   }
@@ -367,13 +406,27 @@ async function boot() {
   const initials = b.email.split('@')[0].split(/[._-]/).map((x) => x[0]).join('').slice(0, 2).toUpperCase();
   const roleName = { creator: 'Creator', admin: 'Admin', shop_manager: 'Shop manager', registration: 'Door scanner' };
   $('#me').replaceChildren(h('span.avatar', { 'aria-hidden': 'true' }, initials), h('div.me-t', h('b', b.email), h('span.mute.xs', b.roles.map((r) => roleName[r] || r).join(', '))), h('a.ico', { href: '/cdn-cgi/access/logout', 'aria-label': 'Sign out', title: 'Sign out' }, svg(ICON.out, 18)));
-  if (b.caps.shop && b.config?.settings?.show_orders_menu) api('/api/studio/orders?status=proof').then((r) => {
+  if (isDoorOnly()) {
+    const searchWrap = $('#search') || q?.closest('.search');
+    if (searchWrap) searchWrap.hidden = true;
+    const searchBtn = $('#searchBtn');
+    if (searchBtn) searchBtn.hidden = true;
+    if (bar) bar.hidden = true;
+    const brand = $('.brand');
+    if (brand) brand.setAttribute('href', '#/walkin');
+  }
+  if (hasStudio() && b.caps.shop && b.config?.settings?.show_orders_menu) api('/api/studio/orders?status=proof').then((r) => {
     S.counts = r.counts;
     drawNav(location.hash.replace(/^#\/?/, '').split(/[/?]/)[0]);
   }).catch(() => {});
   addEventListener('hashchange', route);
-  // The studio opens on Merch for anyone who can edit it.
-  if (!location.hash.replace(/^#\/?/, '') && b.caps.shop) history.replaceState(null, '', '#/drops');
+  const pd = pageData();
+  const curHash = location.hash.replace(/^#\/?/, '');
+  if (!curHash) {
+    if (pd.initialRoute) history.replaceState(null, '', '#/' + String(pd.initialRoute).replace(/^\/+/, ''));
+    else if (isDoorOnly()) history.replaceState(null, '', '#/walkin');
+    else if (b.caps.shop) history.replaceState(null, '', '#/drops');
+  }
   route();
 }
 addEventListener('unhandledrejection', (e) => e.preventDefault());
