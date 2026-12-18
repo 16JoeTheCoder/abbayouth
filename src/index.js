@@ -81,6 +81,7 @@ async function route(req, env, ctx) {
       if (!user) return json({ error: 'please sign in again', signin: true }, 401);
       if (!user.roles.length) return json({ error: 'your account has no access yet' }, 403);
       if (p === '/api/scan/me') return scan.me(req, env, user);
+      if (p === '/api/scan/guests' && m === 'GET') return scan.guests(req, env, user);
       if (p === '/api/scan/door' && m === 'POST') return scan.door(req, env, user);
       if (p === '/api/scan/collect/lookup' && m === 'POST') return scan.collectLookup(req, env, user);
       if (p === '/api/scan/collect/mark' && m === 'POST') return scan.collectMark(req, env, user);
@@ -101,6 +102,7 @@ async function route(req, env, ctx) {
   if (p === '/') return site.homePage(req, env);
   if (p === '/ditl') return site.ditlPage(req, env);
   if (p === '/register') return ev.registerPage(req, env);
+  if (p === '/quick-register') return ev.quickRegisterPage(req, env);
   // old addresses: the form lives at /register; the event page at /ditl
   if (p === '/ditl/register') return Response.redirect(new URL('/register' + url.search, req.url).href, 301);
   if (p === '/event' || p === '/home') return Response.redirect(new URL('/ditl', req.url).href, 301);
@@ -110,7 +112,8 @@ async function route(req, env, ctx) {
   if (p === '/robots.txt') return site.robots(env, req);
   if ((x = R.q.exec(p))) return site.qrRedirect(req, env, ctx, x[1].toLowerCase());
   if ((x = R.music.exec(p))) return site.serveMusic(req, env, x[1]);
-  if (p === '/lost') return ev.lostPage(req, env);
+  if (p === '/qr') return ev.qrPage(req, env);
+  if (p === '/lost') return Response.redirect(new URL('/qr' + url.search, req.url).href, 301);
   if ((x = R.pass.exec(p))) return ev.passPage(req, env, x[1]);
   if ((x = R.batchPage.exec(p))) return batch.portalPage(req, env, x[1]);
   if ((x = R.ticket.exec(p))) return shop.ticketPage(req, env, x[1]);
@@ -158,10 +161,19 @@ async function route(req, env, ctx) {
   }
   if (p === '/scan' || p === '/admin' || p.startsWith('/admin/')) {
     const user = await identify(req, env);
-    const app = p === '/scan' ? 'scan' : 'studio';
-    const ok = user && (app === 'scan' ? can(user, 'door') || can(user, 'collect') : can(user, 'studio'));
-    if (!ok) return page(env, req, '/_pages/no-access.html', { status: user ? 403 : 401, data: { email: user?.email || null } });
-    return page(env, req, `/_pages/${app}.html`, { data: { email: user.email, roles: user.roles } });
+    if (p === '/scan') {
+      if (!user || !(can(user, 'door') || can(user, 'collect'))) {
+        return page(env, req, '/_pages/no-access.html', { status: user ? 403 : 401, data: { email: user?.email || null } });
+      }
+      return page(env, req, '/_pages/scan.html', { data: { email: user.email, roles: user.roles }, manifest: '/scan.webmanifest', injectTheme: false });
+    }
+    if (user && !can(user, 'studio') && (can(user, 'door') || can(user, 'collect'))) {
+      return new Response(null, { status: 302, headers: { Location: new URL('/scan', req.url).href, 'Cache-Control': 'no-store' } });
+    }
+    if (!user || !can(user, 'studio')) {
+      return page(env, req, '/_pages/no-access.html', { status: user ? 403 : 401, data: { email: user?.email || null } });
+    }
+    return page(env, req, '/_pages/studio.html', { data: { email: user.email, roles: user.roles } });
   }
 
   // ---- static assets (css, js, fonts, vendor)

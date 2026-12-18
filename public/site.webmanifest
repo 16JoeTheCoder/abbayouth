@@ -3,7 +3,7 @@
   "short_name": "abbayouth",
   "description": "Youth church (gereja anak muda) in Pluit, North Jakarta. Sundays 10:00 AM.",
   "start_url": "/",
-  "display": "browser",
+  "display": "standalone",
   "background_color": "#0E0C0B",
   "theme_color": "#0E0C0B",
   "icons": [

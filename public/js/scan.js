@@ -1,93 +1,489 @@
-// XYZ Scanner App. Door: event passes, valid / not valid only. Collect: order tickets.
-// BarcodeDetector with a jsQR fallback, torch, manual entry, offline queue for door scans.
+// Door Scanner PWA & Standby Laptop Split Command Deck.
+// BarcodeDetector + jsQR fallback, guest search, two-tap / Quick 1-Tap check-in,
+// history + undo, persistent PWA state, battery/CPU guards, and hardened offline queue.
 import { $, h, api, beep, store, pageData } from './lib.js';
 
 const D = pageData();
+
+// Persistent storage keys
+const K_TAB = 'ditl.scan.tab';
+const K_FILTER = 'ditl.scan.filter';
+const K_ONETAP = 'ditl.scan.onetap';
+const K_CAM_WANTED = 'ditl.scan.cam_wanted';
+const K_CACHE = 'ditl.guests.cache';
+const K_HISTORY = 'ditl.scan.history';
+const K_QUEUE = 'ditl.scanq';
+
+const PASS_RE = /\/p\/[A-Za-z0-9-]{4,40}\.[A-Za-z0-9_-]{22}/;
+const CODE_RE = /^\d{5}$/;
+
+// Plain string localStorage helpers (compatible with raw '0'/'1' strings and JSON-encoded values)
+function prefGet(k, fallback) {
+  try {
+    const raw = localStorage.getItem(k);
+    if (raw == null || raw === '') return fallback;
+    if (raw.startsWith('"') && raw.endsWith('"')) {
+      try {
+        return JSON.parse(raw);
+      } catch {
+        return raw;
+      }
+    }
+    return raw;
+  } catch {
+    return fallback;
+  }
+}
+function prefSet(k, v) {
+  try {
+    localStorage.setItem(k, String(v));
+  } catch {}
+}
+
+// DOM refs
+const appEl = $('#scanApp');
 const video = $('#video');
-const cam = $('.cam');
-let mode = null;
-let modes = [];
+const cam = $('#cam');
+const manualIn = $('#manual');
+const guestSearch = $('#guestSearch');
+const searchClear = $('#searchClear');
+const searchBox = guestSearch.closest('.g-search-box');
+const oneTapBtn = $('#oneTapBtn');
+const guestListEl = $('#guestList');
+const historyListEl = $('#historyList');
+const refreshBtn = $('#refreshBtn');
+const torchBtn = $('#torch');
+const authBanner = $('#authBanner');
+const netEl = $('#net');
+const confirmSheet = $('#confirmSheet');
+const confirmTitle = $('#confirmTitle');
+const confirmSub = $('#confirmSub');
+const confirmCancel = $('#confirmCancel');
+const confirmOk = $('#confirmOk');
+const actionToast = $('#actionToast');
+const actionToastMsg = $('#actionToastMsg');
+const actionToastBtn = $('#actionToastBtn');
+
+// App state
+let me = { email: '', modes: ['door'] };
+let modes = ['door'];
+let mode = 'door'; // 'door' | 'collect'
+let activeTab = 'scan'; // 'scan' | 'guests' | 'history' | 'collect'
+let deskSub = 'guests'; // 'guests' | 'history'
+let activeFilter = 'not'; // 'not' | 'in' | 'mine' | 'all'
+let oneTap = false;
+let camWanted = false;
+
+let guests = [];
+let guestMap = new Map();
+let tally = { in: 0, total: 0 };
+let myToday = 0;
+let localHistory = [];
+let guestLimit = 80;
+
+// Camera & loop state
 let stream = null;
 let detector = null;
+let loopTimer = null;
+let loopRunning = false;
+let hideTimer = null;
 let busy = false;
 let lastText = '';
 let lastAt = 0;
-const QKEY = 'ditl.scanq';
+let validDismissTimer = null;
+let flushing = false;
+let confirmAction = null;
+let confirmReturnFocus = null;
+let toastTimer = null;
+let toastUndoFn = null;
 
-const show = (id) => {
-  for (const s of ['ready', 'valid', 'invalid', 'queued', 'order']) $('#' + s).hidden = s !== id;
-};
-const setTally = (t) => t && ($('#tally').textContent = `${t.in} / ${t.total}`);
+const isDesktop = () => window.innerWidth >= 900;
 
-async function init() {
-  try {
-    const me = await api('/api/scan/me');
-    modes = me.modes;
-    setTally(me.tally);
-  } catch (e) {
-    $('#title').textContent = 'sign in again';
-    $('#aim').textContent = e.message;
+// ---------- Time helpers ----------
+function toEpoch(v) {
+  if (v == null || v === '') return 0;
+  if (typeof v === 'number') return v;
+  const s = String(v).trim();
+  if (/^\d+$/.test(s)) return Number(s);
+  // SQLite UTC format "YYYY-MM-DD HH:MM:SS"
+  const norm = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(s) ? s.replace(' ', 'T') + 'Z' : s;
+  const t = Date.parse(norm);
+  return Number.isFinite(t) ? t : 0;
+}
+
+function fmtTime(v) {
+  const ms = toEpoch(v);
+  if (!ms) return '';
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+// ---------- Auth & Network banners ----------
+function showAuthExpired() {
+  authBanner.hidden = false;
+}
+
+function isQueueableError(e) {
+  return !!(e && (e.offline || (e.status >= 502 && e.status <= 504)));
+}
+
+function isQueueableDoorInput(input) {
+  if (!input || typeof input !== 'object') return false;
+  if (typeof input.id === 'string' && input.id.length > 0) return true;
+  if (input.code && CODE_RE.test(String(input.code))) return true;
+  if (input.text && PASS_RE.test(String(input.text))) return true;
+  return false;
+}
+
+function getQueue() {
+  const q = store.get(K_QUEUE, []);
+  return Array.isArray(q) ? q : [];
+}
+
+function isGuestQueued(g) {
+  if (!g) return false;
+  const q = getQueue();
+  return q.some((item) => (item.id && item.id === g.id) || (item.code && g.code && item.code === g.code));
+}
+
+function netBanner(syncing = false) {
+  const n = getQueue().length;
+  netEl.hidden = navigator.onLine && !n;
+  if (!navigator.onLine) {
+    netEl.textContent = n
+      ? `Offline · ${n} scan${n === 1 ? '' : 's'} queued, will sync automatically`
+      : 'Offline · Door scans will be queued on this device';
+  } else if (n) {
+    netEl.textContent = syncing
+      ? `Syncing ${n} saved scan${n === 1 ? '' : 's'}…`
+      : `${n} saved scan${n === 1 ? '' : 's'} waiting to sync`;
+  } else {
+    netEl.textContent = '';
+  }
+}
+
+// ---------- Action Toast (with optional Undo button) ----------
+function showToast(msg, { undoLabel, onUndo, ms = 3200 } = {}) {
+  clearTimeout(toastTimer);
+  actionToastMsg.textContent = msg;
+  if (onUndo) {
+    actionToastBtn.textContent = undoLabel || 'Undo';
+    actionToastBtn.hidden = false;
+    toastUndoFn = onUndo;
+  } else {
+    actionToastBtn.hidden = true;
+    toastUndoFn = null;
+  }
+  actionToast.hidden = false;
+  toastTimer = setTimeout(() => {
+    actionToast.hidden = true;
+    toastUndoFn = null;
+  }, ms);
+}
+
+actionToastBtn.addEventListener('click', () => {
+  const fn = toastUndoFn;
+  clearTimeout(toastTimer);
+  actionToast.hidden = true;
+  toastUndoFn = null;
+  if (fn) fn();
+});
+
+// ---------- Stats & Cache ----------
+function setTally(t) {
+  if (!t || typeof t.in !== 'number' || typeof t.total !== 'number') return;
+  tally = { in: t.in, total: t.total };
+  $('#tallyVal').textContent = `${tally.in} / ${tally.total}`;
+  $('#tabGuestsCount').textContent = String(tally.total);
+  $('#deskGuestsCount').textContent = String(tally.total);
+}
+
+function setMyToday(n) {
+  if (typeof n !== 'number' || !Number.isFinite(n)) return;
+  myToday = Math.max(0, n);
+  $('#myTodayVal').textContent = String(myToday);
+}
+
+function saveGuestsCache() {
+  store.set(K_CACHE, {
+    guests,
+    tally,
+    my_today: myToday,
+    cached_at: Date.now(),
+  });
+}
+
+function rebuildGuestMap() {
+  guestMap = new Map();
+  for (const g of guests) {
+    if (g && g.id) guestMap.set(g.id, g);
+  }
+}
+
+function applyQueueOverlay() {
+  const q = getQueue();
+  if (!q.length) return;
+  for (const item of q) {
+    let g = item.id ? guestMap.get(item.id) : null;
+    if (!g && item.code) g = guests.find((x) => x.code === item.code);
+    if (g && !g.checked_in_at) {
+      g.checked_in_at = new Date(item.at || Date.now()).toISOString();
+      g.checked_in_by = me.email || 'you';
+      g._queued = true;
+    }
+  }
+}
+
+function saveHistory() {
+  localHistory = localHistory.slice(0, 100);
+  store.set(K_HISTORY, localHistory);
+}
+
+function recordLocalCheckIn({ id, name, code, checked_in_at, checked_in_by, method, queued = false }) {
+  if (!id) return;
+  localHistory = localHistory.filter((x) => x.id !== id);
+  localHistory.unshift({
+    id,
+    name: name || 'Guest',
+    code: code || '',
+    checked_in_at: checked_in_at || new Date().toISOString(),
+    checked_in_by: checked_in_by || me.email || 'you',
+    method: method || 'QR',
+    queued: !!queued,
+  });
+  saveHistory();
+}
+
+function removeLocalHistory(id) {
+  if (!id) return;
+  localHistory = localHistory.filter((x) => x.id !== id);
+  saveHistory();
+}
+
+// ---------- Sheet visibility ----------
+function showSheet(id) {
+  clearTimeout(validDismissTimer);
+  validDismissTimer = null;
+  for (const s of ['valid', 'invalid', 'queued', 'order']) {
+    $('#' + s).hidden = s !== id;
+  }
+}
+
+function isResultSheetOpen() {
+  return !$('#valid').hidden || !$('#invalid').hidden || !$('#queued').hidden || !$('#order').hidden;
+}
+
+function dismissResultSheet() {
+  showSheet('ready');
+  lastText = '';
+}
+
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-next]')) {
+    dismissResultSheet();
     return;
   }
-  if (!D.roles?.some((r) => ['creator', 'admin', 'shop_manager'].includes(r))) $('#toStudio').hidden = true;
-  if (modes.length > 1) {
-    const m = $('#modes');
-    m.hidden = false;
-    for (const k of modes) m.append(h('button', { type: 'button', 'data-m': k, 'aria-pressed': 'false', onclick: () => setMode(k) }, k === 'door' ? 'door' : 'collect'));
+  // Instant tap-to-dismiss on valid green sheet
+  if (e.target.closest('#valid') && !$('#valid').hidden) {
+    dismissResultSheet();
   }
-  setMode(store.get('ditl.scanmode') && modes.includes(store.get('ditl.scanmode')) ? store.get('ditl.scanmode') : modes[0]);
-  flush();
+});
+
+// ---------- Layout, Tabs & Mode ----------
+function isScanVisible() {
+  if (document.hidden) return false;
+  if (isDesktop()) return true;
+  return activeTab === 'scan' || activeTab === 'collect';
 }
 
-function setMode(k) {
-  mode = k;
-  store.set('ditl.scanmode', k);
-  for (const b of document.querySelectorAll('#modes button')) b.setAttribute('aria-pressed', String(b.dataset.m === k));
-  const door = k === 'door';
-  $('#title').textContent = door ? 'door scanner' : 'collect orders';
-  $('#tallyBox').hidden = !door;
-  $('#aim').textContent = door ? 'point at the guest’s qr' : 'point at the order ticket';
-  $('#manualLabel').textContent = door ? 'camera not working? type the code' : 'no ticket? type the order id';
-  const mi = $('#manual');
-  mi.value = '';
-  mi.placeholder = door ? '5-digit code' : 'XYZ-…';
-  mi.inputMode = door ? 'numeric' : 'text';
-  mi.maxLength = door ? 5 : 9;
-  mi.style.textTransform = door ? 'none' : 'uppercase';
-  show('ready');
+function syncModeUI() {
+  const doorMode = mode === 'door';
+  $('#title').textContent = doorMode ? 'Door Scanner' : 'Collect Orders';
+  $('#statsWrap').hidden = !doorMode;
+  $('#aim').textContent = doorMode ? 'Point at the guest’s QR pass' : 'Point at the order ticket';
+  $('#manualLabel').textContent = doorMode ? 'Camera not working? Type the 5-digit code' : 'No ticket? Type the order ID';
+  manualIn.value = '';
+  manualIn.placeholder = doorMode ? '5-digit code' : 'XYZ-…';
+  manualIn.inputMode = doorMode ? 'numeric' : 'text';
+  manualIn.maxLength = doorMode ? 5 : 9;
+  manualIn.style.textTransform = doorMode ? 'none' : 'uppercase';
+  for (const b of document.querySelectorAll('#deskModes button')) {
+    b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
+  }
+  dismissResultSheet();
 }
 
-// ---- camera
-$('#start').addEventListener('click', startCam);
-async function startCam() {
+function setMode(nextMode) {
+  if (!modes.includes(nextMode)) nextMode = modes[0] || 'door';
+  mode = nextMode;
+  syncModeUI();
+}
+
+function setDeskSub(sub) {
+  deskSub = sub === 'history' ? 'history' : 'guests';
+  $('#viewGuests').hidden = deskSub !== 'guests';
+  $('#viewHistory').hidden = deskSub !== 'history';
+  for (const b of document.querySelectorAll('#deskSubtabs button')) {
+    b.setAttribute('aria-selected', String(b.dataset.sub === deskSub));
+  }
+  if (deskSub === 'history') renderHistory();
+  else renderGuests();
+}
+
+function setTab(tab, { persist = true } = {}) {
+  const allowed = ['scan', 'guests', 'history', ...(modes.includes('collect') ? ['collect'] : [])];
+  if (!allowed.includes(tab)) tab = 'scan';
+  activeTab = tab;
+  if (persist) prefSet(K_TAB, tab);
+
+  appEl.dataset.tab = tab;
+  for (const b of document.querySelectorAll('#phoneTabs .sc-tab')) {
+    if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  }
+
+  if (tab === 'collect') {
+    setMode('collect');
+  } else if (tab === 'scan') {
+    if (mode !== 'door' && modes.includes('door')) setMode('door');
+  } else if (tab === 'guests') {
+    setDeskSub('guests');
+  } else if (tab === 'history') {
+    setDeskSub('history');
+  }
+
+  // Battery & CPU guard: turn off torch & pause decode when leaving Scan/Collect on phone
+  if (!isScanVisible()) {
+    turnOffTorch();
+    pauseLoop();
+  } else {
+    if (stream) resumeLoop();
+    else if (camWanted) startCam({ auto: true });
+  }
+}
+
+for (const b of document.querySelectorAll('#phoneTabs .sc-tab')) {
+  b.addEventListener('click', () => setTab(b.dataset.tab));
+}
+for (const b of document.querySelectorAll('#deskModes button')) {
+  b.addEventListener('click', () => {
+    const m = b.dataset.mode;
+    setMode(m);
+    if (m === 'collect') prefSet(K_TAB, 'collect');
+    else prefSet(K_TAB, deskSub === 'history' ? 'history' : 'scan');
+  });
+}
+for (const b of document.querySelectorAll('#deskSubtabs button')) {
+  b.addEventListener('click', () => {
+    const sub = b.dataset.sub;
+    setDeskSub(sub);
+    prefSet(K_TAB, sub);
+  });
+}
+
+// ---------- Camera, Torch & Battery Guard ----------
+$('#start').addEventListener('click', () => {
+  camWanted = true;
+  prefSet(K_CAM_WANTED, '1');
+  startCam({ auto: false });
+});
+
+async function turnOffTorch() {
+  if (!stream) return;
+  const track = stream.getVideoTracks()[0];
+  if (!track) return;
+  if (torchBtn.getAttribute('aria-pressed') === 'true') {
+    await track.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {});
+    torchBtn.setAttribute('aria-pressed', 'false');
+  }
+}
+
+function pauseLoop() {
+  loopRunning = false;
+  if (loopTimer) {
+    clearTimeout(loopTimer);
+    loopTimer = null;
+  }
+}
+
+function resumeLoop() {
+  if (!stream || loopRunning || !isScanVisible()) return;
+  loopRunning = true;
+  loop();
+}
+
+function stopCamTracks() {
+  pauseLoop();
+  turnOffTorch();
+  if (stream) {
+    for (const tr of stream.getTracks()) {
+      try {
+        tr.stop();
+      } catch {}
+    }
+    stream = null;
+  }
+  video.srcObject = null;
+  cam.classList.remove('on');
+  $('#start').hidden = false;
+  torchBtn.hidden = true;
+  torchBtn.setAttribute('aria-pressed', 'false');
+}
+
+async function startCam({ auto = false } = {}) {
+  if (stream) {
+    resumeLoop();
+    return;
+  }
+  if (!navigator.mediaDevices?.getUserMedia) {
+    if (!auto) $('#aim').textContent = 'Camera unavailable in this browser. Type the 5-digit code below.';
+    return;
+  }
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false });
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'environment', width: { ideal: 1280 } },
+      audio: false,
+    });
   } catch {
-    $('#aim').textContent = 'camera blocked. allow it in the browser settings, or type the code below';
+    if (!auto) {
+      $('#aim').textContent = 'Camera blocked. Allow access in browser settings, or type the code below.';
+    }
+    $('#start').hidden = false;
     return;
   }
   video.srcObject = stream;
-  await video.play();
+  try {
+    await video.play();
+  } catch {
+    if (auto) {
+      stopCamTracks();
+      return;
+    }
+  }
   cam.classList.add('on');
   $('#start').hidden = true;
+  $('#aim').textContent = mode === 'door' ? 'Point at the guest’s QR pass' : 'Point at the order ticket';
+
   const track = stream.getVideoTracks()[0];
-  const caps = track.getCapabilities?.() || {};
+  const caps = track?.getCapabilities?.() || {};
   if (caps.torch) {
-    const t = $('#torch');
-    t.hidden = false;
-    t.onclick = async () => {
-      const on = t.getAttribute('aria-pressed') !== 'true';
+    torchBtn.hidden = false;
+    torchBtn.onclick = async () => {
+      const on = torchBtn.getAttribute('aria-pressed') !== 'true';
       await track.applyConstraints({ advanced: [{ torch: on }] }).catch(() => {});
-      t.setAttribute('aria-pressed', String(on));
+      torchBtn.setAttribute('aria-pressed', String(on));
     };
+  } else {
+    torchBtn.hidden = true;
   }
-  if ('BarcodeDetector' in window) {
+
+  if ('BarcodeDetector' in window && !detector) {
     try {
       detector = new window.BarcodeDetector({ formats: ['qr_code'] });
     } catch {}
   }
   if (!detector) await loadJsQR();
-  loop();
+  if (isScanVisible()) resumeLoop();
 }
 
 function loadJsQR() {
@@ -104,13 +500,15 @@ function loadJsQR() {
 const canvas = document.createElement('canvas');
 const ctx = canvas.getContext('2d', { willReadFrequently: true });
 async function decode() {
+  if (!video.videoWidth || video.readyState < 2) return null;
   if (detector) {
     const codes = await detector.detect(video).catch(() => []);
     return codes[0]?.rawValue || null;
   }
-  if (!window.jsQR || !video.videoWidth) return null;
+  if (!window.jsQR) return null;
   const w = 480;
   const hgt = Math.round((video.videoHeight / video.videoWidth) * w);
+  if (!hgt) return null;
   canvas.width = w;
   canvas.height = hgt;
   ctx.drawImage(video, 0, 0, w, hgt);
@@ -119,144 +517,1070 @@ async function decode() {
 }
 
 async function loop() {
-  if (!stream) return;
-  if (!busy && $('#ready').hidden === false) {
+  if (!loopRunning || !stream || !isScanVisible()) {
+    loopRunning = false;
+    return;
+  }
+  if (!busy && !isResultSheetOpen() && confirmSheet.hidden) {
     const text = await decode();
     if (text && !(text === lastText && Date.now() - lastAt < 4000)) {
       lastText = text;
       lastAt = Date.now();
-      await handle({ text });
+      await handleScan({ text });
     }
   }
-  setTimeout(() => requestAnimationFrame(loop), detector ? 120 : 220);
+  if (!loopRunning || !stream || !isScanVisible()) {
+    loopRunning = false;
+    return;
+  }
+  loopTimer = setTimeout(() => {
+    if (loopRunning && stream && isScanVisible()) requestAnimationFrame(loop);
+    else loopRunning = false;
+  }, detector ? 120 : 220);
 }
 
-// ---- results
-document.addEventListener('click', (e) => {
-  if (e.target.closest('[data-next]')) {
-    show('ready');
-    lastText = '';
+// Visibility & resize guards
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    pauseLoop();
+    turnOffTorch();
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => {
+      if (document.hidden) stopCamTracks();
+    }, 20000);
+  } else {
+    clearTimeout(hideTimer);
+    hideTimer = null;
+    if (isScanVisible()) {
+      if (stream) resumeLoop();
+      else if (camWanted) startCam({ auto: true });
+    }
+    if (navigator.onLine) {
+      flush();
+      refreshGuests({ silent: true });
+    }
   }
 });
-$('#manualForm').addEventListener('submit', (e) => {
-  e.preventDefault();
-  const v = $('#manual').value.trim();
-  if (mode === 'door') {
-    if (!/^\d{5}$/.test(v)) {
-      $('#manualLabel').textContent = 'the code is 5 digits, try again';
-      $('#manual').select();
-      return beep(false);
-    }
-    $('#manualLabel').textContent = 'camera not working? type the code';
-    handle({ code: v });
-  } else if (v.length >= 5) handle({ order_id: v });
-  $('#manual').value = '';
+
+window.addEventListener('resize', () => {
+  if (isScanVisible()) {
+    if (stream) resumeLoop();
+    else if (camWanted && !document.hidden) startCam({ auto: true });
+  } else {
+    pauseLoop();
+    turnOffTorch();
+  }
 });
 
-async function handle(input) {
+// Keyboard-aware camera collapse on phone
+let manualFocused = false;
+const vv = window.visualViewport;
+function syncKeyboardLayout() {
+  if (vv) {
+    document.documentElement.style.setProperty('--vvh', vv.height + 'px');
+  }
+  const kbSmall = vv ? vv.height < window.innerHeight * 0.78 : false;
+  const open = !isDesktop() && (manualFocused || (kbSmall && document.activeElement === manualIn));
+  appEl.classList.toggle('kb-open', open);
+}
+manualIn.addEventListener('focus', () => {
+  manualFocused = true;
+  syncKeyboardLayout();
+});
+manualIn.addEventListener('blur', () => {
+  manualFocused = false;
+  syncKeyboardLayout();
+});
+if (vv) {
+  vv.addEventListener('resize', syncKeyboardLayout);
+}
+syncKeyboardLayout();
+
+// ---------- Manual Code Submit ----------
+$('#manualForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const v = manualIn.value.trim();
+  if (mode === 'door') {
+    if (!CODE_RE.test(v)) {
+      $('#manualLabel').textContent = 'Code must be 5 digits — try again';
+      manualIn.select();
+      return beep(false);
+    }
+    $('#manualLabel').textContent = 'Camera not working? Type the 5-digit code';
+    manualIn.value = '';
+    manualIn.blur();
+    handleScan({ code: v });
+  } else if (v.length >= 5) {
+    manualIn.value = '';
+    manualIn.blur();
+    handleScan({ order_id: v });
+  }
+});
+
+async function handleScan(input) {
   busy = true;
   try {
-    if (mode === 'door') await door(input);
+    if (mode === 'door') await door(input, { showResultSheet: true });
     else await collect(input);
   } finally {
     busy = false;
   }
 }
 
-async function door(input) {
+// ---------- Door Check-In & Undo ----------
+function updateLocalGuestFromServer(r, methodLabel) {
+  if (!r || !r.id) return;
+  let g = guestMap.get(r.id);
+  if (!g) {
+    g = {
+      id: r.id,
+      name: r.name || 'Guest',
+      code: r.code || '',
+      checked_in_at: r.checked_in_at || new Date().toISOString(),
+      checked_in_by: r.checked_in_by || me.email || 'you',
+    };
+    guests.unshift(g);
+    guestMap.set(g.id, g);
+  } else {
+    g.name = r.name || g.name;
+    g.code = r.code || g.code;
+    g.checked_in_at = r.checked_in_at || g.checked_in_at || new Date().toISOString();
+    g.checked_in_by = r.checked_in_by || g.checked_in_by || me.email || 'you';
+    delete g._queued;
+  }
+  recordLocalCheckIn({
+    id: g.id,
+    name: g.name,
+    code: g.code,
+    checked_in_at: g.checked_in_at,
+    checked_in_by: g.checked_in_by,
+    method: methodLabel,
+    queued: false,
+  });
+  saveGuestsCache();
+  renderGuests();
+  renderHistory();
+}
+
+async function door(input, { showResultSheet = true, guest = null } = {}) {
+  const methodLabel = input.method === 'card' ? 'Card' : input.code ? 'Code' : 'QR';
   try {
     const r = await api('/api/scan/door', { method: 'POST', body: input });
-    setTally(r.tally);
-    $('#first').textContent = r.first_scanned ? `first scanned ${r.first_scanned}` : '';
-    $('#invalid .big').textContent = 'This code isn’t on the list.';
-    $('#invalid .small').textContent = 'Send them to the registration team so we can fix it.';
-    show(r.valid ? 'valid' : 'invalid');
-    beep(r.valid);
-  } catch (e) {
-    if (e.offline) {
-      // Only queue things that look like a real pass link or code; the server verifies later.
-      const ok = input.code ? /^\d{5}$/.test(input.code) : /\/p\/[A-Za-z0-9-]{4,40}\.[A-Za-z0-9_-]{22}/.test(input.text || '');
-      if (!ok) {
-        show('invalid');
-        return beep(false);
-      }
-      const q = store.get(QKEY, []);
-      q.push({ ...input, at: Date.now() });
-      store.set(QKEY, q.slice(-500));
-      netBanner();
-      show('queued');
+    if (r.tally) setTally(r.tally);
+    if (typeof r.my_today === 'number') setMyToday(r.my_today);
+
+    if (r.valid) {
+      updateLocalGuestFromServer(r, methodLabel);
       beep(true);
+      if (showResultSheet) {
+        const isDup = Boolean(r.first_scanned);
+        const validEl = $('#valid');
+        validEl.classList.toggle('is-dup', isDup);
+        $('#validBadge').textContent = isDup ? 'Already Checked In' : 'Checked In';
+        $('#validName').textContent = r.name || guest?.name || 'Registered Guest';
+        $('#validCode').textContent = r.code ? `Code ${r.code}` : '';
+        const firstEl = $('#first');
+        if (isDup) {
+          firstEl.textContent = `First scanned ${r.first_scanned}`;
+          firstEl.hidden = false;
+        } else {
+          firstEl.textContent = '';
+          firstEl.hidden = true;
+        }
+        showSheet('valid');
+        // Auto-dismiss valid scans after 1.8s, pausing if duplicate warning is present
+        if (!isDup) {
+          validDismissTimer = setTimeout(() => {
+            if (!$('#valid').hidden) dismissResultSheet();
+          }, 1800);
+        }
+      }
+      return { ok: true, valid: true, r };
     } else {
-      $('#aim').textContent = e.message;
       beep(false);
+      if (showResultSheet) {
+        $('#invalidBadge').textContent = 'Not Valid';
+        $('#invalidTitle').textContent = 'This code isn’t on the list.';
+        $('#invalidSub').textContent = 'Send them to the registration team so we can fix it.';
+        showSheet('invalid');
+      } else {
+        showToast('Guest code not valid');
+      }
+      return { ok: true, valid: false, r };
+    }
+  } catch (e) {
+    if (e.status === 401 || e.signin) {
+      showAuthExpired();
+      beep(false);
+      return { ok: false, auth: true };
+    }
+    if (isQueueableError(e)) {
+      if (!isQueueableDoorInput(input)) {
+        if (showResultSheet) {
+          $('#invalidBadge').textContent = 'Not Valid';
+          $('#invalidTitle').textContent = 'Unrecognized QR or code.';
+          $('#invalidSub').textContent = 'Check the pass and try again.';
+          showSheet('invalid');
+        }
+        beep(false);
+        return { ok: false, invalid: true };
+      }
+      const q = getQueue();
+      const at = Date.now();
+      const entry = { ...input, at };
+      q.push(entry);
+      store.set(K_QUEUE, q.slice(-500));
+      netBanner();
+
+      // Update local guest & history if we know the guest
+      const known = guest || (input.id ? guestMap.get(input.id) : input.code ? guests.find((x) => x.code === input.code) : null);
+      if (known) {
+        if (!known.checked_in_at) {
+          known.checked_in_at = new Date(at).toISOString();
+          known.checked_in_by = me.email || 'you';
+          known._queued = true;
+          setTally({ in: tally.in + 1, total: tally.total });
+          setMyToday(myToday + 1);
+        }
+        recordLocalCheckIn({
+          id: known.id,
+          name: known.name,
+          code: known.code,
+          checked_in_at: known.checked_in_at,
+          checked_in_by: known.checked_in_by,
+          method: methodLabel,
+          queued: true,
+        });
+        saveGuestsCache();
+        renderGuests();
+        renderHistory();
+      }
+
+      beep(true);
+      if (showResultSheet) {
+        $('#queuedTitle').textContent = known ? `${known.name} · Code ${known.code}` : input.code ? `Code ${input.code}` : 'Pass saved offline';
+        $('#queuedSub').textContent = 'No connection. Saved on this device and will check in automatically when back online.';
+        showSheet('queued');
+      }
+      return { ok: true, queued: true };
+    }
+
+    beep(false);
+    if (showResultSheet) $('#aim').textContent = e.message || 'Check-in failed';
+    else showToast(e.message || 'Check-in failed');
+    return { ok: false, error: e };
+  }
+}
+
+async function checkInGuestCard(guest, { optimisticToast = false } = {}) {
+  if (!guest || !guest.id) return;
+  const wasCheckedIn = Boolean(guest.checked_in_at);
+  const prevState = { checked_in_at: guest.checked_in_at, checked_in_by: guest.checked_in_by, _queued: guest._queued };
+  const prevTally = { ...tally };
+  const prevMine = myToday;
+
+  // Optimistic update for snappy feel
+  const nowIso = new Date().toISOString();
+  if (!wasCheckedIn) {
+    guest.checked_in_at = nowIso;
+    guest.checked_in_by = me.email || 'you';
+    setTally({ in: tally.in + 1, total: tally.total });
+    setMyToday(myToday + 1);
+    recordLocalCheckIn({
+      id: guest.id,
+      name: guest.name,
+      code: guest.code,
+      checked_in_at: nowIso,
+      checked_in_by: guest.checked_in_by,
+      method: 'Card',
+      queued: !navigator.onLine,
+    });
+    saveGuestsCache();
+    renderGuests();
+    renderHistory();
+  }
+
+  if (optimisticToast) {
+    beep(true);
+    showToast(`Checked in ${guest.name}`, {
+      undoLabel: 'Undo',
+      ms: 5000,
+      onUndo: () => undoCheckIn(guest),
+    });
+  }
+
+  const res = await door({ id: guest.id, method: 'card' }, { showResultSheet: false, guest });
+  if (res.ok && res.valid) {
+    if (!optimisticToast) showToast(`Checked in ${guest.name}`);
+  } else if (res.queued) {
+    guest._queued = true;
+    saveGuestsCache();
+    renderGuests();
+    renderHistory();
+    if (!optimisticToast) showToast(`Queued offline: ${guest.name}`);
+  } else {
+    // Rollback optimistic change on hard failure
+    if (!wasCheckedIn) {
+      guest.checked_in_at = prevState.checked_in_at;
+      guest.checked_in_by = prevState.checked_in_by;
+      guest._queued = prevState._queued;
+      setTally(prevTally);
+      setMyToday(prevMine);
+      removeLocalHistory(guest.id);
+      saveGuestsCache();
+      renderGuests();
+      renderHistory();
     }
   }
 }
 
+async function undoCheckIn(guest) {
+  if (!guest || !guest.id) return;
+  const g = guestMap.get(guest.id) || guest;
+  const wasMine = Boolean(me.email && g.checked_in_by === me.email) || g.checked_in_by === 'you';
+
+  // If pending in offline queue, splice it directly without hitting network
+  const q = getQueue();
+  const idx = q.findIndex((item) => item.id === g.id || (g.code && item.code === g.code));
+  if (idx !== -1 && (g._queued || !navigator.onLine)) {
+    q.splice(idx, 1);
+    store.set(K_QUEUE, q);
+    g.checked_in_at = null;
+    g.checked_in_by = null;
+    delete g._queued;
+    setTally({ in: Math.max(0, tally.in - 1), total: tally.total });
+    if (wasMine) setMyToday(Math.max(0, myToday - 1));
+    removeLocalHistory(g.id);
+    saveGuestsCache();
+    netBanner();
+    renderGuests();
+    renderHistory();
+    showToast(`Removed ${g.name} from offline queue`);
+    return;
+  }
+
+  // Optimistic undo (adjust my_today ONLY when guest.checked_in_by === me.email)
+  const prevAt = g.checked_in_at;
+  const prevBy = g.checked_in_by;
+  const prevTally = { ...tally };
+  const prevMine = myToday;
+
+  g.checked_in_at = null;
+  g.checked_in_by = null;
+  delete g._queued;
+  if (prevAt) setTally({ in: Math.max(0, tally.in - 1), total: tally.total });
+  if (wasMine) setMyToday(Math.max(0, myToday - 1));
+  removeLocalHistory(g.id);
+  saveGuestsCache();
+  renderGuests();
+  renderHistory();
+
+  try {
+    const r = await api('/api/scan/door', { method: 'POST', body: { id: g.id, undo: true } });
+    if (r.tally) setTally(r.tally);
+    if (typeof r.my_today === 'number') setMyToday(r.my_today);
+    saveGuestsCache();
+    renderGuests();
+    renderHistory();
+    showToast(`Undid check-in for ${g.name}`);
+  } catch (e) {
+    // Rollback on error
+    g.checked_in_at = prevAt;
+    g.checked_in_by = prevBy;
+    setTally(prevTally);
+    setMyToday(prevMine);
+    if (prevAt) {
+      recordLocalCheckIn({
+        id: g.id,
+        name: g.name,
+        code: g.code,
+        checked_in_at: prevAt,
+        checked_in_by: prevBy,
+        method: 'Card',
+      });
+    }
+    saveGuestsCache();
+    renderGuests();
+    renderHistory();
+    if (e.status === 401 || e.signin) showAuthExpired();
+    showToast(e.message || 'Could not undo check-in');
+  }
+}
+
+// ---------- Hardened Offline Queue Flush ----------
 async function flush() {
-  const q = store.get(QKEY, []);
+  if (flushing) return;
+  const q = getQueue();
   if (!q.length || !navigator.onLine) return netBanner();
-  const left = [];
-  for (const item of q) {
-    try {
-      const r = await api('/api/scan/door', { method: 'POST', body: item });
-      setTally(r.tally);
-    } catch (e) {
-      if (e.offline) left.push(item);
+  flushing = true;
+  netBanner(true);
+
+  const batchLen = q.length;
+  let drained = 0;
+  const remaining = [];
+
+  try {
+    for (let i = 0; i < q.length; i++) {
+      const item = q[i];
+      try {
+        const r = await api('/api/scan/door', { method: 'POST', body: item });
+        drained++;
+        if (r.tally) setTally(r.tally);
+        if (typeof r.my_today === 'number') setMyToday(r.my_today);
+        if (r.valid && r.id) {
+          updateLocalGuestFromServer(r, item.method === 'card' ? 'Card' : item.code ? 'Code' : 'QR');
+        }
+      } catch (e) {
+        if (e.status === 401 || e.signin) {
+          showAuthExpired();
+          remaining.push(...q.slice(i));
+          break;
+        }
+        if (e.offline || e.status === 429 || e.status >= 500) {
+          remaining.push(...q.slice(i));
+          break;
+        }
+        // Non-retryable 4xx (except 401/429): drop bad item and keep flushing
+      }
+    }
+
+    // Preserve any scans queued while flush() was awaiting
+    const latest = getQueue();
+    const appended = latest.length > batchLen ? latest.slice(batchLen) : [];
+    const nextQ = [...remaining, ...appended];
+    store.set(K_QUEUE, nextQ);
+
+    if (drained > 0 && nextQ.length === 0) {
+      await refreshGuests({ silent: true });
+    }
+  } finally {
+    flushing = false;
+    netBanner();
+  }
+}
+
+window.addEventListener('online', () => {
+  netBanner();
+  flush();
+  refreshGuests({ silent: true });
+});
+window.addEventListener('offline', () => netBanner());
+
+// ---------- Confirm Sheet (Two-Tap Check-In & Undo) ----------
+function openConfirm({ title, sub, okLabel, danger = false, onConfirm, returnFocus = null }) {
+  confirmTitle.textContent = title;
+  confirmSub.textContent = sub;
+  confirmOk.textContent = okLabel;
+  confirmOk.classList.toggle('is-danger', danger);
+  confirmAction = onConfirm;
+  confirmReturnFocus = returnFocus;
+  confirmSheet.hidden = false;
+  requestAnimationFrame(() => confirmOk.focus());
+}
+
+function closeConfirm({ restoreFocus = true } = {}) {
+  confirmSheet.hidden = true;
+  confirmAction = null;
+  const rf = confirmReturnFocus;
+  confirmReturnFocus = null;
+  if (restoreFocus && rf && typeof rf.focus === 'function') rf.focus();
+}
+
+confirmCancel.addEventListener('click', () => closeConfirm());
+confirmSheet.addEventListener('click', (e) => {
+  if (e.target === confirmSheet) closeConfirm();
+});
+confirmOk.addEventListener('click', () => {
+  const fn = confirmAction;
+  closeConfirm({ restoreFocus: false });
+  if (fn) fn();
+});
+
+function promptGuestCheckIn(guest, { fromSearch = false } = {}) {
+  openConfirm({
+    title: `Check in ${guest.name}?`,
+    sub: `Code ${guest.code || '—'}`,
+    okLabel: 'Confirm Check-In',
+    danger: false,
+    returnFocus: fromSearch ? guestSearch : null,
+    onConfirm: async () => {
+      await checkInGuestCard(guest, { optimisticToast: false });
+      if (fromSearch) {
+        guestSearch.value = '';
+        updateSearchClear();
+        renderGuests();
+        guestSearch.focus();
+      }
+    },
+  });
+}
+
+function promptGuestUndo(guest) {
+  const timeStr = fmtTime(guest.checked_in_at);
+  const byOther = guest.checked_in_by && me.email && guest.checked_in_by !== me.email && guest.checked_in_by !== 'you';
+  const parts = [`Code ${guest.code || '—'}`];
+  if (timeStr) parts.push(`Checked in ${timeStr}`);
+  if (byOther) parts.push(`by ${guest.checked_in_by}`);
+  openConfirm({
+    title: `Undo check-in for ${guest.name}?`,
+    sub: parts.join(' · '),
+    okLabel: 'Undo Check-In',
+    danger: true,
+    onConfirm: () => undoCheckIn(guest),
+  });
+}
+
+// ---------- Guests View Rendering & Filtering ----------
+function setFilter(f, { persist = true } = {}) {
+  if (!['not', 'in', 'mine', 'all'].includes(f)) f = 'not';
+  activeFilter = f;
+  guestLimit = 80;
+  if (persist) prefSet(K_FILTER, f);
+  for (const b of document.querySelectorAll('#guestFilters .f-pill')) {
+    b.setAttribute('aria-pressed', String(b.dataset.filter === f));
+  }
+  renderGuests();
+}
+
+for (const b of document.querySelectorAll('#guestFilters .f-pill')) {
+  b.addEventListener('click', () => setFilter(b.dataset.filter));
+}
+
+function setOneTap(on, { persist = true } = {}) {
+  oneTap = Boolean(on);
+  oneTapBtn.setAttribute('aria-checked', String(oneTap));
+  if (persist) prefSet(K_ONETAP, oneTap ? '1' : '0');
+}
+
+oneTapBtn.addEventListener('click', () => {
+  setOneTap(!oneTap);
+  showToast(oneTap ? 'Quick 1-Tap ON (instant check-in + Undo)' : 'Quick 1-Tap OFF (confirm before check-in)', { ms: 2400 });
+});
+
+function updateSearchClear() {
+  const hasVal = guestSearch.value.length > 0;
+  searchClear.hidden = !hasVal;
+  searchBox.classList.toggle('has-val', hasVal);
+}
+
+guestSearch.addEventListener('input', () => {
+  guestLimit = 80;
+  updateSearchClear();
+  renderGuests();
+});
+
+// USB barcode scanner / pasted /p/ URL in search box
+guestSearch.addEventListener('paste', (e) => {
+  const pasted = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+  if (PASS_RE.test(pasted)) {
+    e.preventDefault();
+    guestSearch.value = '';
+    updateSearchClear();
+    if (mode !== 'door' && modes.includes('door')) setMode('door');
+    door({ text: pasted.trim() }, { showResultSheet: true });
+  }
+});
+
+guestSearch.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    const raw = guestSearch.value.trim();
+    if (PASS_RE.test(raw)) {
+      guestSearch.value = '';
+      updateSearchClear();
+      if (mode !== 'door' && modes.includes('door')) setMode('door');
+      door({ text: raw }, { showResultSheet: true });
+      return;
+    }
+    const matches = getFilteredGuests();
+    const firstUnchecked = matches.find((g) => !g.checked_in_at && !isGuestQueued(g));
+    if (firstUnchecked) {
+      promptGuestCheckIn(firstUnchecked, { fromSearch: true });
+    } else if (matches.length === 1) {
+      showToast(`${matches[0].name} is already checked in`);
     }
   }
-  store.set(QKEY, left);
-  netBanner();
-}
-function netBanner() {
-  const n = store.get(QKEY, []).length;
-  const el = $('#net');
-  el.hidden = navigator.onLine && !n;
-  el.textContent = !navigator.onLine ? `offline · ${n} scan${n === 1 ? '' : 's'} saved, will sync` : n ? `syncing ${n} saved scan${n === 1 ? '' : 's'}…` : '';
-}
-addEventListener('online', flush);
-addEventListener('offline', netBanner);
-setInterval(flush, 30000);
+});
 
+searchClear.addEventListener('click', () => {
+  guestSearch.value = '';
+  guestLimit = 80;
+  updateSearchClear();
+  renderGuests();
+  guestSearch.focus();
+});
+
+function matchesSearch(g, q) {
+  if (!q) return true;
+  const name = (g.name || '').toLowerCase();
+  const code = (g.code || '').toLowerCase();
+  return name.includes(q) || code.includes(q);
+}
+
+function getFilteredGuests() {
+  const q = guestSearch.value.trim().toLowerCase();
+  const out = [];
+  for (const g of guests) {
+    if (!matchesSearch(g, q)) continue;
+    const isIn = Boolean(g.checked_in_at);
+    const isMine = isIn && ((me.email && g.checked_in_by === me.email) || g.checked_in_by === 'you');
+    if (activeFilter === 'not' && isIn) continue;
+    if (activeFilter === 'in' && !isIn) continue;
+    if (activeFilter === 'mine' && !isMine) continue;
+    out.push(g);
+  }
+  return out;
+}
+
+function updateFilterCounts() {
+  const q = guestSearch.value.trim().toLowerCase();
+  let cNot = 0;
+  let cIn = 0;
+  let cMine = 0;
+  let cAll = 0;
+  for (const g of guests) {
+    if (!matchesSearch(g, q)) continue;
+    cAll++;
+    if (g.checked_in_at) {
+      cIn++;
+      if ((me.email && g.checked_in_by === me.email) || g.checked_in_by === 'you') cMine++;
+    } else {
+      cNot++;
+    }
+  }
+  $('#cntNot').textContent = String(cNot);
+  $('#cntIn').textContent = String(cIn);
+  $('#cntMine').textContent = String(cMine);
+  $('#cntAll').textContent = String(cAll);
+}
+
+function renderGuests() {
+  updateFilterCounts();
+  const list = getFilteredGuests();
+  const q = guestSearch.value.trim();
+  const frag = document.createDocumentFragment();
+
+  if (!list.length) {
+    frag.append(
+      h(
+        'div.empty-state',
+        q ? `No guests matching “${q}”.` : guests.length ? 'No guests in this filter.' : 'Loading guests…',
+      ),
+    );
+    guestListEl.replaceChildren(frag);
+    return;
+  }
+
+  const slice = list.slice(0, guestLimit);
+  for (const g of slice) {
+    const isIn = Boolean(g.checked_in_at);
+    const queued = Boolean(g._queued || isGuestQueued(g));
+    const isMine = isIn && ((me.email && g.checked_in_by === me.email) || g.checked_in_by === 'you');
+    const timeStr = fmtTime(g.checked_in_at);
+
+    const statusCls = queued ? 'g-status queued' : isIn ? 'g-status in' : 'g-status not';
+    const statusText = queued ? 'Queued' : isIn ? (timeStr ? `In · ${timeStr}` : 'In') : 'Not in';
+
+    const card = h(
+      'button.g-card',
+      {
+        type: 'button',
+        role: 'listitem',
+        class: `g-card${queued ? ' is-queued' : isIn ? ' is-in' : ''}`,
+        onclick: () => {
+          if (isIn || queued) {
+            promptGuestUndo(g);
+          } else if (oneTap) {
+            checkInGuestCard(g, { optimisticToast: true });
+          } else {
+            promptGuestCheckIn(g, { fromSearch: false });
+          }
+        },
+      },
+      h(
+        'div.g-main',
+        h('span.g-name', g.name || 'Unnamed guest'),
+        h(
+          'span.g-meta',
+          h('span.g-code', g.code || '—'),
+          isMine ? h('span.g-by-you', 'by you') : null,
+        ),
+      ),
+      h('span', { class: statusCls }, statusText),
+    );
+    frag.append(card);
+  }
+
+  if (list.length > slice.length) {
+    const left = list.length - slice.length;
+    frag.append(
+      h(
+        'button.g-more',
+        {
+          type: 'button',
+          onclick: () => {
+            guestLimit += 80;
+            renderGuests();
+          },
+        },
+        `Show more (${left} remaining)`,
+      ),
+    );
+  }
+
+  guestListEl.replaceChildren(frag);
+}
+
+// ---------- History View Rendering ----------
+function buildCombinedHistory() {
+  const map = new Map();
+
+  // Local actions (preserve method badge like QR / Code / Card)
+  for (const item of localHistory) {
+    if (!item || !item.id) continue;
+    const srv = guestMap.get(item.id);
+    // If server explicitly has this guest as unchecked and it is not queued offline, skip stale local entry
+    if (srv && !srv.checked_in_at && !isGuestQueued(srv)) continue;
+    map.set(item.id, {
+      id: item.id,
+      name: srv?.name || item.name || 'Guest',
+      code: srv?.code || item.code || '',
+      checked_in_at: srv?.checked_in_at || item.checked_in_at,
+      checked_in_by: srv?.checked_in_by || item.checked_in_by || me.email || 'you',
+      method: item.method || 'QR',
+      queued: Boolean(srv?._queued || isGuestQueued(srv || item)),
+    });
+  }
+
+  // Server guests checked in by this staff member
+  if (me.email) {
+    for (const g of guests) {
+      if (!g.checked_in_at || g.checked_in_by !== me.email) continue;
+      const existing = map.get(g.id);
+      if (existing) {
+        existing.name = g.name || existing.name;
+        existing.code = g.code || existing.code;
+        existing.checked_in_at = g.checked_in_at;
+        existing.queued = Boolean(g._queued || isGuestQueued(g));
+      } else {
+        map.set(g.id, {
+          id: g.id,
+          name: g.name || 'Guest',
+          code: g.code || '',
+          checked_in_at: g.checked_in_at,
+          checked_in_by: g.checked_in_by,
+          method: 'Door',
+          queued: Boolean(g._queued || isGuestQueued(g)),
+        });
+      }
+    }
+  }
+
+  return [...map.values()].sort((a, b) => toEpoch(b.checked_in_at) - toEpoch(a.checked_in_at));
+}
+
+function renderHistory() {
+  const rows = buildCombinedHistory();
+  $('#deskHistoryCount').textContent = String(rows.length);
+
+  const frag = document.createDocumentFragment();
+  if (!rows.length) {
+    frag.append(h('div.empty-state', 'No recent check-ins yet. Scans and card check-ins will appear here.'));
+    historyListEl.replaceChildren(frag);
+    return;
+  }
+
+  for (const item of rows) {
+    const timeStr = fmtTime(item.checked_in_at);
+    const row = h(
+      'div.h-row',
+      { role: 'listitem' },
+      h(
+        'div.h-info',
+        h(
+          'div.h-top-line',
+          h('span.h-name', item.name),
+          h('span.h-badge', item.method),
+          item.queued ? h('span.h-badge.queued', 'Queued') : null,
+        ),
+        h(
+          'div.h-meta',
+          h('span.g-code', item.code || '—'),
+          timeStr ? h('span', `· ${timeStr}`) : null,
+        ),
+      ),
+      h(
+        'button.h-undo',
+        {
+          type: 'button',
+          onclick: () => promptGuestUndo(guestMap.get(item.id) || item),
+        },
+        'Undo',
+      ),
+    );
+    frag.append(row);
+  }
+
+  historyListEl.replaceChildren(frag);
+}
+
+// ---------- Desktop Keyboard Shortcuts ----------
+document.addEventListener('keydown', (e) => {
+  const tag = (document.activeElement?.tagName || '').toLowerCase();
+  const inInput = tag === 'input' || tag === 'textarea' || tag === 'select';
+
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    if (!isDesktop()) setTab('guests');
+    else setDeskSub('guests');
+    guestSearch.focus();
+    guestSearch.select();
+    return;
+  }
+
+  if (e.key === '/' && !inInput && confirmSheet.hidden) {
+    e.preventDefault();
+    if (!isDesktop()) setTab('guests');
+    else setDeskSub('guests');
+    guestSearch.focus();
+    guestSearch.select();
+    return;
+  }
+
+  if (e.key === 'Escape') {
+    if (!confirmSheet.hidden) {
+      e.preventDefault();
+      closeConfirm();
+      return;
+    }
+    if (isResultSheetOpen()) {
+      e.preventDefault();
+      dismissResultSheet();
+      return;
+    }
+    if (guestSearch.value) {
+      e.preventDefault();
+      guestSearch.value = '';
+      updateSearchClear();
+      renderGuests();
+    }
+  }
+});
+
+// ---------- Collect Mode (Preserved) ----------
 async function collect(input) {
   const body = $('#orderBody');
   try {
     const r = await api('/api/scan/collect/lookup', { method: 'POST', body: input });
     if (!r.found) {
-      show('invalid');
-      $('#invalid .big').textContent = 'No order found.';
-      $('#invalid .small').textContent = 'Check the order id, or ask the shop manager.';
+      $('#invalidBadge').textContent = 'Not Found';
+      $('#invalidTitle').textContent = 'No order found.';
+      $('#invalidSub').textContent = 'Check the order ID, or ask the shop manager.';
+      showSheet('invalid');
       return beep(false);
     }
     beep(r.status === 'paid');
-    const items = r.items.map((i) => `${i.product_name} · ${i.variant_label} × ${i.qty}`);
-    const nodes = [h('div.ord-st', h('i', { style: { background: r.status === 'paid' ? 'var(--lime)' : r.status === 'collected' ? '#8C8C8C' : '#FF8A4D' } }), r.status === 'paid' ? 'paid · ready to collect' : r.status === 'collected' ? 'already collected' : `not paid (${r.status})`), h('div.ord-name', r.name), h('div.ord-items', items.map((t) => h('div', t))), h('div.ord-note', `order ${r.id}`)];
+    const items = (r.items || []).map((i) => `${i.product_name} · ${i.variant_label} × ${i.qty}`);
+    const dotColor = r.status === 'paid' ? 'var(--ok)' : r.status === 'collected' ? 'var(--mute)' : 'var(--warn)';
+    const stText =
+      r.status === 'paid'
+        ? 'Paid · ready to collect'
+        : r.status === 'collected'
+          ? 'Already collected'
+          : `Not paid (${r.status})`;
+
+    const nodes = [
+      h('div.ord-st', h('i', { style: { background: dotColor } }), stText),
+      h('div.ord-name', r.name),
+      h('div.ord-items', items.map((t) => h('div', t))),
+      h('div.ord-note', `Order ${r.id}`),
+    ];
+
     if (r.status === 'paid') {
-      const b = h('button.ord-btn', { type: 'button' }, 'hand over · mark collected');
+      const b = h('button.ord-btn', { type: 'button' }, 'Hand over · mark collected');
       b.onclick = async () => {
         b.disabled = true;
         try {
           await api('/api/scan/collect/mark', { method: 'POST', body: { order_id: r.id } });
           beep(true);
-          body.replaceChildren(h('div.ord-st', h('i'), 'collected'), h('div.ord-name', r.name),
-            h('button.ord-btn.alt', { type: 'button', onclick: async () => { await api('/api/scan/collect/mark', { method: 'POST', body: { order_id: r.id, undo: true } }).catch(() => {}); collect({ order_id: r.id }); } }, 'undo'),
-            h('button.nx', { type: 'button', 'data-next': '' }, 'scan next order'));
+          body.replaceChildren(
+            h('div.ord-st', h('i'), 'Collected'),
+            h('div.ord-name', r.name),
+            h(
+              'button.ord-btn.alt',
+              {
+                type: 'button',
+                onclick: async () => {
+                  await api('/api/scan/collect/mark', { method: 'POST', body: { order_id: r.id, undo: true } }).catch(() => {});
+                  collect({ order_id: r.id });
+                },
+              },
+              'Undo',
+            ),
+            h('button.sheet-btn', { type: 'button', 'data-next': '' }, 'Scan next order'),
+          );
         } catch (e) {
           b.disabled = false;
+          if (e.status === 401 || e.signin) showAuthExpired();
           body.append(h('div.ord-note', e.message));
         }
       };
       nodes.push(b, h('div.ord-note', 'Name on the ticket must match.'));
     } else if (r.status === 'collected') {
-      nodes.push(h('button.ord-btn.alt', { type: 'button', onclick: async () => { await api('/api/scan/collect/mark', { method: 'POST', body: { order_id: r.id, undo: true } }).catch(() => {}); collect({ order_id: r.id }); } }, 'undo collected'));
-    } else nodes.push(h('div.ord-note', 'Not paid yet: send them to the approval team.'));
-    nodes.push(h('button.nx', { type: 'button', 'data-next': '' }, 'scan next order'));
+      nodes.push(
+        h(
+          'button.ord-btn.alt',
+          {
+            type: 'button',
+            onclick: async () => {
+              await api('/api/scan/collect/mark', { method: 'POST', body: { order_id: r.id, undo: true } }).catch(() => {});
+              collect({ order_id: r.id });
+            },
+          },
+          'Undo collected',
+        ),
+      );
+    } else {
+      nodes.push(h('div.ord-note', 'Not paid yet: send them to the approval team.'));
+    }
+
+    nodes.push(h('button.sheet-btn', { type: 'button', 'data-next': '' }, 'Scan next order'));
     body.replaceChildren(...nodes);
-    show('order');
+    showSheet('order');
   } catch (e) {
-    $('#aim').textContent = e.message;
+    if (e.status === 401 || e.signin) showAuthExpired();
+    $('#aim').textContent = e.message || 'Lookup failed';
     beep(false);
   }
+}
+
+// ---------- Data Fetching & Refresh ----------
+async function refreshGuests({ silent = false } = {}) {
+  if (!silent) refreshBtn.classList.add('spinning');
+  try {
+    const r = await api('/api/scan/guests');
+    if (Array.isArray(r.guests)) {
+      guests = r.guests;
+      rebuildGuestMap();
+      applyQueueOverlay();
+    }
+    if (r.tally) setTally(r.tally);
+    if (typeof r.my_today === 'number') setMyToday(r.my_today);
+    saveGuestsCache();
+    renderGuests();
+    renderHistory();
+  } catch (e) {
+    if (e.status === 401 || e.signin) showAuthExpired();
+    else if (!silent) showToast(e.message || 'Could not refresh guest list');
+  } finally {
+    if (!silent) refreshBtn.classList.remove('spinning');
+  }
+}
+
+refreshBtn.addEventListener('click', () => {
+  flush();
+  refreshGuests({ silent: false });
+});
+
+// ---------- Cold Paint & Boot ----------
+function restoreSavedState() {
+  // Restore persisted preferences synchronously for 0ms cold paint
+  activeFilter = prefGet(K_FILTER, 'not');
+  if (!['not', 'in', 'mine', 'all'].includes(activeFilter)) activeFilter = 'not';
+
+  oneTap = prefGet(K_ONETAP, '0') === '1';
+  camWanted = prefGet(K_CAM_WANTED, '0') === '1';
+
+  const savedTab = prefGet(K_TAB, 'scan');
+  if (['scan', 'guests', 'history', 'collect'].includes(savedTab)) activeTab = savedTab;
+  deskSub = activeTab === 'history' ? 'history' : 'guests';
+
+  const savedHist = store.get(K_HISTORY, []);
+  localHistory = Array.isArray(savedHist) ? savedHist.slice(0, 100) : [];
+
+  const cached = store.get(K_CACHE, null);
+  if (cached && Array.isArray(cached.guests)) {
+    guests = cached.guests;
+    rebuildGuestMap();
+    applyQueueOverlay();
+    if (cached.tally) setTally(cached.tally);
+    if (typeof cached.my_today === 'number') setMyToday(cached.my_today);
+  }
+
+  // Show back-to-admin button only for staff with studio roles
+  if (D.roles?.some((r) => ['creator', 'admin', 'shop_manager'].includes(r))) {
+    $('#toStudio').hidden = false;
+  }
+
+  setOneTap(oneTap, { persist: false });
+  setFilter(activeFilter, { persist: false });
+  setDeskSub(deskSub);
+  renderHistory();
+  netBanner();
+}
+
+async function init() {
+  restoreSavedState();
+
+  // Apply initial tab immediately before network
+  appEl.dataset.tab = activeTab === 'collect' ? 'scan' : activeTab;
+  for (const b of document.querySelectorAll('#phoneTabs .sc-tab')) {
+    if (b.dataset.tab === appEl.dataset.tab) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  }
+
+  // Fetch identity + modes
+  try {
+    const r = await api('/api/scan/me');
+    me = r || me;
+    modes = Array.isArray(r.modes) && r.modes.length ? r.modes : ['door'];
+    if (r.tally) setTally(r.tally);
+    if (typeof r.my_today === 'number') setMyToday(r.my_today);
+
+    const hasCollect = modes.includes('collect');
+    $('#tabCollect').hidden = !hasCollect;
+    $('#deskModes').hidden = modes.length <= 1;
+    renderGuests();
+    renderHistory();
+
+    // Now apply exact restored tab (including 'collect' if permitted)
+    const restoredTab = prefGet(K_TAB, 'scan');
+    if (restoredTab === 'collect' && hasCollect) {
+      setTab('collect', { persist: false });
+    } else if (['scan', 'guests', 'history'].includes(restoredTab)) {
+      setTab(restoredTab, { persist: false });
+      if (modes.includes('door')) setMode('door');
+      else setMode(modes[0]);
+    } else {
+      setMode(modes[0]);
+      setTab(modes[0] === 'collect' ? 'collect' : 'scan', { persist: false });
+    }
+  } catch (e) {
+    if (e.status === 401 || e.signin) {
+      showAuthExpired();
+    } else if (!e.offline) {
+      $('#aim').textContent = e.message || 'Sign in again to continue.';
+    }
+  }
+
+  // Auto-resume camera on boot if previously wanted and scan pane is visible
+  if (camWanted && isScanVisible() && !stream) {
+    startCam({ auto: true });
+  }
+
+  // Silent initial sync & queue drain
+  if (navigator.onLine) {
+    flush();
+    refreshGuests({ silent: true });
+  }
+
+  // Silent 20s background polling while visible & online
+  setInterval(() => {
+    if (!document.hidden && navigator.onLine) {
+      refreshGuests({ silent: true });
+      if (getQueue().length) flush();
+    }
+  }, 20000);
 }
 
 init();

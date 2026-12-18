@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Find or Create Your QR · Dwell in the Light</title>
+<meta name="theme-color" content="#0E0C0B">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/css/qr-flow.css">
+<script type="application/json" id="page-data"></script>
+<script type="module" src="/js/qr-page.js"></script>
+</head>
+<body>
+<div class="qf-page">
+  <header class="qf-top">
+    <a class="qf-back" href="/ditl" aria-label="Back to event page">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </a>
+    <div class="qf-brand">
+      <span class="qf-kick">Dwell in the Light</span>
+      <span class="qf-brand-name">QR Pass Hub</span>
+    </div>
+  </header>
+
+  <main style="display:flex;flex-direction:column;gap:14px">
+    <section class="qf-card" id="lostCard" aria-labelledby="lostHeading">
+      <h1 class="qf-title" id="lostHeading">Lost your QR?</h1>
+      <p class="qf-sub">Enter the email or WhatsApp number you registered with and we’ll resend your pass.</p>
+
+      <form class="qf-form" id="lostForm" novalidate>
+        <div>
+          <label class="qf-label" for="ident">Email or WhatsApp number</label>
+          <input class="qf-input" id="ident" name="identifier" type="text" placeholder="you@email.com or +62…" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="send" maxlength="120" required>
+        </div>
+        <div class="ts" id="ts"></div>
+        <span class="err" id="err" role="alert"></span>
+        <button class="qf-btn qf-btn-pri" type="submit" id="sendBtn">Send my QR</button>
+      </form>
+    </section>
+
+    <section class="qf-card ok-card" id="doneCard" hidden role="status" aria-live="polite">
+      <div class="qf-card-head">
+        <span class="qf-check-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M4 12.5l5 5L20 6.5"/></svg>
+        </span>
+        <h2 class="qf-title" style="font-size:19px">Check your inbox &amp; spam folder</h2>
+      </div>
+      <p class="qf-sub" style="color:var(--ink)">If <strong id="sentIdent"></strong> matches a registration, your QR pass is on its way to your registered email.</p>
+      <p class="qf-sub">Still stuck? Ask the registration team at the door.</p>
+      <button class="qf-link-btn" type="button" id="tryAgain">Try another email</button>
+    </section>
+
+    <div class="qf-divider" aria-hidden="true"><span>or</span></div>
+
+    <section class="qf-card" aria-labelledby="newHeading">
+      <h2 class="qf-title" id="newHeading" style="font-size:19px">No QR yet?</h2>
+      <p class="qf-sub">First time registering? Fill out the quick form and get your pass right away.</p>
+      <a class="qf-btn qf-btn-sec" href="/quick-register">Quick Create a QR →</a>
+    </section>
+  </main>
+</div>
+</body>
+</html>
