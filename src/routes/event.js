@@ -21,6 +21,24 @@ export async function passPreview(req, env, { cfg }) {
   return page(env, req, '/_pages/pass.html', { cfg, frame: true, data: { name: 'Sample Person', code: '00000', url: (env.SITE_URL || new URL(req.url).origin) + '/ditl', token: '', preview: true } });
 }
 
+export async function quickRegisterPage(req, env) {
+  const form = await publishedForm(env);
+  return page(env, req, '/_pages/quick-register.html', {
+    injectTheme: false,
+    data: {
+      open: !!form,
+      form: form ? form.def : null,
+      version: form?.id || null,
+      sitekey: env.TURNSTILE_SITEKEY || '',
+      quick: true,
+    },
+  });
+}
+
+export async function qrPage(req, env) {
+  return page(env, req, '/_pages/qr.html', { injectTheme: false, data: { sitekey: env.TURNSTILE_SITEKEY || '' } });
+}
+
 export async function lostPage(req, env) {
   return page(env, req, '/_pages/lost.html', { data: { sitekey: env.TURNSTILE_SITEKEY || '' } });
 }
@@ -29,7 +47,7 @@ export async function register(req, env, ctx) {
   await rateLimit(env.RL_PUBLIC, 'reg:' + ip(req));
   const b = await body(req, 32 * 1024);
   const cfg = await config(env);
-  if (!regOpen(cfg)) fail(403, cfg.content['register.closed.title'], { closed: true });
+  if (b.quick !== true && !regOpen(cfg)) fail(403, cfg.content['register.closed.title'], { closed: true });
   await turnstile(env, b.turnstile, req);
   if (b.consent !== true) fail(400, 'please tick the consent box');
   const form = await publishedForm(env);
@@ -99,17 +117,19 @@ export async function resend(req, env) {
 // "Lost my QR": email or WhatsApp + Turnstile. Always answers the same way, and only ever
 // sends to the registered inbox. Never shows a pass to someone who only typed an identifier.
 export async function lost(req, env, ctx) {
-  await rateLimit(env.RL_STRICT, 'lost:' + ip(req));
+  await rateLimit(env.RL_PUBLIC, 'lost:' + ip(req));
   const b = await body(req);
   await turnstile(env, b.turnstile, req);
   const id = str(b.identifier, 120);
   if (!id) fail(400, 'type your email or whatsapp');
+  const isEmail = id.includes('@');
+  const email = isEmail ? normalizeEmail(id) : '';
+  const wa = isEmail ? '' : normalizePhone(id);
+  const normId = isEmail ? (email || id.toLowerCase()) : (wa.length >= 9 ? wa : id.toLowerCase());
+  await rateLimit(env.RL_STRICT, 'lost:' + normId);
   let reg = null;
-  if (id.includes('@')) reg = await env.DB.prepare('SELECT id, code, name, email FROM registrations WHERE email = ?').bind(normalizeEmail(id)).first();
-  else {
-    const wa = normalizePhone(id);
-    if (wa.length >= 9) reg = await env.DB.prepare('SELECT id, code, name, email FROM registrations WHERE whatsapp = ? ORDER BY registered_at DESC LIMIT 1').bind(wa).first();
-  }
+  if (isEmail && email) reg = await env.DB.prepare('SELECT id, code, name, email FROM registrations WHERE email = ?').bind(email).first();
+  else if (!isEmail && wa.length >= 9) reg = await env.DB.prepare('SELECT id, code, name, email FROM registrations WHERE whatsapp = ? ORDER BY registered_at DESC LIMIT 1').bind(wa).first();
   if (reg) {
     const cfg = await config(env);
     const token = await signToken(env.PASS_SECRET, 'p', reg.id);

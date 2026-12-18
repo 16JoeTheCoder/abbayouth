@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Quick Register · Dwell in the Light</title>
+<meta name="theme-color" content="#0E0C0B">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/css/qr-flow.css">
+<script type="application/json" id="page-data"></script>
+<script type="module" src="/js/quick-register.js"></script>
+</head>
+<body>
+<div class="qf-page">
+  <header class="qf-top">
+    <a class="qf-back" href="/qr" aria-label="Back to QR hub">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </a>
+    <div class="qf-brand">
+      <span class="qf-kick">Dwell in the Light</span>
+      <span class="qf-brand-name">Quick Register</span>
+    </div>
+  </header>
+
+  <main id="main" style="display:flex;flex-direction:column;gap:14px">
+    <section class="qf-card" id="closedCard" hidden>
+      <h1 class="qf-title">Registration is closed</h1>
+      <p class="qf-sub">Online registration is currently closed. If you already registered, you can recover your pass below.</p>
+      <a class="qf-btn qf-btn-pri" href="/qr">Find my existing QR</a>
+      <a class="qf-btn qf-btn-sec" href="/ditl">Back to event page</a>
+    </section>
+
+    <section class="qf-card" id="formCard" hidden>
+      <div>
+        <h1 class="qf-title">Get your QR pass</h1>
+        <p class="qf-sub" style="margin-top:4px">Fill in your details below — your pass opens immediately after submitting.</p>
+      </div>
+
+      <form class="qf-form" id="quickForm" novalidate>
+        <div class="qf-fields" id="fields"></div>
+
+        <label class="qf-consent" for="consentBox">
+          <input type="checkbox" id="consentBox">
+          <span id="consentText"></span>
+        </label>
+
+        <div class="ts" id="ts"></div>
+        <span class="err" id="formErr" role="alert"></span>
+
+        <button class="qf-btn qf-btn-pri" type="submit" id="submitBtn">Get my QR</button>
+      </form>
+    </section>
+
+    <section class="qf-card" id="alreadyCard" hidden aria-live="polite"></section>
+
+    <p class="qf-foot-note" id="footNote">Already registered? <a href="/qr">Resend your existing QR</a></p>
+  </main>
+</div>
+</body>
+</html>

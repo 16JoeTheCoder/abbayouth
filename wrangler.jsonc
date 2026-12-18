@@ -16,7 +16,7 @@
     "html_handling": "none",
     "not_found_handling": "none",
     // Everything goes through the Worker except plain static files.
-    "run_worker_first": ["/*", "!/css/*", "!/js/*", "!/fonts/*", "!/vendor/*", "!/favicon.svg", "!/favicon.ico", "!/site.webmanifest", "!/scenes/*", "!/assets/*"]
+    "run_worker_first": ["/*", "!/css/*", "!/js/*", "!/fonts/*", "!/vendor/*", "!/favicon.svg", "!/favicon.ico", "!/site.webmanifest", "!/scan.webmanifest", "!/scenes/*", "!/assets/*"]
   },
   "d1_databases": [
     { "binding": "DB", "database_name": "ditl", "database_id": "92eee263-75c4-4001-8836-ada3279461c5", "migrations_dir": "migrations" }
