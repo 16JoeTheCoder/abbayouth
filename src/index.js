@@ -86,6 +86,8 @@ async function route(req, env, ctx) {
       if (!user.roles.length) return json({ error: 'your account has no access yet' }, 403);
       if (p === '/api/scan/me') return scan.me(req, env, user);
       if (p === '/api/scan/guests' && m === 'GET') return scan.guests(req, env, user);
+      if (p === '/api/scan/activity' && m === 'GET') return scan.activity(req, env, user);
+      if (p === '/api/scan/activity/clear' && m === 'POST') return scan.clearActivity(req, env, user);
       if (p === '/api/scan/door' && m === 'POST') return scan.door(req, env, user);
       if (p === '/api/scan/collect/lookup' && m === 'POST') return scan.collectLookup(req, env, user);
       if (p === '/api/scan/collect/mark' && m === 'POST') return scan.collectMark(req, env, user);
@@ -127,6 +129,12 @@ async function route(req, env, ctx) {
       if (p === '/api/admin/preorder/boot' && m === 'GET') {
         if (!can(user, 'shop')) return json({ error: 'no access' }, 403);
         return preorder.boot(req, env, user);
+      }
+      if (p === '/api/admin/preorder/fulfillment' && m === 'POST') {
+        if (!can(user, 'shop')) return json({ error: 'no access' }, 403);
+        const res = await preorder.setFulfillment(req, env, user);
+        if (res.status < 400) ctx.waitUntil(edgePurge(env, url.origin));
+        return res;
       }
       if (p === '/api/admin/preorder/create' && m === 'POST') {
         if (!can(user, 'shop')) return json({ error: 'no access' }, 403);
@@ -235,13 +243,38 @@ async function route(req, env, ctx) {
     const row = await env.DB.prepare("SELECT id, definition FROM form_versions WHERE status IN ('draft','published') ORDER BY CASE status WHEN 'draft' THEN 0 ELSE 1 END, id DESC LIMIT 1").first();
     return page(env, req, '/_pages/register.html', { data: { open: true, preview: true, form: row ? JSON.parse(row.definition) : null, version: 'p' + (row?.id || 0), sitekey: '' } });
   }
+  if (p === '/desk') {
+    const user = await identify(req, env);
+    if (!user) {
+      return new Response(null, {
+        status: 302,
+        headers: { Location: new URL('/admin?next=%2Fdesk', req.url).href, 'Cache-Control': 'no-store' },
+      });
+    }
+    if (!(can(user, 'door') || can(user, 'shop') || can(user, 'collect'))) {
+      return page(env, req, '/_pages/no-access.html', { status: 403, data: { email: user.email } });
+    }
+    return page(env, req, '/_pages/desk.html', {
+      data: {
+        email: user.email,
+        can_door: can(user, 'door'),
+        can_shop: can(user, 'shop'),
+        can_collect: can(user, 'collect'),
+        can_form: can(user, 'form'),
+        can_clear_log: scan.canClearActivity(user),
+        is_admin: can(user, 'studio'),
+      },
+      injectTheme: false,
+      pwaAppTitle: 'AY Event Desk',
+    });
+  }
   if (p === '/scan' || p === '/admin' || p.startsWith('/admin/')) {
     const user = await identify(req, env);
     if (p === '/scan') {
       if (!user || !(can(user, 'door') || can(user, 'collect'))) {
         return page(env, req, '/_pages/no-access.html', { status: user ? 403 : 401, data: { email: user?.email || null } });
       }
-      return page(env, req, '/_pages/scan.html', { data: { email: user.email, roles: user.roles }, manifest: '/scan.webmanifest', injectTheme: false, pwaAppTitle: 'AY Scanner' });
+      return page(env, req, '/_pages/scan.html', { data: { email: user.email, roles: user.roles, can_clear_log: scan.canClearActivity(user) }, manifest: '/scan.webmanifest', injectTheme: false, pwaAppTitle: 'AY Scanner' });
     }
     if (p === '/admin/walkin') {
       if (!user || !(can(user, 'studio') || can(user, 'door'))) {

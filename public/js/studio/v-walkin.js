@@ -90,6 +90,7 @@ export async function walkinView(v, _parts, _params, alive) {
       todayChip,
       h(
         'div.acts',
+        h('a.btn.pri', { href: '/desk' }, 'Open Full-Screen /desk →'),
         cfgToggle,
         h('a.btn', { href: '/scan' }, svg(ICON.scan, 16), 'Door Scanner'),
       ),

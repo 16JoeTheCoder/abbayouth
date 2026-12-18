@@ -96,6 +96,7 @@ export async function preorderView(v, _parts, _params, alive) {
       'div.page-hd',
       h('h1', 'Preorder Desk'),
       h('span.chip.neu', 'Desk checkout · live stock'),
+      h('div.acts', h('a.btn.pri', { href: '/desk#merch' }, 'Open Full-Screen /desk →')),
     ),
     stepBar,
     receiptPane,

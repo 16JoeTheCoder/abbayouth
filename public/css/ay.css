@@ -10,6 +10,7 @@
   color-scheme:dark;
 }
 *{box-sizing:border-box;min-width:0}
+html{scroll-behavior:auto;overflow-x:clip}
 html,body{margin:0;background:var(--night);color:var(--bone)}
 body{font:400 16px/1.5 var(--fb);overflow-x:clip;-webkit-font-smoothing:antialiased}
 img{display:block;max-width:100%}
@@ -30,6 +31,7 @@ section{position:relative}
   @media(max-width:760px){main>section:not(:last-child){margin-bottom:28px}}
 
 /* hero */
+#hero .hero-stage{position:relative;width:100%;height:100%}
 #hero .ph{position:absolute;inset:-4%;background:#000}
 #hero .ph img{width:100%;height:100%;object-fit:cover}
 #hero .shade{position:absolute;inset:0;background:#000;opacity:.5;pointer-events:none}
@@ -250,26 +252,27 @@ section{position:relative}
 @keyframes barG{to{transform:scaleX(1)}}
 @supports (animation-timeline:scroll()){.bar{animation:barG linear both;animation-timeline:scroll(root)}}
 
-/* ---------- phone: native scroll, full-screen stories, everything visible by default ---------- */
+/* ---------- phone: touch-native scroll, 1 tight sticky hero beat, free-flow sections ---------- */
 @media(max-width:760px){
-  html{scroll-snap-type:y proximity}
+  html{scroll-behavior:auto;overflow-x:clip}
   main>section:not(:last-child){margin-bottom:0}
-  .scene{scroll-snap-align:start}
-  #fin{scroll-snap-align:end}
+  .scene{height:auto;min-height:100vh;min-height:100svh;overflow:clip}
+  #hero.scene{min-height:140vh;min-height:140svh;overflow:clip}
+  #hero .hero-stage{position:sticky;top:0;height:100vh;height:100svh;overflow:clip}
   #room figure{--x:var(--mx);--y:var(--my);--w:var(--mw);--r:var(--mr)}
   #room .pile{top:50%}
 
   /* sundays become two stories: the details, then "just come." over the room */
   #sun{height:auto;display:flex;flex-direction:column}
   #sun .wipe{display:none}
-  #sun .l{position:relative;inset:auto;width:auto;height:100svh;padding:calc(var(--nav) + 22px) var(--m) 28px;justify-content:center;gap:16px}
-  #sun .r{position:relative;inset:auto;height:100svh}
+  #sun .l{position:relative;inset:auto;width:auto;min-height:100vh;min-height:100svh;height:auto;padding:calc(var(--nav) + 22px) var(--m) 28px;justify-content:center;gap:16px}
+  #sun .r{position:relative;inset:auto;min-height:100vh;min-height:100svh;height:100svh}
   #sun .r .dim{opacity:1}
-  #sun .big{inset:auto 0 0 0;height:100svh;opacity:1;padding-bottom:44px;scroll-snap-align:start}
+  #sun .big{inset:auto 0 0 0;min-height:100vh;min-height:100svh;height:100svh;opacity:1;padding-bottom:44px}
   #sun .mt img{animation:sunLoop 12s linear infinite;will-change:opacity}
   #sun .mt img:nth-child(2){animation-delay:3s}#sun .mt img:nth-child(3){animation-delay:6s}#sun .mt img:nth-child(4){animation-delay:9s}
 
-  /* the drop: a swipeable rail that snaps card by card */
+  /* the drop: a swipeable rail that snaps card by card (horizontal snap ONLY) */
   #drop .rail{overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;scroll-padding-left:var(--m);align-items:stretch}
   #drop .rail::-webkit-scrollbar{display:none}
   #drop .track{transform:none!important;align-items:center}
@@ -280,36 +283,45 @@ section{position:relative}
 }
 @keyframes sunLoop{0%{opacity:0}6%{opacity:1}25%{opacity:1}31%,100%{opacity:0}}
 
-/* phone scroll effects: pure CSS, tied to each section's own position, finished by the time it fills the screen */
+/* phone scroll effects: pure compositor-only CSS Scroll-Driven Animations (transform + opacity only) */
 @supports (animation-timeline:view()){
 @media(max-width:760px) and (prefers-reduced-motion:no-preference){
-  #hero{view-timeline-name:--hero}#who{view-timeline-name:--who}#room{view-timeline-name:--room}#tg{view-timeline-name:--tg}#fire{view-timeline-name:--fire}#fin{view-timeline-name:--fin}#drop{view-timeline-name:--drop}
-  @keyframes blast{to{transform:translate(var(--dx),var(--dy)) rotate(var(--dr)) scale(var(--ds));opacity:0}}
-  #hero .ht .c{display:inline-block;animation:blast linear both;animation-timeline:--hero;animation-range:exit 5% exit 85%}
-  @keyframes fadeUp{to{transform:translateY(-40px);opacity:0}}
-  #hero .kick,#hero .row,#hero .hint{animation:fadeUp linear both;animation-timeline:--hero;animation-range:exit 0% exit 35%}
-  @keyframes ign{from{color:rgba(244,237,225,0);-webkit-text-stroke:1.5px rgba(244,237,225,.9)}}
-  #who h2 .wd{animation:ign linear backwards;animation-timeline:--who;animation-range:entry calc(35% + var(--i)*10%) entry calc(50% + var(--i)*10%)}
+  #hero{view-timeline-name:--hero}#who{view-timeline-name:--who}#room{view-timeline-name:--room}#sun{view-timeline-name:--sun}#serve{view-timeline-name:--serve}#tg{view-timeline-name:--tg}#fire{view-timeline-name:--fire}#fin{view-timeline-name:--fin}#drop{view-timeline-name:--drop}
+  @keyframes blast{to{transform:translate3d(var(--dx),var(--dy),0) rotate(var(--dr)) scale(var(--ds));opacity:0}}
+  #hero .ht .c{display:inline-block;animation:blast linear both;animation-timeline:--hero;animation-range:contain 8% exit 55%}
+  @keyframes fadeUp{to{transform:translate3d(0,-36px,0);opacity:0}}
+  #hero .kick,#hero .row,#hero .hint{animation:fadeUp linear both;animation-timeline:--hero;animation-range:contain 0% contain 92%}
+  @keyframes heroZoom{to{transform:scale(1.18)}}
+  #hero .ph{animation:heroZoom linear both;animation-timeline:--hero;animation-range:contain 0% exit 60%}
+  @keyframes heroGlow{to{transform:translate3d(-50%,0,0) scale(1.75);opacity:1}}
+  #hero .glow{animation:heroGlow linear both;animation-timeline:--hero;animation-range:contain 0% exit 50%}
+  @keyframes wdRise{from{transform:translate3d(0,26px,0);opacity:.18}to{transform:translate3d(0,0,0);opacity:1}}
+  #who h2 .wd{animation:wdRise linear backwards;animation-timeline:--who;animation-range:entry calc(25% + var(--i)*8%) entry calc(48% + var(--i)*8%)}
+  #who .sub>*{animation:wdRise linear backwards;animation-timeline:--who;animation-range:entry 45% entry 85%}
   #who .ph img{animation:drift linear both;animation-timeline:--who;animation-range:cover}
-  @keyframes drift{from{transform:translateY(-6%)}to{transform:translateY(0)}}
-  @keyframes pileOut{from{transform:translate(-50%,-50%) scale(.5) rotate(0deg)}}
-  #room figure{animation:pileOut linear backwards;animation-timeline:--room;animation-range:entry 25% entry 90%}
-  #room figure:nth-child(2){animation-range:entry 30% entry 94%}#room figure:nth-child(3){animation-range:entry 35% entry 97%}#room figure:nth-child(4){animation-range:entry 40% entry 100%}
-  @keyframes popIn{from{transform:scale(.6);opacity:0}}
-  #room .say h2{animation:popIn linear backwards;animation-timeline:--room;animation-range:entry 45% entry 100%}
-  @keyframes slideL{from{transform:translateX(-70vw)}}@keyframes slideR{from{transform:translateX(70vw)}}
-  #tg h2 .ln{animation:slideL linear backwards;animation-timeline:--tg;animation-range:entry 30% entry 85%}
-  #tg h2 .ln:nth-child(2){animation-name:slideR;animation-range:entry 38% entry 92%}
-  #tg h2 .ln:nth-child(3){animation-range:entry 46% entry 100%}
-  @keyframes stA{from{transform:translateX(-4%)}to{transform:translateX(-34%)}}
-  @keyframes stB{from{transform:translateX(-34%)}to{transform:translateX(-4%)}}
-  @keyframes stC{from{transform:translateX(-10%)}to{transform:translateX(-30%)}}
+  @keyframes drift{from{transform:translate3d(0,-6%,0)}to{transform:translate3d(0,0,0)}}
+  @keyframes pileOut{from{transform:translate3d(-50%,-50%,0) scale(.55) rotate(0deg)}}
+  #room figure{animation:pileOut linear backwards;animation-timeline:--room;animation-range:entry 20% entry 85%}
+  #room figure:nth-child(2){animation-range:entry 25% entry 90%}#room figure:nth-child(3){animation-range:entry 30% entry 94%}#room figure:nth-child(4){animation-range:entry 35% entry 98%}
+  @keyframes popIn{from{transform:scale(.68);opacity:0}}
+  #room .say h2{animation:popIn linear backwards;animation-timeline:--room;animation-range:entry 40% entry 95%}
+  #sun h2,#sun .big .bt{animation:wdRise linear backwards;animation-timeline:--sun;animation-range:entry 15% entry 55%}
+  #serve h2,#serve ol{animation:wdRise linear backwards;animation-timeline:--serve;animation-range:entry 18% entry 65%}
+  #drop h2{animation:wdRise linear backwards;animation-timeline:--drop;animation-range:entry 18% entry 60%}
+  @keyframes slideL{from{transform:translate3d(-48vw,0,0);opacity:.2}}@keyframes slideR{from{transform:translate3d(48vw,0,0);opacity:.2}}
+  #tg h2 .ln{animation:slideL linear backwards;animation-timeline:--tg;animation-range:entry 25% entry 82%}
+  #tg h2 .ln:nth-child(2){animation-name:slideR;animation-range:entry 33% entry 90%}
+  #tg h2 .ln:nth-child(3){animation-range:entry 41% entry 96%}
+  @keyframes stA{from{transform:translate3d(-4%,0,0)}to{transform:translate3d(-34%,0,0)}}
+  @keyframes stB{from{transform:translate3d(-34%,0,0)}to{transform:translate3d(-4%,0,0)}}
+  @keyframes stC{from{transform:translate3d(-10%,0,0)}to{transform:translate3d(-30%,0,0)}}
   #stA{animation:stA linear both;animation-timeline:--fire;animation-range:cover}
   #stB{animation:stB linear both;animation-timeline:--fire;animation-range:cover}
   #stC{animation:stC linear both;animation-timeline:--fire;animation-range:cover}
-  #fire .say h2{animation:popIn linear backwards;animation-timeline:--fire;animation-range:entry 30% entry 90%}
-  @keyframes wmIn{from{transform:scale(.6);opacity:.2}}
-  #fin .wm{animation:wmIn linear backwards;animation-timeline:--fin;animation-range:entry 10% entry 70%}
+  #fire .say h2{animation:popIn linear backwards;animation-timeline:--fire;animation-range:entry 25% entry 85%}
+  @keyframes wmIn{from{transform:scale(.68);opacity:.2}}
+  #fin .wm{animation:wmIn linear backwards;animation-timeline:--fin;animation-range:entry 10% entry 65%}
+  #fin .cols>*{animation:wdRise linear backwards;animation-timeline:--fin;animation-range:entry 25% entry 75%}
 }}
 
 /* cross-fade into the shop and piece pages (browsers that support it) */

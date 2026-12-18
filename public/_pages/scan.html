@@ -12,6 +12,7 @@
 <script type="module" src="/js/scan.js"></script>
 </head>
 <body>
+<div class="edge-glow" id="edgeGlow" aria-hidden="true"></div>
 <div class="scan-app" id="scanApp" data-tab="scan">
   <header class="sc-top">
     <a class="sc-icon-btn" href="/admin" aria-label="Back to admin" id="toStudio" hidden>
@@ -32,6 +33,9 @@
       </div>
     </div>
     <div class="sc-actions">
+      <a class="sc-install-btn desk-link" id="deskLink" href="/desk" aria-label="Open Event Desk">
+        <span>Desk</span>
+      </a>
       <a class="sc-install-btn walkin-link" id="walkinLink" href="/admin/walkin" hidden aria-label="Open Walk-in Desk">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         <span>Walk-in</span>
@@ -75,41 +79,18 @@
             <span>Start camera</span>
           </button>
 
-          <div class="sheet sheet-ok" id="valid" role="status" hidden>
-            <div class="sheet-badge">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>
-              <span id="validBadge">Checked In</span>
+          <!-- Slim Non-Blocking Floating Scan Status Pill (auto-dismisses in 2.5s) -->
+          <div class="scan-pill-wrap" aria-live="polite">
+            <div class="scan-pill" id="scanPill" role="status" hidden>
+              <span class="scan-pill-ic" id="scanPillIc" aria-hidden="true"></span>
+              <div class="scan-pill-txt">
+                <div class="scan-pill-top">
+                  <strong class="scan-pill-name" id="scanPillName"></strong>
+                  <span class="scan-pill-code" id="scanPillCode"></span>
+                </div>
+                <span class="scan-pill-sub" id="scanPillSub"></span>
+              </div>
             </div>
-            <div class="sheet-guest">
-              <strong class="sheet-name" id="validName">Guest</strong>
-              <span class="sheet-code" id="validCode"></span>
-            </div>
-            <div class="sheet-warn" id="first" hidden></div>
-            <button class="sheet-btn" type="button" data-next>Scan next guest</button>
-          </div>
-
-          <div class="sheet sheet-bad" id="invalid" role="alert" hidden>
-            <div class="sheet-badge">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-              <span id="invalidBadge">Not Valid</span>
-            </div>
-            <div class="sheet-guest">
-              <strong class="sheet-name" id="invalidTitle">This code isn’t on the list.</strong>
-              <span class="sheet-sub" id="invalidSub">Send them to the registration team so we can fix it.</span>
-            </div>
-            <button class="sheet-btn" type="button" data-next>Scan next guest</button>
-          </div>
-
-          <div class="sheet sheet-queued" id="queued" role="status" hidden>
-            <div class="sheet-badge">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 6v6l4 2"/><circle cx="12" cy="12" r="9"/></svg>
-              <span>Saved Offline</span>
-            </div>
-            <div class="sheet-guest">
-              <strong class="sheet-name" id="queuedTitle">Queued for sync</strong>
-              <span class="sheet-sub" id="queuedSub">No connection. Saved on this device and will check in automatically when back online.</span>
-            </div>
-            <button class="sheet-btn" type="button" data-next>Scan next guest</button>
           </div>
 
           <div class="sheet sheet-order" id="order" hidden>
@@ -174,6 +155,7 @@
             <h2 class="h-title">Recent Check-Ins</h2>
             <p class="h-sub">Tap Undo on any check-in to revert it immediately.</p>
           </div>
+          <button class="h-clear-btn" type="button" id="clearLogBtn" hidden>Clear Log</button>
         </div>
         <div class="h-list" id="historyList" role="list"></div>
       </div>

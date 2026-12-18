@@ -75,9 +75,16 @@ const confirmOk = $('#confirmOk');
 const actionToast = $('#actionToast');
 const actionToastMsg = $('#actionToastMsg');
 const actionToastBtn = $('#actionToastBtn');
+const edgeGlow = $('#edgeGlow');
+const scanPill = $('#scanPill');
+const scanPillIc = $('#scanPillIc');
+const scanPillName = $('#scanPillName');
+const scanPillCode = $('#scanPillCode');
+const scanPillSub = $('#scanPillSub');
+const clearLogBtn = $('#clearLogBtn');
 
 // App state
-let me = { email: '', modes: ['door'] };
+let me = { email: '', modes: ['door'], can_clear_log: false };
 let modes = ['door'];
 let mode = 'door'; // 'door' | 'collect'
 let activeTab = 'scan'; // 'scan' | 'guests' | 'history' | 'collect'
@@ -85,6 +92,8 @@ let deskSub = 'guests'; // 'guests' | 'history'
 let activeFilter = 'not'; // 'not' | 'in' | 'mine' | 'all'
 let oneTap = false;
 let camWanted = false;
+let canClearLog = Boolean(D.can_clear_log) || Boolean(D.roles?.some((r) => ['creator', 'admin', 'shop_manager'].includes(r)));
+let activityClearedAt = 0;
 
 let guests = [];
 let guestMap = new Map();
@@ -101,9 +110,9 @@ let loopTimer = null;
 let loopRunning = false;
 let hideTimer = null;
 let busy = false;
-let lastText = '';
-let lastAt = 0;
-let validDismissTimer = null;
+const scanCooldown = new Map(); // text -> last scanned ms (3s per-code cooldown)
+let pillDismissTimer = null;
+let glowDismissTimer = null;
 let flushing = false;
 let confirmAction = null;
 let confirmReturnFocus = null;
@@ -112,6 +121,8 @@ let toastUndoFn = null;
 let deferredPrompt = null;
 
 const isDesktop = () => window.innerWidth >= 900;
+const hasDoorMode = () => modes.includes('door');
+const mayHaveDoorRole = () => !Array.isArray(D.roles) || D.roles.some((r) => ['creator', 'admin', 'registration'].includes(r));
 
 // ---------- Installable App (iPhone Safari, iPhone Chrome, Android Chrome) ----------
 function isStandalone() {
@@ -379,31 +390,69 @@ function removeLocalHistory(id) {
   saveHistory();
 }
 
-// ---------- Sheet visibility ----------
-function showSheet(id) {
-  clearTimeout(validDismissTimer);
-  validDismissTimer = null;
-  for (const s of ['valid', 'invalid', 'queued', 'order']) {
-    $('#' + s).hidden = s !== id;
+// ---------- Non-Blocking 2.5s Scan Feedback (Edge Glow + Haptics + Slim Floating Pill) ----------
+function dismissScanPill() {
+  clearTimeout(pillDismissTimer);
+  pillDismissTimer = null;
+  if (scanPill) scanPill.hidden = true;
+}
+
+function triggerScanFeedback({ kind = 'ok', name = '', code = '', status = '' }) {
+  // 1. Haptic vibration
+  try {
+    if (kind === 'ok' || kind === 'queued') navigator.vibrate?.([45]);
+    else if (kind === 'dup') navigator.vibrate?.([50, 45, 50]);
+    else navigator.vibrate?.([75, 40, 75, 40, 75]);
+  } catch {}
+
+  // 2. Screen-edge ambient glow (2.5s smooth pulse)
+  if (edgeGlow) {
+    clearTimeout(glowDismissTimer);
+    edgeGlow.classList.remove('is-ok', 'is-dup', 'is-bad', 'is-queued');
+    requestAnimationFrame(() => {
+      edgeGlow.classList.add(`is-${kind}`);
+    });
+    glowDismissTimer = setTimeout(() => {
+      edgeGlow.classList.remove('is-ok', 'is-dup', 'is-bad', 'is-queued');
+    }, 2550);
+  }
+
+  // 3. Slim floating bottom status pill (2.5s auto-dismiss, tap-to-dismiss)
+  if (scanPill) {
+    clearTimeout(pillDismissTimer);
+    scanPill.className = `scan-pill is-${kind}`;
+    scanPillIc.textContent = kind === 'ok' ? '✓' : kind === 'bad' ? '✕' : '!';
+    scanPillName.textContent = name || (kind === 'bad' ? 'Invalid QR' : 'Guest');
+    scanPillCode.textContent = code ? `#${code}` : '';
+    scanPillSub.textContent = status;
+    scanPill.hidden = false;
+    pillDismissTimer = setTimeout(() => {
+      scanPill.hidden = true;
+      pillDismissTimer = null;
+    }, 2500);
   }
 }
 
+scanPill?.addEventListener('click', dismissScanPill);
+
+// ---------- Sheet visibility (Collect mode order sheet only) ----------
+function showSheet(id) {
+  const orderEl = $('#order');
+  if (orderEl) orderEl.hidden = id !== 'order';
+}
+
 function isResultSheetOpen() {
-  return !$('#valid').hidden || !$('#invalid').hidden || !$('#queued').hidden || !$('#order').hidden;
+  const orderEl = $('#order');
+  return Boolean(orderEl && !orderEl.hidden);
 }
 
 function dismissResultSheet() {
   showSheet('ready');
-  lastText = '';
+  dismissScanPill();
 }
 
 document.addEventListener('click', (e) => {
   if (e.target.closest('[data-next]')) {
-    dismissResultSheet();
-    return;
-  }
-  // Instant tap-to-dismiss on valid green sheet
-  if (e.target.closest('#valid') && !$('#valid').hidden) {
     dismissResultSheet();
   }
 });
@@ -650,10 +699,19 @@ async function loop() {
   }
   if (!busy && !isResultSheetOpen() && confirmSheet.hidden && (!installSheet || installSheet.hidden) && !manualFocused) {
     const text = await decode();
-    if (text && !(text === lastText && Date.now() - lastAt < 4000)) {
-      lastText = text;
-      lastAt = Date.now();
-      await handleScan({ text });
+    if (text) {
+      const now = Date.now();
+      const prevAt = scanCooldown.get(text) || 0;
+      if (now - prevAt >= 3000) {
+        scanCooldown.set(text, now);
+        if (scanCooldown.size > 80) {
+          for (const [k, t] of scanCooldown.entries()) {
+            if (now - t > 10000) scanCooldown.delete(k);
+          }
+        }
+        await handleScan({ text });
+        scanCooldown.set(text, Date.now());
+      }
     }
   }
   if (!loopRunning || !stream || !isScanVisible()) {
@@ -682,7 +740,7 @@ document.addEventListener('visibilitychange', () => {
       if (stream) resumeLoop();
       else if (camWanted) startCam({ auto: true });
     }
-    if (navigator.onLine) {
+    if (navigator.onLine && hasDoorMode()) {
       flush();
       refreshGuests({ silent: true });
     }
@@ -798,38 +856,26 @@ async function door(input, { showResultSheet = true, guest = null } = {}) {
 
     if (r.valid) {
       updateLocalGuestFromServer(r, methodLabel);
-      beep(true);
+      const isDup = Boolean(r.first_scanned);
+      beep(!isDup);
       if (showResultSheet) {
-        const isDup = Boolean(r.first_scanned);
-        const validEl = $('#valid');
-        validEl.classList.toggle('is-dup', isDup);
-        $('#validBadge').textContent = isDup ? 'Already Checked In' : 'Checked In';
-        $('#validName').textContent = r.name || guest?.name || 'Registered Guest';
-        $('#validCode').textContent = r.code ? `Code ${r.code}` : '';
-        const firstEl = $('#first');
-        if (isDup) {
-          firstEl.textContent = `First scanned ${r.first_scanned}`;
-          firstEl.hidden = false;
-        } else {
-          firstEl.textContent = '';
-          firstEl.hidden = true;
-        }
-        showSheet('valid');
-        // Auto-dismiss valid scans after 1.8s, pausing if duplicate warning is present
-        if (!isDup) {
-          validDismissTimer = setTimeout(() => {
-            if (!$('#valid').hidden) dismissResultSheet();
-          }, 1800);
-        }
+        triggerScanFeedback({
+          kind: isDup ? 'dup' : 'ok',
+          name: r.name || guest?.name || 'Registered Guest',
+          code: r.code || '',
+          status: isDup ? `Already in · ${r.first_scanned}` : 'Checked In',
+        });
       }
       return { ok: true, valid: true, r };
     } else {
       beep(false);
       if (showResultSheet) {
-        $('#invalidBadge').textContent = 'Not Valid';
-        $('#invalidTitle').textContent = 'This code isn’t on the list.';
-        $('#invalidSub').textContent = 'Send them to the registration team so we can fix it.';
-        showSheet('invalid');
+        triggerScanFeedback({
+          kind: 'bad',
+          name: 'Invalid QR',
+          code: input.code || '',
+          status: 'Not on guest list',
+        });
       } else {
         showToast('Guest code not valid');
       }
@@ -844,10 +890,12 @@ async function door(input, { showResultSheet = true, guest = null } = {}) {
     if (isQueueableError(e)) {
       if (!isQueueableDoorInput(input)) {
         if (showResultSheet) {
-          $('#invalidBadge').textContent = 'Not Valid';
-          $('#invalidTitle').textContent = 'Unrecognized QR or code.';
-          $('#invalidSub').textContent = 'Check the pass and try again.';
-          showSheet('invalid');
+          triggerScanFeedback({
+            kind: 'bad',
+            name: 'Unrecognized QR',
+            code: '',
+            status: 'Check pass and try again',
+          });
         }
         beep(false);
         return { ok: false, invalid: true };
@@ -885,9 +933,12 @@ async function door(input, { showResultSheet = true, guest = null } = {}) {
 
       beep(true);
       if (showResultSheet) {
-        $('#queuedTitle').textContent = known ? `${known.name} · Code ${known.code}` : input.code ? `Code ${input.code}` : 'Pass saved offline';
-        $('#queuedSub').textContent = 'No connection. Saved on this device and will check in automatically when back online.';
-        showSheet('queued');
+        triggerScanFeedback({
+          kind: 'queued',
+          name: known ? known.name : 'Saved Offline',
+          code: known?.code || input.code || '',
+          status: 'Queued · will sync automatically',
+        });
       }
       return { ok: true, queued: true };
     }
@@ -1006,6 +1057,7 @@ async function undoCheckIn(guest) {
     const r = await api('/api/scan/door', { method: 'POST', body: { id: g.id, undo: true } });
     if (r.tally) setTally(r.tally);
     if (typeof r.my_today === 'number') setMyToday(r.my_today);
+    if (typeof r.activity_cleared_at === 'number') activityClearedAt = Math.max(activityClearedAt, r.activity_cleared_at);
     saveGuestsCache();
     renderGuests();
     renderHistory();
@@ -1088,8 +1140,10 @@ async function flush() {
 
 window.addEventListener('online', () => {
   netBanner();
-  flush();
-  refreshGuests({ silent: true });
+  if (hasDoorMode()) {
+    flush();
+    refreshGuests({ silent: true });
+  }
 });
 window.addEventListener('offline', () => netBanner());
 
@@ -1441,8 +1495,37 @@ function buildCombinedHistory() {
     }
   }
 
-  return [...map.values()].sort((a, b) => toEpoch(b.checked_in_at) - toEpoch(a.checked_in_at));
+  return [...map.values()]
+    .filter((item) => !activityClearedAt || toEpoch(item.checked_in_at) >= activityClearedAt)
+    .sort((a, b) => toEpoch(b.checked_in_at) - toEpoch(a.checked_in_at));
 }
+
+function syncClearLogBtn() {
+  if (clearLogBtn) clearLogBtn.hidden = !canClearLog;
+}
+
+clearLogBtn?.addEventListener('click', () => {
+  if (!canClearLog) return;
+  openConfirm({
+    title: 'Clear live activity log?',
+    sub: 'Clear live activity log for all devices?',
+    okLabel: 'Clear Log',
+    danger: true,
+    onConfirm: async () => {
+      try {
+        const r = await api('/api/scan/activity/clear', { method: 'POST', body: {} });
+        activityClearedAt = Number(r?.cleared_at || Date.now());
+        localHistory = [];
+        store.set(K_HISTORY, []);
+        renderHistory();
+        showToast('Activity log cleared for all devices');
+      } catch (e) {
+        if (e.status === 401 || e.signin) showAuthExpired();
+        showToast(e.message || 'Could not clear log');
+      }
+    },
+  });
+});
 
 function renderHistory() {
   const rows = buildCombinedHistory();
@@ -1543,10 +1626,12 @@ async function collect(input) {
   try {
     const r = await api('/api/scan/collect/lookup', { method: 'POST', body: input });
     if (!r.found) {
-      $('#invalidBadge').textContent = 'Not Found';
-      $('#invalidTitle').textContent = 'No order found.';
-      $('#invalidSub').textContent = 'Check the order ID, or ask the shop manager.';
-      showSheet('invalid');
+      triggerScanFeedback({
+        kind: 'bad',
+        name: 'Order Not Found',
+        code: input.order_id || '',
+        status: 'Check order ID or ask shop manager',
+      });
       return beep(false);
     }
     beep(r.status === 'paid');
@@ -1626,6 +1711,7 @@ async function collect(input) {
 
 // ---------- Data Fetching & Refresh ----------
 async function refreshGuests({ silent = false } = {}) {
+  if (!hasDoorMode()) return;
   if (!silent) refreshBtn.classList.add('spinning');
   try {
     const r = await api('/api/scan/guests');
@@ -1636,6 +1722,7 @@ async function refreshGuests({ silent = false } = {}) {
     }
     if (r.tally) setTally(r.tally);
     if (typeof r.my_today === 'number') setMyToday(r.my_today);
+    if (typeof r.activity_cleared_at === 'number') activityClearedAt = Math.max(activityClearedAt, r.activity_cleared_at);
     saveGuestsCache();
     renderGuests();
     renderHistory();
@@ -1648,6 +1735,7 @@ async function refreshGuests({ silent = false } = {}) {
 }
 
 refreshBtn.addEventListener('click', () => {
+  if (!hasDoorMode()) return;
   flush();
   refreshGuests({ silent: false });
 });
@@ -1665,22 +1753,32 @@ function restoreSavedState() {
   if (['scan', 'guests', 'history', 'collect'].includes(savedTab)) activeTab = savedTab;
   deskSub = activeTab === 'history' ? 'history' : 'guests';
 
-  const savedHist = store.get(K_HISTORY, []);
-  localHistory = Array.isArray(savedHist) ? savedHist.slice(0, 100) : [];
+  if (mayHaveDoorRole()) {
+    const savedHist = store.get(K_HISTORY, []);
+    localHistory = Array.isArray(savedHist) ? savedHist.slice(0, 100) : [];
 
-  const cached = store.get(K_CACHE, null);
-  if (cached && Array.isArray(cached.guests)) {
-    guests = cached.guests;
-    rebuildGuestMap();
-    applyQueueOverlay();
-    if (cached.tally) setTally(cached.tally);
-    if (typeof cached.my_today === 'number') setMyToday(cached.my_today);
+    const cached = store.get(K_CACHE, null);
+    if (cached && Array.isArray(cached.guests)) {
+      guests = cached.guests;
+      rebuildGuestMap();
+      applyQueueOverlay();
+      if (cached.tally) setTally(cached.tally);
+      if (typeof cached.my_today === 'number') setMyToday(cached.my_today);
+    }
+  } else {
+    modes = ['collect'];
+    $('#paneRight').hidden = true;
+    $('#statsWrap').hidden = true;
+    for (const b of document.querySelectorAll('#phoneTabs .sc-tab')) {
+      if (b.dataset.tab !== 'collect') b.hidden = true;
+    }
   }
 
   // Show back-to-admin button only for staff with studio roles
   if (D.roles?.some((r) => ['creator', 'admin', 'shop_manager'].includes(r))) {
     $('#toStudio').hidden = false;
   }
+  syncClearLogBtn();
 
   setOneTap(oneTap, { persist: false });
   setFilter(activeFilter, { persist: false });
@@ -1705,24 +1803,40 @@ async function init() {
     const r = await api('/api/scan/me');
     me = r || me;
     modes = Array.isArray(r.modes) && r.modes.length ? r.modes : ['door'];
+    if (typeof r.can_clear_log === 'boolean') canClearLog = r.can_clear_log;
+    if (typeof r.activity_cleared_at === 'number') activityClearedAt = Math.max(activityClearedAt, r.activity_cleared_at);
+    syncClearLogBtn();
     if (r.tally) setTally(r.tally);
     if (typeof r.my_today === 'number') setMyToday(r.my_today);
 
+    const hasDoor = modes.includes('door');
     const hasCollect = modes.includes('collect');
+    $('#paneRight').hidden = !hasDoor;
+    $('#statsWrap').hidden = !hasDoor;
     $('#tabCollect').hidden = !hasCollect;
     $('#deskModes').hidden = modes.length <= 1;
-    if (walkinLink) walkinLink.hidden = !modes.includes('door');
+    if (walkinLink) walkinLink.hidden = !hasDoor;
+    for (const b of document.querySelectorAll('#phoneTabs .sc-tab')) {
+      if (b.dataset.tab !== 'collect') b.hidden = !hasDoor;
+    }
+    if (!hasDoor) {
+      guests = [];
+      guestMap = new Map();
+      localHistory = [];
+    }
     renderGuests();
     renderHistory();
 
     // Now apply exact restored tab (including 'collect' if permitted)
-    const restoredTab = prefGet(K_TAB, 'scan');
-    if (restoredTab === 'collect' && hasCollect) {
+    const restoredTab = prefGet(K_TAB, hasDoor ? 'scan' : 'collect');
+    if (!hasDoor && hasCollect) {
+      setMode('collect');
       setTab('collect', { persist: false });
-    } else if (['scan', 'guests', 'history'].includes(restoredTab)) {
+    } else if (restoredTab === 'collect' && hasCollect) {
+      setTab('collect', { persist: false });
+    } else if (['scan', 'guests', 'history'].includes(restoredTab) && hasDoor) {
       setTab(restoredTab, { persist: false });
-      if (modes.includes('door')) setMode('door');
-      else setMode(modes[0]);
+      setMode('door');
     } else {
       setMode(modes[0]);
       setTab(modes[0] === 'collect' ? 'collect' : 'scan', { persist: false });
@@ -1741,14 +1855,14 @@ async function init() {
   }
 
   // Silent initial sync & queue drain
-  if (navigator.onLine) {
+  if (navigator.onLine && hasDoorMode()) {
     flush();
     refreshGuests({ silent: true });
   }
 
   // Silent 20s background polling while visible & online
   setInterval(() => {
-    if (!document.hidden && navigator.onLine) {
+    if (!document.hidden && navigator.onLine && hasDoorMode()) {
       refreshGuests({ silent: true });
       if (getQueue().length) flush();
     }

@@ -26,14 +26,16 @@ export function loadScript(src) {
 
 let bootPromise = null;
 
-export function bootMotion({ lerp = 0.1, syncTouch = true, smoothWheel = true, skipLenis = false } = {}) {
+export function bootMotion({ lerp = 0.1, smoothWheel = true, skipLenis = false } = {}) {
   if (bootPromise) return bootPromise;
   const rm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const isTouch = matchMedia('(pointer: coarse)').matches || innerWidth <= 760;
+  const useLenis = !isTouch && !skipLenis && !rm;
   bootPromise = (async () => {
     try {
       if (!window.gsap) await loadScript('/vendor/gsap.min.js');
       if (!window.ScrollTrigger) await loadScript('/vendor/ScrollTrigger.min.js');
-      if (!skipLenis && !rm && !window.Lenis) await loadScript('/vendor/lenis.min.js').catch(() => null);
+      if (useLenis && !window.Lenis) await loadScript('/vendor/lenis.min.js').catch(() => null);
     } catch {
       return { gsap: window.gsap || null, ST: window.ScrollTrigger || null, lenis: window.__ayLenis || null, rm };
     }
@@ -44,25 +46,26 @@ export function bootMotion({ lerp = 0.1, syncTouch = true, smoothWheel = true, s
       ST.config({ ignoreMobileResize: true });
     }
     let lenis = window.__ayLenis || null;
-    if (!skipLenis && !rm && !lenis && window.Lenis && gsap) {
-      lenis = new window.Lenis({ lerp, smoothWheel, syncTouch });
+    if (useLenis && !lenis && window.Lenis && gsap) {
+      lenis = new window.Lenis({ lerp, smoothWheel, syncTouch: false, autoRaf: false });
       window.__ayLenis = lenis;
       if (ST) lenis.on('scroll', ST.update);
       gsap.ticker.add((t) => lenis.raf(t * 1000));
       gsap.ticker.lagSmoothing(0);
-      // Smooth anchor navigation across the page
-      for (const a of document.querySelectorAll('a[href^="#"]')) {
-        if (a.dataset.lenisBound) continue;
-        a.dataset.lenisBound = '1';
-        a.addEventListener('click', (e) => {
-          const href = a.getAttribute('href');
-          if (!href || href.length < 2) return;
-          const target = document.querySelector(href);
-          if (!target) return;
-          e.preventDefault();
-          lenis.scrollTo(target, { duration: 1.15, offset: -56 });
-        });
-      }
+    }
+    // Smooth anchor navigation across the page
+    for (const a of document.querySelectorAll('a[href^="#"]')) {
+      if (a.dataset.lenisBound) continue;
+      a.dataset.lenisBound = '1';
+      a.addEventListener('click', (e) => {
+        const href = a.getAttribute('href');
+        if (!href || href.length < 2) return;
+        const target = document.querySelector(href);
+        if (!target) return;
+        e.preventDefault();
+        if (lenis) lenis.scrollTo(target, { duration: 1.15, offset: -56 });
+        else target.scrollIntoView({ behavior: rm ? 'auto' : 'smooth' });
+      });
     }
     return { gsap, ST, lenis, rm };
   })();

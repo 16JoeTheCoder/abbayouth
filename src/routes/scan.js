@@ -1,9 +1,26 @@
 // XYZ Scanner App API: door check-in, guest list, and merch collection.
 import { json, body, fail, str, rateLimit } from '../lib/http.js';
 import { can } from '../lib/auth.js';
-import { audit } from '../lib/store.js';
+import { audit, putKv } from '../lib/store.js';
 import { verifyToken, tokenFrom } from '../lib/sign.js';
 import { orderItems } from '../lib/shop.js';
+
+const ACTIVITY_CLEARED_KEY = 'set:activity_cleared_at';
+
+export async function getActivityClearedAt(env) {
+  try {
+    const row = await env.DB.prepare('SELECT value FROM kv WHERE key = ?').bind(ACTIVITY_CLEARED_KEY).first();
+    if (!row || !row.value) return 0;
+    const n = Number(JSON.parse(row.value));
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function canClearActivity(user) {
+  return can(user, 'form') || can(user, 'shop');
+}
 
 export function wibDayStartMs(now = Date.now()) {
   const offset = 7 * 3600e3;
@@ -28,18 +45,128 @@ export async function me(req, env, user) {
   if (can(user, 'collect')) modes.push('collect');
   await env.DB.prepare('INSERT INTO staff_seen (email, at) VALUES (?, ?) ON CONFLICT(email) DO UPDATE SET at = excluded.at').bind(user.email, Date.now()).run().catch(() => {});
   const isDoor = can(user, 'door');
-  const out = { email: user.email, modes, tally: isDoor ? await tally(env) : null };
+  const [t, clearedAt] = await Promise.all([
+    isDoor ? tally(env) : Promise.resolve(null),
+    getActivityClearedAt(env),
+  ]);
+  const out = {
+    email: user.email,
+    modes,
+    tally: t,
+    can_clear_log: canClearActivity(user),
+    activity_cleared_at: clearedAt,
+  };
   if (isDoor) out.my_today = await myToday(env, user.email);
   return json(out);
 }
 
+async function todayWalkins(env, dayStart = wibDayStartMs()) {
+  const r = await env.DB.prepare("SELECT COUNT(*) AS n FROM audit WHERE action = 'walkin.register' AND at >= ?")
+    .bind(dayStart)
+    .first();
+  return Number(r?.n || 0);
+}
+
+async function todayMerch(env, dayStart = wibDayStartMs()) {
+  const r = await env.DB.prepare(
+    "SELECT COUNT(*) AS cnt, COALESCE(SUM(subtotal), 0) AS rev FROM orders WHERE created_at >= ? AND status IN ('paid', 'collected', 'pending')",
+  )
+    .bind(dayStart)
+    .first();
+  return { count: Number(r?.cnt || 0), revenue: Number(r?.rev || 0) };
+}
+
 export async function guests(req, env, user) {
   if (!can(user, 'door')) fail(403, 'door mode is not on your account');
-  const rows = await env.DB.prepare('SELECT id, name, code, checked_in_at, checked_in_by FROM registrations ORDER BY name COLLATE NOCASE ASC').all();
+  const [rows, t, mine, walkins, clearedAt] = await Promise.all([
+    env.DB.prepare('SELECT id, name, code, registered_at, checked_in_at, checked_in_by FROM registrations ORDER BY name COLLATE NOCASE ASC').all(),
+    tally(env),
+    myToday(env, user.email),
+    todayWalkins(env),
+    getActivityClearedAt(env),
+  ]);
   return json({
     guests: rows.results || [],
-    tally: await tally(env),
-    my_today: await myToday(env, user.email),
+    tally: t,
+    my_today: mine,
+    today_walkins: walkins,
+    activity_cleared_at: clearedAt,
+    server_time: Date.now(),
+  });
+}
+
+export async function clearActivity(req, env, user) {
+  if (!canClearActivity(user)) fail(403, 'admin access required to clear activity log');
+  const now = Date.now();
+  await putKv(env, ACTIVITY_CLEARED_KEY, now, user.email);
+  await audit(env, user.email, 'activity.clear', 'all', { cleared_at: now });
+  return json({ ok: true, cleared_at: now });
+}
+
+export async function activity(req, env, user) {
+  const allowDoor = can(user, 'door');
+  const allowShop = can(user, 'shop');
+  if (!allowDoor && !allowShop) fail(403, 'no access');
+
+  const actions = [];
+  if (allowDoor) actions.push('walkin.register', 'checkin.scan', 'checkin.undo');
+  if (allowShop) actions.push('preorder.create', 'order.collect', 'order.collect_undo');
+  const placeholders = actions.map(() => '?').join(',');
+  const dayStart = wibDayStartMs();
+  const clearedAt = await getActivityClearedAt(env);
+
+  const [evRes, t, mine, walkins, merch] = await Promise.all([
+    env.DB.prepare(
+      `SELECT a.id, a.at, a.actor, a.action, a.target, a.detail,
+              r.name AS reg_name, r.code AS reg_code, r.checked_in_at,
+              o.name AS order_name, o.status AS order_status, o.subtotal AS order_subtotal
+       FROM audit a
+       LEFT JOIN registrations r ON r.id = a.target AND a.action IN ('walkin.register', 'checkin.scan', 'checkin.undo')
+       LEFT JOIN orders o ON o.id = a.target AND a.action IN ('preorder.create', 'order.collect', 'order.collect_undo')
+       WHERE a.action IN (${placeholders}) AND a.at >= ?
+       ORDER BY a.at DESC
+       LIMIT 50`,
+    )
+      .bind(...actions, clearedAt)
+      .all(),
+    allowDoor ? tally(env) : Promise.resolve(null),
+    allowDoor ? myToday(env, user.email) : Promise.resolve(0),
+    allowDoor ? todayWalkins(env, dayStart) : Promise.resolve(0),
+    allowShop ? todayMerch(env, dayStart) : Promise.resolve({ count: 0, revenue: 0 }),
+  ]);
+
+  const events = (evRes.results || []).map((row) => {
+    let detail = null;
+    if (row.detail) {
+      try {
+        detail = JSON.parse(row.detail);
+      } catch {
+        detail = null;
+      }
+    }
+    return {
+      id: row.id,
+      at: row.at,
+      actor: row.actor,
+      action: row.action,
+      target: row.target,
+      detail,
+      reg_name: row.reg_name ?? null,
+      reg_code: row.reg_code ?? null,
+      checked_in_at: row.checked_in_at ?? null,
+      order_name: row.order_name ?? null,
+      order_status: row.order_status ?? null,
+      order_subtotal: row.order_subtotal ?? null,
+    };
+  });
+
+  return json({
+    events,
+    tally: t,
+    my_today: mine,
+    today_walkins: walkins,
+    today_merch: merch,
+    activity_cleared_at: clearedAt,
     server_time: Date.now(),
   });
 }

@@ -643,3 +643,315 @@ test('Soft-Run MCP tool, /b/<token> folder, scanning, cron auto-delete, and prod
     await ctx.done();
   });
 });
+
+test('GET /desk serves 200 for door/shop staff (injectTheme: false) and redirects unauthenticated users 302', async () => {
+  await withMockRewriter(async () => {
+    const env = await makeEnv();
+    const ctx = makeCtx();
+
+    // Unauthenticated (DEV_MODE off, no Access JWT) -> 302 redirect to staff login with return path /desk
+    const unauthEnv = { ...env, DEV_MODE: '', DEV_AUTH_EMAIL: '' };
+    const unauthRes = await worker.fetch(new Request('https://abbayouthpluit.com/desk'), unauthEnv, ctx);
+    assert.equal(unauthRes.status, 302);
+    assert.ok(unauthRes.headers.get('Location').includes('next=%2Fdesk'));
+    assert.equal(unauthRes.headers.get('Cache-Control'), 'no-store');
+
+    // Door staff -> 200 with can_door: true, can_shop: false
+    const doorRes = await worker.fetch(
+      new Request('https://abbayouthpluit.com/desk', { headers: { 'X-Dev-Email': 'usher@church.id' } }),
+      env,
+      ctx,
+    );
+    assert.equal(doorRes.status, 200);
+    const doorHtml = await doorRes.text();
+    assert.equal(doorHtml.includes('--panel:#0B0012'), false, 'must not inject legacy D1 theme');
+    const doorData = JSON.parse(doorHtml.match(/<script[^>]*id="page-data"[^>]*>([\s\S]*?)<\/script>/)[1]);
+    assert.equal(doorData.email, 'usher@church.id');
+    assert.equal(doorData.can_door, true);
+    assert.equal(doorData.can_shop, false);
+
+    // Shop staff -> 200 with can_shop: true, can_door: false
+    const shopRes = await worker.fetch(
+      new Request('https://abbayouthpluit.com/desk', { headers: { 'X-Dev-Email': 'shop@church.id' } }),
+      env,
+      ctx,
+    );
+    assert.equal(shopRes.status, 200);
+    const shopHtml = await shopRes.text();
+    const shopData = JSON.parse(shopHtml.match(/<script[^>]*id="page-data"[^>]*>([\s\S]*?)<\/script>/)[1]);
+    assert.equal(shopData.can_shop, true);
+    assert.equal(shopData.can_door, false);
+
+    await ctx.done();
+  });
+});
+
+test('GET /api/scan/activity returns joined walk-in, check-in, undo, and merch events filtered by role + accurate live counters', async () => {
+  const env = await makeEnv();
+  const ctx = makeCtx();
+  const now = Date.now();
+
+  // Seed drop/product/variant for merch event
+  const dropId = (
+    await env.DB.prepare(
+      "INSERT INTO drops (slug, number, name, template, status, opens_at, created_at) VALUES ('act-drop', 'drop 01', 'act drop', 'lineup', 'published', ?, ?)",
+    )
+      .bind(now - 1000, now)
+      .run()
+  ).meta.last_row_id;
+  const prodId = (
+    await env.DB.prepare(
+      "INSERT INTO products (drop_id, slug, name, subtitle, price, active, sort) VALUES (?, 'act-tee', 'act tee', '', 150000, 1, 1)",
+    )
+      .bind(dropId)
+      .run()
+  ).meta.last_row_id;
+  const varId = (
+    await env.DB.prepare(
+      "INSERT INTO variants (product_id, label, total, sold_paid, held, sold_onsite, in_stock, sort) VALUES (?, 'L', 5, 0, 0, 0, 1, 1)",
+    )
+      .bind(prodId)
+      .run()
+  ).meta.last_row_id;
+
+  // Skip non-core fields for fast walkin test
+  const nonCoreIds = DEFAULT_FORM.questions.filter((q) => !q.core && !q.retired).map((q) => q.id);
+  await worker.fetch(
+    new Request('https://abbayouthpluit.com/api/admin/walkin/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'https://abbayouthpluit.com', 'X-Dev-Email': 'admin@church.id' },
+      body: JSON.stringify({ skip_ids: nonCoreIds }),
+    }),
+    env,
+    ctx,
+  );
+
+  // 1. Walk-in register (auto checked in)
+  const wRes = await worker.fetch(
+    new Request('https://abbayouthpluit.com/api/admin/walkin/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'https://abbayouthpluit.com', 'X-Dev-Email': 'usher@church.id' },
+      body: JSON.stringify({ answers: { name: 'Walkin One', whatsapp: '081234560001', email: 'w1@example.com' }, check_in_now: true }),
+    }),
+    env,
+    ctx,
+  );
+  assert.equal(wRes.status, 200);
+  const wJson = await wRes.json();
+
+  // 2. Undo check-in, then re-check-in via /api/scan/door
+  await worker.fetch(
+    new Request('https://abbayouthpluit.com/api/scan/door', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'https://abbayouthpluit.com', 'X-Dev-Email': 'usher@church.id' },
+      body: JSON.stringify({ id: wJson.id, undo: true }),
+    }),
+    env,
+    ctx,
+  );
+  await worker.fetch(
+    new Request('https://abbayouthpluit.com/api/scan/door', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'https://abbayouthpluit.com', 'X-Dev-Email': 'usher@church.id' },
+      body: JSON.stringify({ id: wJson.id, method: 'card' }),
+    }),
+    env,
+    ctx,
+  );
+
+  // 3. On-site POS merch sale
+  const mRes = await worker.fetch(
+    new Request('https://abbayouthpluit.com/api/admin/preorder/create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'https://abbayouthpluit.com', 'X-Dev-Email': 'shop@church.id' },
+      body: JSON.stringify({
+        buyer: { name: 'POS Buyer', quick_pos: true },
+        items: [{ variant_id: varId, qty: 1 }],
+        mode: 'onsite',
+        method: 'cash',
+      }),
+    }),
+    env,
+    ctx,
+  );
+  assert.equal(mRes.status, 200);
+  const mJson = await mRes.json();
+
+  // Admin sees all 4 actions with joined names/codes/order info + counters
+  const adminAct = await (
+    await worker.fetch(
+      new Request('https://abbayouthpluit.com/api/scan/activity', { headers: { 'X-Dev-Email': 'admin@church.id' } }),
+      env,
+      ctx,
+    )
+  ).json();
+  const actions = adminAct.events.map((e) => e.action);
+  assert.ok(actions.includes('walkin.register'));
+  assert.ok(actions.includes('checkin.undo'));
+  assert.ok(actions.includes('checkin.scan'));
+  assert.ok(actions.includes('preorder.create'));
+  const walkEv = adminAct.events.find((e) => e.action === 'walkin.register');
+  assert.equal(walkEv.reg_name, 'Walkin One');
+  assert.equal(walkEv.reg_code, wJson.code);
+  const merchEv = adminAct.events.find((e) => e.action === 'preorder.create');
+  assert.equal(merchEv.order_name, 'POS Buyer');
+  assert.equal(merchEv.target, mJson.id);
+  assert.equal(merchEv.order_subtotal, 150000);
+  assert.equal(adminAct.today_walkins, 1);
+  assert.deepEqual(adminAct.today_merch, { count: 1, revenue: 150000 });
+  assert.deepEqual(adminAct.tally, { in: 1, total: 1 });
+
+  // Door-only staff sees only door actions (no merch) + accurate my_today
+  const doorAct = await (
+    await worker.fetch(
+      new Request('https://abbayouthpluit.com/api/scan/activity', { headers: { 'X-Dev-Email': 'usher@church.id' } }),
+      env,
+      ctx,
+    )
+  ).json();
+  assert.equal(doorAct.my_today, 1);
+  assert.ok(doorAct.events.every((e) => ['walkin.register', 'checkin.scan', 'checkin.undo'].includes(e.action)));
+
+  // Shop-only staff sees only merch actions (no door)
+  const shopAct = await (
+    await worker.fetch(
+      new Request('https://abbayouthpluit.com/api/scan/activity', { headers: { 'X-Dev-Email': 'shop@church.id' } }),
+      env,
+      ctx,
+    )
+  ).json();
+  assert.ok(shopAct.events.every((e) => ['preorder.create', 'order.collect', 'order.collect_undo'].includes(e.action)));
+
+  // Unauthorized caller (no roles) gets 403
+  const noRoleRes = await worker.fetch(
+    new Request('https://abbayouthpluit.com/api/scan/activity', { headers: { 'X-Dev-Email': 'nobody@church.id' } }),
+    env,
+    ctx,
+  );
+  assert.equal(noRoleRes.status, 403);
+
+  // /api/scan/guests is enriched with registered_at and today_walkins
+  const gRes = await (
+    await worker.fetch(
+      new Request('https://abbayouthpluit.com/api/scan/guests', { headers: { 'X-Dev-Email': 'usher@church.id' } }),
+      env,
+      ctx,
+    )
+  ).json();
+  assert.equal(gRes.today_walkins, 1);
+  assert.equal(typeof gRes.guests[0].registered_at, 'number');
+
+  await ctx.done();
+});
+
+test('POST /api/scan/activity/clear enforces admin-only access (403 for door-only) and hides older events via kv watermark without deleting audit rows', async () => {
+  const env = await makeEnv();
+  const ctx = makeCtx();
+  const now = Date.now();
+
+  // Seed one guest and check them in so there is an audit event
+  await env.DB.prepare(
+    "INSERT INTO registrations (id, code, name, email, whatsapp, answers, form_version, registered_at) VALUES ('cl-g1', '44444', 'Clear Test Guest', 'clear@example.com', '+628111119999', '{}', 1, ?)",
+  )
+    .bind(now - 5000)
+    .run();
+
+  await worker.fetch(
+    new Request('https://abbayouthpluit.com/api/scan/door', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'https://abbayouthpluit.com', 'X-Dev-Email': 'usher@church.id' },
+      body: JSON.stringify({ id: 'cl-g1', method: 'card' }),
+    }),
+    env,
+    ctx,
+  );
+
+  // Backdate the audit row slightly so cleared_at > a.at deterministically
+  await env.DB.prepare("UPDATE audit SET at = ? WHERE target = 'cl-g1'").bind(now - 2000).run();
+
+  // Verify event is visible before clear
+  const beforeRes = await (
+    await worker.fetch(
+      new Request('https://abbayouthpluit.com/api/scan/activity', { headers: { 'X-Dev-Email': 'admin@church.id' } }),
+      env,
+      ctx,
+    )
+  ).json();
+  assert.equal(beforeRes.events.length, 1);
+
+  // Registration-only door staff MUST receive 403
+  const doorClear = await worker.fetch(
+    new Request('https://abbayouthpluit.com/api/scan/activity/clear', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'https://abbayouthpluit.com', 'X-Dev-Email': 'usher@church.id' },
+      body: '{}',
+    }),
+    env,
+    ctx,
+  );
+  assert.equal(doorClear.status, 403);
+
+  // Admin succeeds and sets kv['set:activity_cleared_at'] watermark
+  const adminClear = await worker.fetch(
+    new Request('https://abbayouthpluit.com/api/scan/activity/clear', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'https://abbayouthpluit.com', 'X-Dev-Email': 'admin@church.id' },
+      body: '{}',
+    }),
+    env,
+    ctx,
+  );
+  assert.equal(adminClear.status, 200);
+  const clearJson = await adminClear.json();
+  assert.equal(clearJson.ok, true);
+  assert.ok(typeof clearJson.cleared_at === 'number' && clearJson.cleared_at > 0);
+
+  // Watermark persisted in kv, and raw audit rows were NOT deleted
+  const kvRow = await env.DB.prepare("SELECT value FROM kv WHERE key = 'set:activity_cleared_at'").first();
+  assert.ok(kvRow);
+  const rawAudit = await env.DB.prepare("SELECT COUNT(*) AS n FROM audit WHERE target = 'cl-g1'").first();
+  assert.equal(rawAudit.n, 1, 'clear log must be non-destructive to D1 audit rows');
+
+  // Activity endpoint now returns 0 events (older event filtered out)
+  const afterRes = await (
+    await worker.fetch(
+      new Request('https://abbayouthpluit.com/api/scan/activity', { headers: { 'X-Dev-Email': 'admin@church.id' } }),
+      env,
+      ctx,
+    )
+  ).json();
+  assert.equal(afterRes.events.length, 0);
+  assert.equal(afterRes.activity_cleared_at, clearJson.cleared_at);
+
+  // New event AFTER clear appears cleanly
+  await worker.fetch(
+    new Request('https://abbayouthpluit.com/api/scan/door', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'https://abbayouthpluit.com', 'X-Dev-Email': 'usher@church.id' },
+      body: JSON.stringify({ id: 'cl-g1', undo: true }),
+    }),
+    env,
+    ctx,
+  );
+  const afterNew = await (
+    await worker.fetch(
+      new Request('https://abbayouthpluit.com/api/scan/activity', { headers: { 'X-Dev-Email': 'admin@church.id' } }),
+      env,
+      ctx,
+    )
+  ).json();
+  assert.equal(afterNew.events.length, 1);
+  assert.equal(afterNew.events[0].action, 'checkin.undo');
+
+  // /api/scan/me exposes can_clear_log accurately per role
+  const meUsher = await (
+    await worker.fetch(new Request('https://abbayouthpluit.com/api/scan/me', { headers: { 'X-Dev-Email': 'usher@church.id' } }), env, ctx)
+  ).json();
+  const meAdmin = await (
+    await worker.fetch(new Request('https://abbayouthpluit.com/api/scan/me', { headers: { 'X-Dev-Email': 'admin@church.id' } }), env, ctx)
+  ).json();
+  assert.equal(meUsher.can_clear_log, false);
+  assert.equal(meAdmin.can_clear_log, true);
+
+  await ctx.done();
+});

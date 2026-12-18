@@ -69,8 +69,41 @@ function topBar(d, back, extra) {
 }
 
 // ------------------------------------------------------------------ the drop's pieces as cards
-function pieceCards(v, d) {
+function pieceCards(v, d, fulfillment = { default: 'preorder', products: {} }) {
   const prods = d.products.slice().sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0) || (a.sort ?? 0) - (b.sort ?? 0) || a.id - b.id);
+  const fState = { default: fulfillment?.default || 'preorder', products: { ...(fulfillment?.products || {}) } };
+  const modeOf = (p) => fState.products[String(p.id)] || fState.default || 'preorder';
+  const pillRefs = new Map();
+
+  const syncPills = () => {
+    for (const [pid, btn] of pillRefs.entries()) {
+      const m = fState.products[String(pid)] || fState.default || 'preorder';
+      const isIn = m === 'in_stock';
+      btn.className = 'btn sm ' + (isIn ? 'okc' : '');
+      btn.style.background = isIn ? 'rgba(25,224,200,.16)' : 'rgba(255,77,0,.14)';
+      btn.style.borderColor = isIn ? '#19E0C8' : '#FF4D00';
+      btn.style.color = isIn ? '#19E0C8' : '#FF8547';
+      btn.textContent = isIn ? 'In Stock · POS' : 'Preorder';
+      btn.setAttribute('aria-pressed', String(isIn));
+    }
+  };
+
+  const setAll = async (mode, btn) => {
+    await act(
+      btn,
+      async () => {
+        const res = await api('/api/admin/preorder/fulfillment', { method: 'POST', body: { default: mode, products: {} } });
+        fState.default = res.fulfillment.default;
+        fState.products = { ...(res.fulfillment.products || {}) };
+        syncPills();
+      },
+      mode === 'in_stock' ? 'All products set to In Stock · POS' : 'All products set to Preorder',
+    );
+  };
+
+  const allInStockBtn = h('button.btn.sm', { type: 'button', onclick: (e) => setAll('in_stock', e.currentTarget) }, 'Set All: In Stock');
+  const allPreorderBtn = h('button.btn.sm', { type: 'button', onclick: (e) => setAll('preorder', e.currentTarget) }, 'Set All: Preorder');
+
   const add = h('button.btn.pri.sm', { type: 'button' }, svg(ICON.plus, 14, 2.4), 'Add a piece');
   add.onclick = () => act(add, async () => {
     const x = await api('/api/studio/products', { method: 'POST', body: { drop_id: d.id, name: 'new piece', price: 0, active: false } });
@@ -79,16 +112,38 @@ function pieceCards(v, d) {
   }, 'Piece added. It stays hidden until you switch it on.');
   const card = (p) => {
     const t = thumb(d, p);
+    const boothPill = h('button.btn.sm', {
+      type: 'button',
+      title: 'Click to toggle booth status between In Stock · POS and Preorder',
+      onclick: async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const nextMode = modeOf(p) === 'in_stock' ? 'preorder' : 'in_stock';
+        await act(
+          boothPill,
+          async () => {
+            const res = await api('/api/admin/preorder/fulfillment', { method: 'POST', body: { product_id: p.id, mode: nextMode } });
+            fState.default = res.fulfillment.default;
+            fState.products = { ...(res.fulfillment.products || {}) };
+            syncPills();
+          },
+          `${p.name}: ${nextMode === 'in_stock' ? 'In Stock · POS' : 'Preorder'}`,
+        );
+      },
+    });
+    pillRefs.set(p.id, boothPill);
     const el = h('li.mc' + (p.active ? '' : '.off'),
       h('a.mc-a', { href: `#/drops/${d.id}/${p.id}` },
         h('span.mc-ph', t ? h('img', { src: t, alt: '', loading: 'lazy', decoding: 'async' }) : h('span.noimg', p.name)),
         h('span.mc-t', h('b', p.name), h('span', idr(p.price)), h('span.mute.small', stockLine(p)))),
-      h('label.mc-sw', sw(p.active, `${p.name} visible on the shop`, async (on) => {
-        await api(`/api/studio/products/${p.id}`, { method: 'PUT', body: { active: on } });
-        p.active = on ? 1 : 0;
-        el.classList.toggle('off', !on);
-        toast(on ? `${p.name} is visible` : `${p.name} is hidden from the shop`);
-      }), h('span.small', 'Visible')));
+      h('div.mc-sw', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' } },
+        h('label', { style: { display: 'inline-flex', alignItems: 'center', gap: '8px' } }, sw(p.active, `${p.name} visible on the shop`, async (on) => {
+          await api(`/api/studio/products/${p.id}`, { method: 'PUT', body: { active: on } });
+          p.active = on ? 1 : 0;
+          el.classList.toggle('off', !on);
+          toast(on ? `${p.name} is visible` : `${p.name} is hidden from the shop`);
+        }), h('span.small', 'Visible')),
+        boothPill));
     return el;
   };
   const delDrop = h(
@@ -111,19 +166,23 @@ function pieceCards(v, d) {
   v.replaceChildren(h('div.se',
     topBar(d, { href: '#/drops', label: 'Back to merch' }, [h('a.btn.ghost.sm', { href: `#/drops/${d.id}/advanced` }, 'Drop details'), delDrop]),
     h('div.page.mc-page',
-      h('div.page-hd', h('h2', `${prods.length} piece${prods.length === 1 ? '' : 's'}`), h('div.acts', add)),
+      h('div.page-hd', h('h2', `${prods.length} piece${prods.length === 1 ? '' : 's'}`), h('div.acts', allInStockBtn, allPreorderBtn, h('a.btn.sm', { href: '/desk#merch' }, 'Open /desk →'), add)),
       prods.length ? h('ul.mc-grid', prods.map(card)) : h('div.panel.empty', 'No pieces yet. Add the first one.'),
-      h('p.mute.small', 'Click a piece to edit its name, price, description, colours and sizes. Hidden pieces don’t show on the shop.'))));
+      h('p.mute.small', 'Click a piece to edit its name, price, description, colours and sizes. Use the Booth Status pill to switch any product between In Stock · POS and Preorder.'))));
+  syncPills();
 }
 
 export async function shopEditor(v, [id, pick]) {
-  const r = await api('/api/studio/shop');
+  const [r, preBoot] = await Promise.all([
+    api('/api/studio/shop'),
+    api('/api/admin/preorder/boot').catch(() => ({ fulfillment: { default: 'preorder', products: {} } })),
+  ]);
   const d = r.drops.find((x) => String(x.id) === String(id));
   if (!d) {
     v.replaceChildren(h('div.page', h('h1', 'Drop not found'), h('a.btn', { href: '#/drops' }, 'Back to merch')));
     return;
   }
-  if (!pick) return pieceCards(v, d);
+  if (!pick) return pieceCards(v, d, preBoot?.fulfillment);
   const prods = d.products.slice().sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0) || (a.sort ?? 0) - (b.sort ?? 0) || a.id - b.id);
   let cur = prods.find((p) => String(p.id) === String(pick)) || prods[0];
   let dirty = false;

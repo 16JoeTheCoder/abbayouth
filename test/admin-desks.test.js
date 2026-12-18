@@ -510,3 +510,140 @@ test('Preorder Desk API: boot hides soft-run guests, paid/hold atomic batch, 409
   assert.equal(boot2.recent.length, 2);
   assert.match(boot2.recent[0].items_summary, /hero tee \(Black · M\) x1/);
 });
+
+test('Fulfillment mode toggle (in_stock vs preorder) & On-Site POS checkout (mode: onsite, quick_pos, 409 atomic rollback)', async () => {
+  const env = await makeEnv();
+  const now = Date.now();
+
+  const dropRes = await env.DB.prepare(
+    "INSERT INTO drops (slug, number, name, template, status, opens_at, created_at) VALUES ('pos-drop', 'drop 02', 'pos drop', 'lineup', 'published', ?, ?)",
+  )
+    .bind(now - 1000, now)
+    .run();
+  const dropId = dropRes.meta.last_row_id;
+
+  const prod1 = (
+    await env.DB.prepare(
+      "INSERT INTO products (drop_id, slug, name, subtitle, price, active, sort) VALUES (?, 'tee-a', 'tee a', 'cotton', 150000, 1, 1)",
+    )
+      .bind(dropId)
+      .run()
+  ).meta.last_row_id;
+
+  const prod2 = (
+    await env.DB.prepare(
+      "INSERT INTO products (drop_id, slug, name, subtitle, price, active, sort) VALUES (?, 'cap-b', 'cap b', 'twill', 99000, 1, 2)",
+    )
+      .bind(dropId)
+      .run()
+  ).meta.last_row_id;
+
+  const var1 = (
+    await env.DB.prepare(
+      "INSERT INTO variants (product_id, label, total, sold_paid, held, sold_onsite, in_stock, sort) VALUES (?, 'M', 2, 0, 0, 0, 1, 1)",
+    )
+      .bind(prod1)
+      .run()
+  ).meta.last_row_id;
+
+  const var2 = (
+    await env.DB.prepare(
+      "INSERT INTO variants (product_id, label, total, sold_paid, held, sold_onsite, in_stock, sort) VALUES (?, 'OS', 1, 0, 0, 0, 1, 1)",
+    )
+      .bind(prod2)
+      .run()
+  ).meta.last_row_id;
+
+  // Registration-only staff cannot toggle fulfillment
+  const forbidFul = await hit(env, '/api/admin/preorder/fulfillment', {
+    method: 'POST',
+    email: 'usher@church.id',
+    body: { default: 'in_stock' },
+  });
+  assert.equal(forbidFul.status, 403);
+
+  // Per-product toggle: prod1 -> in_stock, default stays preorder
+  const perProd = await hit(env, '/api/admin/preorder/fulfillment', {
+    method: 'POST',
+    email: 'shop@church.id',
+    body: { product_id: prod1, mode: 'in_stock' },
+  });
+  assert.equal(perProd.status, 200);
+  const perJson = await perProd.json();
+  assert.equal(perJson.ok, true);
+  assert.equal(perJson.fulfillment.default, 'preorder');
+  assert.equal(perJson.fulfillment.products[String(prod1)], 'in_stock');
+
+  // Verify kv['set:merch_fulfillment'] persisted and /boot reflects fulfillment_mode per product
+  const kvRow = await env.DB.prepare("SELECT value FROM kv WHERE key = 'set:merch_fulfillment'").first();
+  assert.ok(kvRow);
+  const boot1 = await (await hit(env, '/api/admin/preorder/boot', { email: 'shop@church.id' })).json();
+  const d1 = boot1.drops.find((d) => d.slug === 'pos-drop');
+  assert.equal(d1.products.find((p) => p.id === prod1).fulfillment_mode, 'in_stock');
+  assert.equal(d1.products.find((p) => p.id === prod2).fulfillment_mode, 'preorder');
+
+  // Booth-wide toggle: Set all to in_stock
+  const bulkRes = await hit(env, '/api/admin/preorder/fulfillment', {
+    method: 'POST',
+    email: 'shop@church.id',
+    body: { default: 'in_stock', products: {} },
+  });
+  assert.equal(bulkRes.status, 200);
+  const boot2 = await (await hit(env, '/api/admin/preorder/boot', { email: 'shop@church.id' })).json();
+  const d2 = boot2.drops.find((d) => d.slug === 'pos-drop');
+  assert.equal(d2.products.find((p) => p.id === prod1).fulfillment_mode, 'in_stock');
+  assert.equal(d2.products.find((p) => p.id === prod2).fulfillment_mode, 'in_stock');
+
+  // On-Site POS checkout with quick_pos: true (no email / whatsapp required!)
+  const posRes = await hit(env, '/api/admin/preorder/create', {
+    method: 'POST',
+    email: 'shop@church.id',
+    body: {
+      buyer: { name: '', email: '', whatsapp: '', quick_pos: true },
+      items: [{ variant_id: var1, qty: 2 }],
+      mode: 'onsite',
+      method: 'qris',
+    },
+  });
+  assert.equal(posRes.status, 200);
+  const posJson = await posRes.json();
+  assert.equal(posJson.ok, true);
+  assert.equal(posJson.status, 'collected');
+  assert.equal(posJson.mode, 'onsite');
+  assert.equal(posJson.subtotal, 300000);
+
+  // Verify variants.sold_onsite incremented & order row marked collected/paid with Walk-in Guest name
+  const v1Row = await env.DB.prepare('SELECT sold_onsite, sold_paid, held FROM variants WHERE id = ?').bind(var1).first();
+  assert.equal(v1Row.sold_onsite, 2);
+  assert.equal(v1Row.sold_paid, 0);
+  assert.equal(v1Row.held, 0);
+  const ordRow = await env.DB.prepare('SELECT name, status, stock_state, collected_by FROM orders WHERE id = ?').bind(posJson.id).first();
+  assert.equal(ordRow.name, 'Walk-in Guest');
+  assert.equal(ordRow.status, 'collected');
+  assert.equal(ordRow.stock_state, 'paid');
+  assert.equal(ordRow.collected_by, 'shop@church.id');
+
+  // Verify today_booth reflects the onsite sale
+  const boot3 = await (await hit(env, '/api/admin/preorder/boot', { email: 'shop@church.id' })).json();
+  assert.equal(boot3.today_booth.count, 1);
+  assert.equal(boot3.today_booth.revenue, 300000);
+  assert.equal(boot3.today_booth.onsite_count, 1);
+
+  // Oversell in onsite mode (var2 has 1 left, var1 has 0 left) -> 409 and var2 NOT modified!
+  const overPos = await hit(env, '/api/admin/preorder/create', {
+    method: 'POST',
+    email: 'shop@church.id',
+    body: {
+      buyer: { quick_pos: true },
+      items: [
+        { variant_id: var2, qty: 1 },
+        { variant_id: var1, qty: 1 },
+      ],
+      mode: 'onsite',
+      method: 'cash',
+    },
+  });
+  assert.equal(overPos.status, 409);
+  const v2After = await env.DB.prepare('SELECT sold_onsite FROM variants WHERE id = ?').bind(var2).first();
+  assert.equal(v2After.sold_onsite, 0, 'failed onsite batch must not partially decrement var2');
+});

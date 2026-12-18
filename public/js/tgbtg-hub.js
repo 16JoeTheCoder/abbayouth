@@ -185,12 +185,13 @@ function wrapPhrase(el, re, cls) {
   return span;
 }
 
-// ---------------- Helper: universal Lenis smooth scroll (all viewports, synced to GSAP ticker)
-function bootUniversalLenis(gsap, ST) {
-  if (RM || D.preview || window.__ayLenis) return;
+// ---------------- Helper: Desktop-only single-clock Lenis (zero Lenis on touch/mobile)
+function bootDesktopLenis(gsap, ST) {
+  const isTouch = matchMedia('(pointer: coarse)').matches || innerWidth <= 760;
+  if (RM || D.preview || isTouch || window.__ayLenis) return;
   const start = () => {
     if (!window.Lenis || window.__ayLenis) return;
-    const lenis = new window.Lenis({ lerp: 0.1, smoothWheel: true, syncTouch: true });
+    const lenis = new window.Lenis({ lerp: 0.1, smoothWheel: true, syncTouch: false, autoRaf: false });
     window.__ayLenis = lenis;
     lenis.on('scroll', ST.update);
     gsap.ticker.add((time) => lenis.raf(time * 1000));
@@ -221,7 +222,7 @@ ready().then(({ gsap, ST }) => {
   const Split = window.SplitText;
   menu({ gsap, ST, online: ONLINE, eventAt: D.eventAt });
   refreshOnLoad(ST);
-  bootUniversalLenis(gsap, ST);
+  bootDesktopLenis(gsap, ST);
 
   // Hero intro
   const hhEl = document.getElementById('hh');
@@ -276,83 +277,123 @@ ready().then(({ gsap, ST }) => {
   }
 
   const mm = gsap.matchMedia();
-  mm.add({ phone: '(max-width: 760px)', desk: '(min-width: 761px)', rm: '(prefers-reduced-motion: reduce)' }, (c) => {
-    const { phone, rm } = c.conditions;
+  mm.add({ phone: '(max-width: 760px)', coarse: '(pointer: coarse)', desk: '(min-width: 761px) and (pointer: fine)', rm: '(prefers-reduced-motion: reduce)' }, (c) => {
+    const { phone, coarse, rm } = c.conditions;
+    const touch = phone || coarse;
     if (rm) return;
 
-    // Hero scrub
+    // Hero scrub: desktop pinned show vs mobile/touch compositor-only free-flow scrub (zero pin:true, zero --w)
     if (hhEl) {
-      const out = phone ? [[-60, -40], [-60, 40], [60, -40], [60, 40]] : [[-48, -38], [-46, 40], [48, -36], [46, 42]];
-      const tl = gsap.timeline({ scrollTrigger: { trigger: '#hh', start: 'top top', end: phone ? '+=90%' : '+=120%', scrub: 0.6, pin: true, anticipatePin: 1 } });
-      if (hf) tl.fromTo('.hh-frame', { scale: phone ? 0.78 : 0.62 }, { scale: 1, ease: 'none' }, 0);
-      if (fly) tl.fromTo('.fp', { xPercent: 0, yPercent: 0 }, { xPercent: (i) => out[i][0] * 4, yPercent: (i) => out[i][1] * 4, rotation: (i) => (i % 2 ? 14 : -14), ease: 'none' }, 0);
-      if (lines.length) tl.fromTo(lines, { '--w': 100, yPercent: 0 }, { '--w': 125, yPercent: (i) => (i - 1) * 30, ease: 'none' }, 0);
-      tl.fromTo('.hh-type', { autoAlpha: 1 }, { autoAlpha: 0.35, ease: 'none' }, 0.3)
-        .fromTo('.hh-copy', { y: 0 }, { y: phone ? -10 : -24, ease: 'none' }, 0);
+      if (touch) {
+        const tl = gsap.timeline({ scrollTrigger: { trigger: '#hh', start: 'top top', end: 'bottom top', scrub: true } });
+        if (hf) tl.fromTo('.hh-frame', { scale: 0.92 }, { scale: 1.04, ease: 'none' }, 0);
+        if (lines.length) tl.fromTo(lines, { yPercent: 0 }, { yPercent: (i) => (i - 1) * 18, ease: 'none' }, 0);
+        tl.fromTo('.hh-type', { opacity: 1 }, { opacity: 0.35, ease: 'none' }, 0.25)
+          .fromTo('.hh-copy', { y: 0 }, { y: -14, ease: 'none' }, 0);
+      } else {
+        const out = [[-48, -38], [-46, 40], [48, -36], [46, 42]];
+        const tl = gsap.timeline({ scrollTrigger: { trigger: '#hh', start: 'top top', end: '+=120%', scrub: 0.6, pin: true, anticipatePin: 1 } });
+        if (hf) tl.fromTo('.hh-frame', { scale: 0.62 }, { scale: 1, ease: 'none' }, 0);
+        if (fly) tl.fromTo('.fp', { xPercent: 0, yPercent: 0 }, { xPercent: (i) => out[i][0] * 4, yPercent: (i) => out[i][1] * 4, rotation: (i) => (i % 2 ? 14 : -14), ease: 'none' }, 0);
+        if (lines.length) tl.fromTo(lines, { '--w': 100, yPercent: 0 }, { '--w': 125, yPercent: (i) => (i - 1) * 30, ease: 'none' }, 0);
+        tl.fromTo('.hh-type', { autoAlpha: 1 }, { autoAlpha: 0.35, ease: 'none' }, 0.3)
+          .fromTo('.hh-copy', { y: 0 }, { y: -24, ease: 'none' }, 0);
+      }
     }
 
-    // Lookbook pinned horizontal scroll + direct-flash shutter pop
+    // Lookbook: native horizontal swipe rail on phone/touch (zero pin:true), pinned horizontal scroll on desktop (zero forced reflow)
     const lookEl = document.getElementById('look');
+    let lookCleanup = null;
     if (lookEl && track && track.children.length) {
-      const dist = () => Math.max(0, track.scrollWidth - innerWidth + (phone ? 32 : 96));
       const lbar = document.getElementById('lbar');
       const cards = [...track.querySelectorAll('.lk')];
-      let lastFlash = -1;
-      gsap.fromTo(track, { x: 0 }, {
-        x: () => -dist(),
-        ease: 'none',
-        scrollTrigger: {
-          trigger: '#look',
-          start: 'top top',
-          end: () => '+=' + dist(),
-          scrub: 0.6,
-          pin: true,
-          invalidateOnRefresh: true,
-          anticipatePin: 1,
-          onUpdate: (s) => {
-            if (lbar) gsap.set(lbar, { scaleX: s.progress });
-            const idx = Math.min(cards.length - 1, Math.floor(s.progress * cards.length));
-            if (idx !== lastFlash && cards[idx]) {
-              lastFlash = idx;
-              cards[idx].classList.remove('flash-pop');
-              void cards[idx].offsetWidth;
-              cards[idx].classList.add('flash-pop');
-            }
+      if (touch) {
+        const rail = track.parentElement || lookEl;
+        const prevOverflowX = rail.style.overflowX;
+        const prevSnap = rail.style.scrollSnapType;
+        const prevOverscroll = rail.style.overscrollBehaviorX;
+        rail.style.overflowX = 'auto';
+        rail.style.scrollSnapType = 'x mandatory';
+        rail.style.overscrollBehaviorX = 'contain';
+        cards.forEach((card) => { card.style.scrollSnapAlign = 'start'; });
+        let rafId = 0;
+        const onRailScroll = () => {
+          if (rafId) return;
+          rafId = requestAnimationFrame(() => {
+            rafId = 0;
+            const max = rail.scrollWidth - rail.clientWidth;
+            if (lbar) lbar.style.transform = `scaleX(${max > 0 ? rail.scrollLeft / max : 0})`;
+          });
+        };
+        rail.addEventListener('scroll', onRailScroll, { passive: true });
+        lookCleanup = () => {
+          rail.removeEventListener('scroll', onRailScroll);
+          rail.style.overflowX = prevOverflowX;
+          rail.style.scrollSnapType = prevSnap;
+          rail.style.overscrollBehaviorX = prevOverscroll;
+          cards.forEach((card) => { card.style.scrollSnapAlign = ''; });
+        };
+      } else {
+        const dist = () => Math.max(0, track.scrollWidth - innerWidth + 96);
+        let lastFlash = -1;
+        gsap.fromTo(track, { x: 0 }, {
+          x: () => -dist(),
+          ease: 'none',
+          scrollTrigger: {
+            trigger: '#look',
+            start: 'top top',
+            end: () => '+=' + dist(),
+            scrub: 0.6,
+            pin: true,
+            invalidateOnRefresh: true,
+            anticipatePin: 1,
+            onUpdate: (s) => {
+              if (lbar) gsap.set(lbar, { scaleX: s.progress });
+              const idx = Math.min(cards.length - 1, Math.floor(s.progress * cards.length));
+              if (idx !== lastFlash && cards[idx]) {
+                lastFlash = idx;
+                const el = cards[idx];
+                el.classList.remove('flash-pop');
+                requestAnimationFrame(() => el.classList.add('flash-pop'));
+              }
+            },
           },
-        },
-      });
-      gsap.utils.toArray('.lk-im img').forEach((im) => gsap.fromTo(im, { xPercent: -8 }, { xPercent: 8, ease: 'none', scrollTrigger: { trigger: '#look', start: 'top top', end: () => '+=' + dist(), scrub: 0.6 } }));
+        });
+        gsap.utils.toArray('.lk-im img').forEach((im) => gsap.fromTo(im, { xPercent: -8 }, { xPercent: 8, ease: 'none', scrollTrigger: { trigger: '#look', start: 'top top', end: () => '+=' + dist(), scrub: 0.6 } }));
+      }
     }
 
-    // --- 01A · v-exalted (Phil 2:9 ESV): SplitText lines slide up + scrubbed --w on "above every name" + 1px fire rule draw
+    // --- 01A · v-exalted (Phil 2:9 ESV)
     if (veBand && veQuote) {
       const rule = veBand.querySelector('.v-rule i');
-      if (Split) {
+      if (!touch && Split) {
         const sp = Split.create(veQuote, { type: 'lines', mask: 'lines' });
         gsap.from(sp.lines, { yPercent: 105, duration: 0.95, ease: 'expo.out', stagger: 0.08, scrollTrigger: { trigger: veBand, start: 'top 78%', once: true } });
       } else {
-        gsap.from(veQuote, { yPercent: 20, opacity: 0, duration: 0.9, ease: 'expo.out', scrollTrigger: { trigger: veBand, start: 'top 78%', once: true } });
+        gsap.fromTo(veQuote, { y: 24, opacity: 0.25 }, { y: 0, opacity: 1, ease: 'none', scrollTrigger: { trigger: veBand, start: 'top 90%', end: 'top 45%', scrub: true } });
       }
       const veHis = veBand.querySelectorAll('.v-hi');
-      if (veHis.length) {
+      if (veHis.length && !touch) {
         gsap.fromTo(veHis, { '--w': 65 }, { '--w': 125, ease: 'none', scrollTrigger: { trigger: veBand, start: 'top 80%', end: 'bottom 35%', scrub: 0.5 } });
       }
       if (rule) {
-        gsap.fromTo(rule, { scaleX: 0 }, { scaleX: 1, ease: 'none', scrollTrigger: { trigger: veBand, start: 'top 75%', end: 'center 45%', scrub: 0.4 } });
+        gsap.fromTo(rule, { scaleX: 0 }, { scaleX: 1, ease: 'none', scrollTrigger: { trigger: veBand, start: 'top 75%', end: 'center 45%', scrub: touch ? true : 0.4 } });
       }
     }
 
-    // --- 02A · v-center (Col 1:17 ESV): outer clauses pull inward locking into center crosshair
+    // --- 02A · v-center (Col 1:17 ESV)
     if (vcBand && vcL && vcR) {
-      gsap.fromTo(vcL, { xPercent: -6, opacity: 0.65 }, { xPercent: 0, opacity: 1, ease: 'none', scrollTrigger: { trigger: vcBand, start: 'top 82%', end: 'center 48%', scrub: 0.5 } });
-      gsap.fromTo(vcR, { xPercent: 6, opacity: 0.65 }, { xPercent: 0, opacity: 1, ease: 'none', scrollTrigger: { trigger: vcBand, start: 'top 82%', end: 'center 48%', scrub: 0.5 } });
+      gsap.fromTo(vcL, { xPercent: -6, opacity: 0.65 }, { xPercent: 0, opacity: 1, ease: 'none', scrollTrigger: { trigger: vcBand, start: 'top 82%', end: 'center 48%', scrub: touch ? true : 0.5 } });
+      gsap.fromTo(vcR, { xPercent: 6, opacity: 0.65 }, { xPercent: 0, opacity: 1, ease: 'none', scrollTrigger: { trigger: vcBand, start: 'top 82%', end: 'center 48%', scrub: touch ? true : 0.5 } });
     }
 
-    // --- 03A · v-salt (Col 4:6 ESV): SplitText word clip-path wipe
+    // --- 03A · v-salt (Col 4:6 ESV)
     const vsBand = document.getElementById('v-salt');
     const vsQuote = vsBand?.querySelector('.v-quote');
     if (vsBand && vsQuote) {
-      if (Split) {
+      if (touch) {
+        gsap.fromTo(vsQuote, { y: 22, opacity: 0.2 }, { y: 0, opacity: 1, ease: 'none', scrollTrigger: { trigger: vsBand, start: 'top 90%', end: 'top 48%', scrub: true } });
+      } else if (Split) {
         const sp = Split.create(vsQuote, { type: 'words' });
         gsap.fromTo(sp.words, { clipPath: 'inset(0 100% 0 0)', opacity: 0.25 }, {
           clipPath: 'inset(0 0% 0 0)',
@@ -367,27 +408,33 @@ ready().then(({ gsap, ST }) => {
       }
     }
 
-    // --- 04A · v-deeds (Matt 5:16 ESV): crossword random-stagger char reveal + bottom clip-path bridge into #how
+    // --- 04A · v-deeds (Matt 5:16 ESV)
     if (vdBand && vdQuote) {
-      if (vdXw && Split) {
-        const sp = Split.create(vdXw, { type: 'chars', charsClass: 'v-ch' });
-        gsap.from(sp.chars, { scale: 0.65, opacity: 0, yPercent: 30, duration: 0.55, ease: 'back.out(1.7)', stagger: { amount: 0.45, from: 'random' }, scrollTrigger: { trigger: vdBand, start: 'top 76%', once: true } });
+      if (touch) {
+        gsap.fromTo(vdQuote, { y: 22, opacity: 0.2 }, { y: 0, opacity: 1, ease: 'none', scrollTrigger: { trigger: vdBand, start: 'top 90%', end: 'top 48%', scrub: true } });
+      } else {
+        if (vdXw && Split) {
+          const sp = Split.create(vdXw, { type: 'chars', charsClass: 'v-ch' });
+          gsap.from(sp.chars, { scale: 0.65, opacity: 0, yPercent: 30, duration: 0.55, ease: 'back.out(1.7)', stagger: { amount: 0.45, from: 'random' }, scrollTrigger: { trigger: vdBand, start: 'top 76%', once: true } });
+        }
+        gsap.fromTo(vdBand, { clipPath: 'inset(0 0 12% 0)' }, { clipPath: 'inset(0 0 0% 0)', ease: 'none', scrollTrigger: { trigger: vdBand, start: 'top 85%', end: 'top 35%', scrub: 0.5 } });
       }
-      gsap.fromTo(vdBand, { clipPath: 'inset(0 0 12% 0)' }, { clipPath: 'inset(0 0 0% 0)', ease: 'none', scrollTrigger: { trigger: vdBand, start: 'top 85%', end: 'top 35%', scrub: 0.5 } });
     }
 
-    // --- 05A · v-ready (Prov 21:31 ESV): dual kinetic rows scrubbing in opposite xPercent parallax + widening --w in --fire
+    // --- 05A · v-ready (Prov 21:31 ESV)
     if (vrBand) {
-      if (vrRowA) gsap.fromTo(vrRowA, { xPercent: -4 }, { xPercent: 2, ease: 'none', scrollTrigger: { trigger: vrBand, start: 'top bottom', end: 'bottom top', scrub: 0.6 } });
-      if (vrRowB) gsap.fromTo(vrRowB, { xPercent: 4 }, { xPercent: -2, ease: 'none', scrollTrigger: { trigger: vrBand, start: 'top bottom', end: 'bottom top', scrub: 0.6 } });
-      if (vrHi) gsap.fromTo(vrHi, { '--w': 75 }, { '--w': 125, ease: 'none', scrollTrigger: { trigger: vrBand, start: 'top 82%', end: 'bottom 38%', scrub: 0.5 } });
+      if (vrRowA) gsap.fromTo(vrRowA, { xPercent: -4 }, { xPercent: 2, ease: 'none', scrollTrigger: { trigger: vrBand, start: 'top bottom', end: 'bottom top', scrub: touch ? true : 0.6 } });
+      if (vrRowB) gsap.fromTo(vrRowB, { xPercent: 4 }, { xPercent: -2, ease: 'none', scrollTrigger: { trigger: vrBand, start: 'top bottom', end: 'bottom top', scrub: touch ? true : 0.6 } });
+      if (vrHi && !touch) gsap.fromTo(vrHi, { '--w': 75 }, { '--w': 125, ease: 'none', scrollTrigger: { trigger: vrBand, start: 'top 82%', end: 'bottom 38%', scrub: 0.5 } });
     }
 
-    // --- 06A · v-glory (1 Cor 10:31 ESV): SplitText line fade-up handing momentum into .tf-word
+    // --- 06A · v-glory (1 Cor 10:31 ESV)
     const vgBand = document.getElementById('v-glory');
     const vgQuote = vgBand?.querySelector('.v-quote');
     if (vgBand && vgQuote) {
-      if (Split) {
+      if (touch) {
+        gsap.fromTo(vgQuote, { y: 22, opacity: 0.2 }, { y: 0, opacity: 1, ease: 'none', scrollTrigger: { trigger: vgBand, start: 'top 90%', end: 'top 48%', scrub: true } });
+      } else if (Split) {
         const sp = Split.create(vgQuote, { type: 'lines', mask: 'lines' });
         gsap.from(sp.lines, { yPercent: 90, opacity: 0, duration: 0.9, ease: 'expo.out', stagger: 0.08, scrollTrigger: { trigger: vgBand, start: 'top 80%', once: true } });
       } else {
@@ -396,8 +443,23 @@ ready().then(({ gsap, ST }) => {
     }
     // Subtle manifesto caption fade-up across all visible scripture bands
     gsap.utils.toArray('.v-band .v-sub').forEach((sub) => {
-      gsap.from(sub, { y: 18, opacity: 0, duration: 0.75, ease: 'expo.out', scrollTrigger: { trigger: sub, start: 'top 98%', once: true } });
+      if (touch) {
+        gsap.fromTo(sub, { y: 14, opacity: 0.2 }, { y: 0, opacity: 1, ease: 'none', scrollTrigger: { trigger: sub, start: 'top 96%', end: 'top 72%', scrub: true } });
+      } else {
+        gsap.from(sub, { y: 18, opacity: 0, duration: 0.75, ease: 'expo.out', scrollTrigger: { trigger: sub, start: 'top 98%', once: true } });
+      }
     });
+
+    const tfWord = document.querySelector('.tf-word');
+    if (tfWord) {
+      if (touch) {
+        gsap.fromTo(tfWord, { scale: 0.88, opacity: 0.35 }, { scale: 1, opacity: 1, ease: 'none', scrollTrigger: { trigger: tfWord.closest('.tf') || tfWord, start: 'top bottom', end: 'bottom bottom', scrub: true } });
+      } else {
+        gsap.fromTo(tfWord, { '--w': 62, scale: 0.86 }, { '--w': 125, scale: 1, ease: 'none', scrollTrigger: { trigger: tfWord.closest('.tf') || tfWord, start: 'top bottom', end: 'bottom bottom', scrub: 0.6 } });
+      }
+    }
+
+    return () => { if (lookCleanup) lookCleanup(); };
   });
 
   // Tiles, headings, steps, rows (all null-guarded)
@@ -405,29 +467,33 @@ ready().then(({ gsap, ST }) => {
   if (document.querySelector('.tmeta')) rise(gsap, '.tmeta', { y: 24 });
   for (const el of document.querySelectorAll('.blast')) blast(gsap, el);
 
-  // Marquee velocity drift (null-guarded)
+  // Marquee velocity drift (cached width via ResizeObserver + resize — zero per-frame offsetWidth reads)
   if (!RM && mq && mq.firstChild) {
     let x = 0;
     let dir = -1;
     let boost = 0;
-    const w = () => mq.firstChild?.offsetWidth || 1;
+    let mqW = mq.firstChild.offsetWidth || 1;
+    const measureMq = () => {
+      const next = mq.firstChild?.offsetWidth;
+      if (next && next > 0) mqW = next;
+    };
+    if (window.ResizeObserver) {
+      const ro = new ResizeObserver(measureMq);
+      ro.observe(mq.firstChild);
+    }
+    addEventListener('resize', measureMq, { passive: true });
     ST.create({ trigger: '.mq', start: 'top bottom', end: 'bottom top', onUpdate: (s) => { const v = s.getVelocity(); dir = v < 0 ? 1 : -1; boost = Math.min(12, Math.abs(v) / 180); } });
     gsap.ticker.add(() => {
       x += dir * (1 + boost);
       boost *= 0.92;
-      const W = w();
-      if (x <= -W) x += W;
-      if (x > 0) x -= W;
+      if (x <= -mqW) x += mqW;
+      if (x > 0) x -= mqW;
       mq.style.transform = `translate3d(${x}px,0,0)`;
     });
   }
 
   if (document.querySelector('.steps li')) rise(gsap, '.steps li', { y: 60 });
   if (document.querySelector('.rows li')) rise(gsap, '.rows li', { y: 28 });
-  const tfWord = document.querySelector('.tf-word');
-  if (!RM && tfWord) {
-    gsap.fromTo(tfWord, { '--w': 62, scale: 0.86 }, { '--w': 125, scale: 1, ease: 'none', scrollTrigger: { trigger: tfWord.closest('.tf') || tfWord, start: 'top bottom', end: 'bottom bottom', scrub: 0.6 } });
-  }
   ST.refresh();
 });
 

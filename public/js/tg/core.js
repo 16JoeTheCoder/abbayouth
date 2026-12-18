@@ -1,6 +1,7 @@
 // Shared motion + chrome for the TGBTG shop and item pages. GSAP + ScrollTrigger come from /vendor (deferred classic scripts).
 export const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const PHONE = () => innerWidth <= 760;
+export const TOUCH = () => matchMedia('(pointer: coarse)').matches || innerWidth <= 760;
 export const HOVER = matchMedia('(hover: hover)').matches;
 
 export function ready() {
@@ -51,9 +52,14 @@ export function chars(el) {
   return out;
 }
 
-// Headline that blasts from narrow (wdth 62) to wide (125) as it crosses the screen. Scrubbed, so it reverses.
+// Headline that blasts from narrow (wdth 62) to wide (125) as it crosses the screen on desktop.
+// On touch / mobile, uses compositor-only transform + opacity free-flow scrub.
 export function blast(gsap, el, { start = 'top 90%', end = 'top 30%' } = {}) {
   if (RM) return;
+  if (TOUCH()) {
+    gsap.fromTo(el, { y: 24, opacity: 0.35 }, { y: 0, opacity: 1, ease: 'none', scrollTrigger: { trigger: el, start, end, scrub: true } });
+    return;
+  }
   gsap.fromTo(el, { '--w': 62 }, { '--w': 125, ease: 'none', scrollTrigger: { trigger: el, start, end, scrub: 0.6 } });
 }
 
@@ -61,16 +67,30 @@ export function blast(gsap, el, { start = 'top 90%', end = 'top 30%' } = {}) {
 export function rise(gsap, els, { y = 40, stagger = 0.06, start = 'top 88%' } = {}) {
   if (RM) return;
   const list = gsap.utils.toArray(els);
+  if (TOUCH()) {
+    for (const el of list) {
+      gsap.fromTo(el, { y: Math.min(y, 28), opacity: 0 }, { y: 0, opacity: 1, ease: 'none', scrollTrigger: { trigger: el, start: 'top 94%', end: 'top 68%', scrub: true } });
+    }
+    return;
+  }
   for (const el of list) {
     gsap.fromTo(el, { y, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.9, ease: 'expo.out', scrollTrigger: { trigger: el, start, toggleActions: 'play none none reverse' } });
   }
 }
 
-// Photo frames: clip in from the bottom and the image settles from 1.25 scale. Both scrubbed.
+// Photo frames: clip in from the bottom and the image settles from 1.25 scale on desktop.
+// On touch / mobile, skip clipPath and use compositor-only transform + opacity free-flow scrub.
 export function frames(gsap, els) {
   if (RM) return;
+  const touch = TOUCH();
   for (const f of gsap.utils.toArray(els)) {
     const im = f.querySelector('img');
+    if (touch) {
+      gsap.fromTo(f, { y: 22, opacity: 0.25 }, { y: 0, opacity: 1, ease: 'none', scrollTrigger: { trigger: f, start: 'top 96%', end: 'top 62%', scrub: true } });
+      const z = +(im?.style.getPropertyValue('--z')) || 1;
+      if (im) gsap.fromTo(im, { scale: 1.08 * z }, { scale: z, ease: 'none', scrollTrigger: { trigger: f, start: 'top bottom', end: 'bottom top', scrub: true } });
+      continue;
+    }
     gsap.fromTo(f, { clipPath: 'inset(18% 8% 0% 8%)' }, { clipPath: 'inset(0% 0% 0% 0%)', ease: 'none', scrollTrigger: { trigger: f, start: 'top 98%', end: 'top 45%', scrub: 0.5 } });
     const z = +(im?.style.getPropertyValue('--z')) || 1;
     if (im) gsap.fromTo(im, { scale: 1.25 * z }, { scale: z, ease: 'none', scrollTrigger: { trigger: f, start: 'top bottom', end: 'bottom top', scrub: 0.5 } });

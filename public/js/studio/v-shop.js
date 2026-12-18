@@ -166,7 +166,14 @@ export async function ordersView(v, [openId], params, alive) {
 export async function dropsList(v, [id, sub]) {
   if (id && id !== 'new' && sub !== 'advanced') return (await import('./v-shopedit.js')).shopEditor(v, [id, sub]);
   if (id) return legacy((await import('./shop.js')).dropsView)(v, [id]);
-  const r = await api('/api/studio/shop');
+  const [r, preBoot] = await Promise.all([
+    api('/api/studio/shop'),
+    api('/api/admin/preorder/boot').catch(() => ({ fulfillment: { default: 'preorder', products: {} } })),
+  ]);
+  const fState = {
+    default: preBoot?.fulfillment?.default || 'preorder',
+    products: { ...(preBoot?.fulfillment?.products || {}) },
+  };
   const STATE = { live: ['Live', 'okc'], upcoming: ['Scheduled', 'warn'], soldout: ['Sold out', 'bad'], draft: ['Draft', 'neu'], archived: ['Archived', 'neu'] };
   const { leadPhoto, src: tgSrc } = await import('../tg/looks.js');
   const cover = (d) => {
@@ -177,6 +184,68 @@ export async function dropsList(v, [id, sub]) {
     return cardImg(d);
   };
   const counting = !!S.boot?.config?.settings?.count_stock;
+  const boothBox = h('div.panel', { style: { padding: '14px 16px', marginBottom: '16px', display: 'flex', flexDirection: 'column', gap: '10px' } });
+  const drawBooth = () => {
+    const allProds = r.drops.flatMap((d) => d.products.filter((p) => p.active).map((p) => ({ d, p })));
+    const modeOf = (pid) => fState.products[String(pid)] || fState.default || 'preorder';
+    const setAll = async (mode, btn) => {
+      await act(
+        btn,
+        async () => {
+          const res = await api('/api/admin/preorder/fulfillment', { method: 'POST', body: { default: mode, products: {} } });
+          fState.default = res.fulfillment.default;
+          fState.products = { ...(res.fulfillment.products || {}) };
+          drawBooth();
+        },
+        mode === 'in_stock' ? 'All products set to In Stock · POS' : 'All products set to Preorder',
+      );
+    };
+    const pills = allProds.map(({ p }) => {
+      const isIn = modeOf(p.id) === 'in_stock';
+      return h(
+        'button.btn.sm',
+        {
+          type: 'button',
+          'aria-pressed': String(isIn),
+          style: {
+            background: isIn ? 'rgba(25,224,200,.16)' : 'rgba(255,77,0,.14)',
+            borderColor: isIn ? '#19E0C8' : '#FF4D00',
+            color: isIn ? '#19E0C8' : '#FF8547',
+          },
+          onclick: async (e) => {
+            const next = modeOf(p.id) === 'in_stock' ? 'preorder' : 'in_stock';
+            await act(
+              e.currentTarget,
+              async () => {
+                const res = await api('/api/admin/preorder/fulfillment', { method: 'POST', body: { product_id: p.id, mode: next } });
+                fState.default = res.fulfillment.default;
+                fState.products = { ...(res.fulfillment.products || {}) };
+                drawBooth();
+              },
+              `${p.name}: ${next === 'in_stock' ? 'In Stock · POS' : 'Preorder'}`,
+            );
+          },
+        },
+        `${p.name} · ${isIn ? 'In Stock · POS' : 'Preorder'}`,
+      );
+    });
+    boothBox.replaceChildren(
+      h(
+        'div.row',
+        { style: { justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' } },
+        h('div', h('b', 'Booth Fulfillment Status'), h('span.mute.small', { style: { marginLeft: '8px' } }, 'Switch /desk between instant On-Site POS and Preorder')),
+        h(
+          'div.row',
+          { style: { gap: '8px' } },
+          h('button.btn.sm', { type: 'button', onclick: (e) => setAll('in_stock', e.currentTarget) }, 'Set All: In Stock'),
+          h('button.btn.sm', { type: 'button', onclick: (e) => setAll('preorder', e.currentTarget) }, 'Set All: Preorder'),
+          h('a.btn.pri.sm', { href: '/desk#merch' }, 'Open /desk →'),
+        ),
+      ),
+      pills.length ? h('div.row', { style: { flexWrap: 'wrap', gap: '8px' } }, ...pills) : null,
+    );
+  };
+  drawBooth();
   const card = (d) => {
     const [st, sc] = STATE[d.state] || [d.state, 'neu'];
     const act_ = d.products.filter((p) => p.active);
@@ -234,6 +303,7 @@ export async function dropsList(v, [id, sub]) {
   const s = S.boot?.config?.settings || {};
   v.replaceChildren(h('div.page',
     h('div.page-hd', h('div', h('p.se-kick', 'aboveall'), h('h1', 'Merch')), h('div.acts', s.show_orders_menu ? h('a.btn', { href: '#/import' }, 'Import CSV') : null, create)),
+    boothBox,
     r.drops.length ? h('div.dc-grid', r.drops.slice().sort((a, b) => order[a.state] - order[b.state]).map(card)) : h('div.panel.empty', 'No drops yet.'),
     h('p.mute.small', s.online_orders ? 'Online orders are on. ' : 'People order in person or at the booth. ', counting ? 'Stock is counted. ' : 'Each colour and size is in stock or out of stock. ', h('a', { href: '#/settings' }, 'Change in Settings'), '.')));
 }

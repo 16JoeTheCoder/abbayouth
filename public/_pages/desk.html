@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Event Desk · Dwell in the Light</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0E0C0B">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/css/desk.css">
+<script type="application/json" id="page-data"></script>
+<script type="module" src="/js/desk.js"></script>
+</head>
+<body>
+<div class="dk-edge-glow" id="deskEdgeGlow" aria-hidden="true"></div>
+<div class="desk-app" id="deskApp" data-mode="door" data-phone-tab="scan">
+  <!-- Top Command Bar (56px, always visible) -->
+  <header class="dk-top">
+    <div class="dk-top-left">
+      <a class="dk-brand" href="/desk" aria-label="AbbaYouth Event Desk">
+        <span class="dk-mark" aria-hidden="true">AY</span>
+        <span class="dk-brand-txt">Event Desk</span>
+      </a>
+      <div class="dk-modes" id="modeSwitch" role="tablist" aria-label="Desk mode">
+        <button class="dk-mode-btn" type="button" role="tab" id="modeDoorBtn" data-mode="door" aria-selected="true" hidden>
+          <span>Door &amp; Walk-In</span>
+          <span class="dk-badge dk-badge-in" id="modeDoorBadge">0 / 0</span>
+        </button>
+        <button class="dk-mode-btn" type="button" role="tab" id="modeMerchBtn" data-mode="merch" aria-selected="false" hidden>
+          <span>Merch Booth</span>
+          <span class="dk-badge dk-badge-ful" id="modeMerchBadge">PREORDER</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="dk-top-center" id="topStats" aria-live="polite">
+      <!-- Door Stats -->
+      <div class="dk-stats-group" id="doorStats">
+        <span class="dk-stat"><span class="dk-stat-k">You</span> <strong class="dk-stat-v dk-teal" id="statMyToday">0</strong></span>
+        <span class="dk-stat"><span class="dk-stat-k">Walk-ins</span> <strong class="dk-stat-v dk-orange" id="statWalkins">0</strong></span>
+        <span class="dk-stat"><span class="dk-stat-k">In</span> <strong class="dk-stat-v" id="statTally">0 / 0</strong></span>
+      </div>
+      <!-- Merch Stats -->
+      <div class="dk-stats-group" id="merchStats" hidden>
+        <span class="dk-stat"><span class="dk-stat-k">Booth Today</span> <strong class="dk-stat-v dk-teal" id="statBoothRev">Rp 0</strong></span>
+        <span class="dk-stat"><span class="dk-stat-k">Orders</span> <strong class="dk-stat-v" id="statBoothOrders">0</strong></span>
+        <span class="dk-ful-pill" id="statFulPill">PREORDER</span>
+      </div>
+      <span class="dk-live-pill" id="liveIndicator" title="Auto-polling every 6 seconds">
+        <i class="dk-live-dot" aria-hidden="true"></i>
+        <span>Live</span>
+      </span>
+    </div>
+
+    <div class="dk-top-right">
+      <button class="dk-btn dk-btn-sm" type="button" id="camToggleBtn" aria-pressed="false" hidden title="Toggle desktop QR camera">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 7h3l2-2h6l2 2h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg>
+        <span>Camera</span>
+      </button>
+      <button class="dk-btn dk-btn-sm" type="button" id="fieldsCfgBtn" aria-expanded="false" hidden>
+        <span>Customize Fields</span>
+      </button>
+      <div class="dk-pop-wrap" id="boothStatusWrap" hidden>
+        <button class="dk-btn dk-btn-sm dk-btn-teal" type="button" id="boothStatusBtn" aria-expanded="false">
+          <span>Booth Status</span>
+        </button>
+        <div class="dk-popover" id="boothStatusPop" hidden role="dialog" aria-label="Booth fulfillment status"></div>
+      </div>
+      <a class="dk-btn dk-btn-sm" id="studioLink" href="/admin" hidden>Studio</a>
+      <button class="dk-icon-btn" type="button" id="refreshAllBtn" aria-label="Refresh data" title="Refresh data">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <a class="dk-banner dk-banner-bad" id="authBanner" href="/desk" hidden role="alert">
+    <span>Session expired — tap to sign in again</span>
+  </a>
+
+  <!-- Mode 1: Door & Walk-In (Desktop 3-Column Command Center) -->
+  <main class="dk-view dk-door-grid" id="doorView">
+    <!-- Column 1: Check-In & Guest Search -->
+    <section class="dk-col dk-col-guests" id="colGuests" aria-label="Guest check-in and search">
+      <!-- Collapsible Camera Stage -->
+      <div class="dk-cam-box" id="camBox" hidden>
+        <div class="dk-cam-stage" id="camStage">
+          <video id="camVideo" playsinline webkit-playsinline muted autoplay aria-hidden="true"></video>
+          <div class="dk-cam-idle" aria-hidden="true"></div>
+          <div class="dk-cam-frame" aria-hidden="true"><span></span><span></span><span></span><span></span><i class="dk-cam-beam"></i></div>
+          <p class="dk-cam-aim" id="camAim">Point camera at guest QR pass</p>
+          <button class="dk-btn dk-btn-orange dk-cam-start" type="button" id="camStartBtn">Start Camera</button>
+          <div class="dk-scan-pill-wrap" aria-live="polite">
+            <div class="dk-scan-pill" id="deskScanPill" role="status" hidden>
+              <span class="dk-scan-pill-ic" id="deskScanPillIc" aria-hidden="true"></span>
+              <div class="dk-scan-pill-txt">
+                <div class="dk-scan-pill-top">
+                  <strong class="dk-scan-pill-name" id="deskScanPillName"></strong>
+                  <span class="dk-scan-pill-code" id="deskScanPillCode"></span>
+                </div>
+                <span class="dk-scan-pill-sub" id="deskScanPillSub"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="dk-cam-bar">
+          <button class="dk-btn dk-btn-xs" type="button" id="camTorchBtn" hidden aria-pressed="false">Torch</button>
+          <button class="dk-btn dk-btn-xs" type="button" id="camStopBtn" hidden>Stop</button>
+          <span class="dk-cam-hint" id="camHint">Scan QR or type 5-digit code below</span>
+        </div>
+      </div>
+
+      <!-- Unified Search & Code Input -->
+      <div class="dk-col-hd">
+        <form class="dk-search-form" id="guestSearchForm" autocomplete="off">
+          <div class="dk-search-box" id="guestSearchBox">
+            <svg class="dk-search-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <input id="guestSearchIn" class="dk-input dk-search-in" type="search" placeholder="Search name or 5-digit code + Enter…" autocomplete="off" spellcheck="false">
+            <button class="dk-clear-btn" type="button" id="guestSearchClear" aria-label="Clear search" hidden>×</button>
+            <kbd class="dk-kbd" aria-hidden="true">/</kbd>
+          </div>
+          <button class="dk-onetap" id="oneTapSwitch" type="button" role="switch" aria-checked="false" title="Instant 1-tap check-in with 5s undo toast">
+            <i class="dk-onetap-dot" aria-hidden="true"></i>
+            <span>Quick 1-Tap</span>
+          </button>
+        </form>
+
+        <div class="dk-pills" id="guestFilters" role="group" aria-label="Filter guests">
+          <button class="dk-pill" type="button" data-filter="not" aria-pressed="true">Not In <em id="gCntNot">0</em></button>
+          <button class="dk-pill" type="button" data-filter="in" aria-pressed="false">Checked In <em id="gCntIn">0</em></button>
+          <button class="dk-pill" type="button" data-filter="mine" aria-pressed="false">Mine <em id="gCntMine">0</em></button>
+          <button class="dk-pill" type="button" data-filter="all" aria-pressed="false">All <em id="gCntAll">0</em></button>
+        </div>
+      </div>
+
+      <!-- Scrollable Guest List -->
+      <div class="dk-scroll dk-guest-list" id="guestList" role="list"></div>
+
+      <!-- Pinned "Not Found -> Register Walk-In" Bridge -->
+      <div class="dk-bridge" id="walkinBridge" hidden>
+        <button class="dk-btn dk-btn-orange dk-bridge-btn" type="button" id="walkinBridgeBtn"></button>
+      </div>
+    </section>
+
+    <!-- Column 2: Compact Rapid-Fire Walk-In Desk -->
+    <section class="dk-col dk-col-walkin" id="colWalkin" aria-label="Walk-in registration">
+      <div class="dk-col-hd dk-walkin-hd">
+        <div class="dk-col-title-row">
+          <h2 class="dk-col-title">Walk-In Registration</h2>
+          <div class="dk-walkin-hd-acts">
+            <label class="dk-toggle">
+              <input type="checkbox" id="autoCheckInCb" checked>
+              <span>Auto Check-In</span>
+            </label>
+            <button class="dk-btn dk-btn-xs" type="button" id="walkinClearBtn" title="Clear form (Alt+R)">Clear <kbd>Alt+R</kbd></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Last Registered Pass Strip -->
+      <div class="dk-pass-strip" id="lastPassStrip" hidden role="status">
+        <div class="dk-pass-strip-info">
+          <span class="dk-tag dk-tag-teal" id="lastPassBadge">REGISTERED &amp; IN</span>
+          <strong class="dk-pass-strip-name" id="lastPassName"></strong>
+          <span class="dk-pass-strip-code" id="lastPassCode"></span>
+        </div>
+        <div class="dk-pass-strip-acts">
+          <button class="dk-btn dk-btn-xs dk-btn-orange" type="button" id="lastPassQrBtn">Show QR</button>
+          <button class="dk-btn dk-btn-xs" type="button" id="lastPassCloseBtn" aria-label="Dismiss">×</button>
+        </div>
+      </div>
+
+      <!-- Duplicate Banner -->
+      <div class="dk-dup-banner" id="walkinDupBanner" hidden role="alert">
+        <div class="dk-dup-text">
+          <strong id="walkinDupTitle">Already registered</strong>
+          <span id="walkinDupSub"></span>
+        </div>
+        <div class="dk-dup-acts">
+          <button class="dk-btn dk-btn-xs dk-btn-teal" type="button" id="walkinDupCheckInBtn">Check In Existing</button>
+          <button class="dk-btn dk-btn-xs" type="button" id="walkinDupDismissBtn">Dismiss</button>
+        </div>
+      </div>
+
+      <!-- Compact High-Density Form Body -->
+      <div class="dk-scroll dk-walkin-body" id="walkinBody">
+        <form id="walkinForm" class="dk-walkin-grid" autocomplete="off" novalidate></form>
+      </div>
+
+      <!-- Inline Confirm / Submit Footer -->
+      <div class="dk-walkin-foot" id="walkinFoot">
+        <div class="dk-confirm-bar" id="walkinConfirmBar" hidden>
+          <div class="dk-confirm-summary" id="walkinConfirmSummary"></div>
+          <div class="dk-confirm-acts">
+            <button class="dk-btn dk-btn-sm" type="button" id="walkinEditBtn">Edit (Esc)</button>
+            <button class="dk-btn dk-btn-sm dk-btn-orange" type="button" id="walkinFinalBtn">Confirm &amp; Check In (Enter)</button>
+          </div>
+        </div>
+        <div class="dk-submit-bar" id="walkinSubmitBar">
+          <span class="dk-form-err" id="walkinErr" role="alert"></span>
+          <button class="dk-btn dk-btn-orange dk-submit-btn" type="button" id="walkinReviewBtn">Register &amp; Check In →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Column 3: Live Activity Feed (Auto-polls every 6s) -->
+    <section class="dk-col dk-col-live" id="colLive" aria-label="Live activity feed">
+      <div class="dk-col-hd">
+        <div class="dk-col-title-row">
+          <h2 class="dk-col-title">Live Activity</h2>
+          <div class="dk-live-hd-acts">
+            <span class="dk-mute dk-xs" id="liveUpdatedAt">Syncing…</span>
+            <button class="dk-btn dk-btn-xs dk-btn-danger" type="button" id="deskClearLogBtn" hidden>Clear Log</button>
+          </div>
+        </div>
+        <div class="dk-pills" id="liveFilters" role="group" aria-label="Filter activity">
+          <button class="dk-pill" type="button" data-lf="all" aria-pressed="true">All</button>
+          <button class="dk-pill" type="button" data-lf="walkin" aria-pressed="false">Walk-ins</button>
+          <button class="dk-pill" type="button" data-lf="checkin" aria-pressed="false">Check-ins</button>
+          <button class="dk-pill" type="button" data-lf="merch" aria-pressed="false">Merch</button>
+          <button class="dk-pill" type="button" data-lf="mine" aria-pressed="false">Mine</button>
+        </div>
+      </div>
+      <div class="dk-scroll dk-live-list" id="liveList" role="list"></div>
+    </section>
+  </main>
+
+  <!-- Mode 2: Merch Booth POS & Preorder (Desktop 2-Zone Split: 1.55fr 0.95fr) -->
+  <main class="dk-view dk-merch-grid" id="merchView" hidden>
+    <!-- Left/Main: Visual Product & Variant POS Grid -->
+    <section class="dk-col dk-merch-catalog" id="merchCatalog" aria-label="Merch products">
+      <div class="dk-col-hd dk-merch-hd">
+        <div class="dk-merch-top-row">
+          <div class="dk-search-box dk-merch-search">
+            <svg class="dk-search-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <input id="merchSearchIn" class="dk-input dk-search-in" type="search" placeholder="Search merch piece or size…" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="dk-bulk-ful" id="merchBulkFul">
+            <button class="dk-btn dk-btn-xs" type="button" id="bulkInStockBtn">All In Stock · POS</button>
+            <button class="dk-btn dk-btn-xs" type="button" id="bulkPreorderBtn">All Preorder</button>
+          </div>
+        </div>
+        <div class="dk-pills" id="dropFilters" role="group" aria-label="Filter by drop"></div>
+      </div>
+      <div class="dk-scroll dk-pos-grid-wrap">
+        <div class="dk-pos-grid" id="posGrid"></div>
+      </div>
+    </section>
+
+    <!-- Right: Sticky Checkout & Buyer Rail -->
+    <aside class="dk-col dk-merch-rail" id="merchRail" aria-label="Buyer and checkout">
+      <!-- Phone drawer handle -->
+      <div class="dk-drawer-hd">
+        <strong>Checkout &amp; Buyer</strong>
+        <button class="dk-btn dk-btn-xs" type="button" id="closeMerchDrawerBtn">Close</button>
+      </div>
+
+      <!-- Compact Buyer Bar -->
+      <div class="dk-buyer-box" id="buyerBox">
+        <div class="dk-buyer-row" id="buyerSearchWrap">
+          <div class="dk-combo-wrap">
+            <input id="buyerComboIn" class="dk-input dk-combo-in" type="search" placeholder="Search registered guest, phone, or 5-digit code…" autocomplete="off" spellcheck="false">
+            <div class="dk-combo-drop" id="buyerComboDrop" hidden role="listbox"></div>
+          </div>
+          <button class="dk-btn dk-btn-xs" type="button" id="newBuyerBtn">+ New Buyer</button>
+        </div>
+        <div class="dk-buyer-quick-row" id="quickPosRow">
+          <button class="dk-quick-chip" type="button" id="quickPosChip">
+            <i class="dk-chip-dot" aria-hidden="true"></i>
+            <span>Quick Cash/QRIS Walk-In</span>
+          </button>
+        </div>
+        <div class="dk-buyer-chip" id="buyerChip" hidden>
+          <div class="dk-buyer-chip-info">
+            <strong id="buyerChipName"></strong>
+            <span id="buyerChipMeta"></span>
+          </div>
+          <button class="dk-btn dk-btn-xs" type="button" id="buyerChangeBtn">Change</button>
+        </div>
+        <!-- Compact Inline New Buyer Form -->
+        <div class="dk-new-buyer" id="newBuyerForm" hidden>
+          <div class="dk-nb-grid">
+            <input id="nbName" class="dk-input dk-input-sm" type="text" placeholder="Buyer full name *">
+            <input id="nbWa" class="dk-input dk-input-sm" type="tel" placeholder="WhatsApp (0812…) *">
+            <input id="nbEmail" class="dk-input dk-input-sm dk-span2" type="email" placeholder="Email (name@email.com) *">
+          </div>
+          <div class="dk-nb-foot">
+            <label class="dk-toggle dk-xs"><input type="checkbox" id="nbCreateReg"><span>Also register for event</span></label>
+            <div class="dk-nb-acts">
+              <button class="dk-btn dk-btn-xs" type="button" id="nbCancelBtn">Cancel</button>
+              <button class="dk-btn dk-btn-xs dk-btn-orange" type="button" id="nbUseBtn">Use Buyer</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cart List -->
+      <div class="dk-scroll dk-cart-list" id="cartList"></div>
+
+      <!-- Auto-Determined Checkout Footer -->
+      <div class="dk-checkout-foot" id="checkoutFoot">
+        <div class="dk-mixed-note" id="mixedCallout" hidden></div>
+        <div class="dk-pay-controls" id="payControls">
+          <!-- Mode toggle (Preorder mode only: Paid Now vs Hold 24h) -->
+          <div class="dk-seg-row" id="preorderModeRow" hidden>
+            <button class="dk-seg-btn" type="button" data-pm="paid" aria-pressed="true">Paid Now</button>
+            <button class="dk-seg-btn" type="button" data-pm="hold" aria-pressed="false">Hold / Pay Later (24h)</button>
+          </div>
+          <!-- Payment method (QRIS | Cash) -->
+          <div class="dk-seg-row" id="payMethodRow">
+            <button class="dk-seg-btn" type="button" data-method="qris" aria-pressed="true">QRIS</button>
+            <button class="dk-seg-btn" type="button" data-method="cash" aria-pressed="false">Cash</button>
+          </div>
+        </div>
+        <div class="dk-total-row">
+          <span class="dk-mute">Total (<span id="cartQtyTotal">0</span>)</span>
+          <strong class="dk-total-val" id="cartTotalVal">Rp 0</strong>
+        </div>
+        <span class="dk-form-err" id="checkoutErr" role="alert"></span>
+        <button class="dk-btn dk-checkout-cta" type="button" id="checkoutCta" disabled>Add items to start</button>
+        <button class="dk-link-btn" type="button" id="altPickupLink" hidden>Mark Paid · Pickup Later instead</button>
+      </div>
+
+      <!-- Collapsible Recent Booth Orders Drawer -->
+      <details class="dk-recent-drawer" id="recentOrdersDrawer">
+        <summary>Recent Booth Orders (<span id="recentOrdersCnt">0</span>)</summary>
+        <div class="dk-recent-list" id="recentOrdersList"></div>
+      </details>
+    </aside>
+
+    <!-- Phone Sticky Bottom Cart Bar -->
+    <div class="dk-phone-cart-bar" id="phoneCartBar" hidden>
+      <button class="dk-btn dk-btn-orange dk-phone-cart-btn" type="button" id="phoneCartOpenBtn">
+        <span id="phoneCartLabel">Cart (0) · Rp 0</span>
+        <span>Checkout →</span>
+      </button>
+    </div>
+  </main>
+
+  <!-- Phone / Tablet Bottom Navigation (< 1024px) -->
+  <nav class="dk-phone-tabs" id="phoneTabs" aria-label="Desk navigation">
+    <button class="dk-ptab" type="button" data-ptab="scan" aria-current="page">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2"/><path d="M7 12h10"/></svg>
+      <span>Scan</span>
+    </button>
+    <button class="dk-ptab" type="button" data-ptab="guests">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+      <span>Guests</span>
+    </button>
+    <button class="dk-ptab" type="button" data-ptab="walkin">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      <span>Walk-in</span>
+    </button>
+    <button class="dk-ptab" type="button" data-ptab="merch">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 7h12l-1 13H7L6 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>
+      <span>Merch</span>
+    </button>
+    <button class="dk-ptab" type="button" data-ptab="live">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
+      <span>Live</span>
+    </button>
+  </nav>
+</div>
+
+<!-- Universal Confirm Modal (Check-In / Merch Checkout with keyup guard) -->
+<div class="dk-modal-bg" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle" hidden>
+  <div class="dk-modal">
+    <h2 class="dk-modal-title" id="confirmModalTitle">Confirm</h2>
+    <div class="dk-modal-body" id="confirmModalBody"></div>
+    <div class="dk-modal-acts">
+      <button class="dk-btn" type="button" id="confirmModalCancel">Cancel (Esc)</button>
+      <button class="dk-btn dk-btn-orange" type="button" id="confirmModalOk">Confirm (Enter)</button>
+    </div>
+  </div>
+</div>
+
+<!-- Receipt Sheet Modal -->
+<div class="dk-modal-bg" id="receiptModal" role="dialog" aria-modal="true" aria-labelledby="receiptTitle" hidden>
+  <div class="dk-modal dk-receipt-modal">
+    <div class="dk-receipt-hd">
+      <span class="dk-tag" id="receiptBadge">COMPLETED</span>
+      <strong class="dk-receipt-id" id="receiptId">XYZ-00000</strong>
+    </div>
+    <h2 class="dk-modal-title" id="receiptTitle">Order Complete</h2>
+    <div class="dk-receipt-body" id="receiptBody"></div>
+    <div class="dk-modal-acts">
+      <a class="dk-btn" id="receiptWaBtn" href="#" target="_blank" rel="noopener" hidden>Share WhatsApp</a>
+      <button class="dk-btn dk-btn-orange" type="button" id="receiptNewBtn">New Sale</button>
+    </div>
+  </div>
+</div>
+
+<!-- Walk-In QR Pass Modal -->
+<div class="dk-modal-bg" id="qrModal" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle" hidden>
+  <div class="dk-modal dk-qr-modal">
+    <h2 class="dk-modal-title" id="qrModalTitle">Guest Pass</h2>
+    <p class="dk-qr-code-num" id="qrModalCode"></p>
+    <div class="dk-qr-img-wrap"><img id="qrModalImg" src="" alt="Guest QR Pass"></div>
+    <div class="dk-modal-acts">
+      <a class="dk-btn" id="qrModalLink" href="#" target="_blank" rel="noopener">Open Pass Page</a>
+      <button class="dk-btn dk-btn-orange" type="button" id="qrModalClose">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- Customize Walk-In Fields Modal (can_form only) -->
+<div class="dk-modal-bg" id="fieldsModal" role="dialog" aria-modal="true" aria-labelledby="fieldsModalTitle" hidden>
+  <div class="dk-modal">
+    <h2 class="dk-modal-title" id="fieldsModalTitle">Customize Walk-In Fields</h2>
+    <p class="dk-mute dk-xs">Core fields (Name, Email, WhatsApp) are always required. Synced with /quick-register.</p>
+    <div class="dk-fields-list" id="fieldsList"></div>
+    <div class="dk-modal-acts">
+      <button class="dk-btn" type="button" id="fieldsCancelBtn">Cancel</button>
+      <button class="dk-btn dk-btn-orange" type="button" id="fieldsSaveBtn">Save Fields</button>
+    </div>
+  </div>
+</div>
+
+<!-- Action Toast (with optional 5s Undo button) -->
+<div class="dk-toast" id="deskToast" role="status" aria-live="polite" hidden>
+  <span id="deskToastMsg"></span>
+  <button class="dk-toast-btn" type="button" id="deskToastBtn" hidden>Undo</button>
+</div>
+</body>
+</html>

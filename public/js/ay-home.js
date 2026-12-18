@@ -1,13 +1,23 @@
 // Home (/). Classic script (CSP: no inline JS).
-// Laptops/desktops load GSAP + ScrollTrigger (+ Lenis with a mouse) after first paint and get the pinned, scrubbed show.
-// Phones never download them: native scroll, full-screen stories with proximity snap, CSS scroll-driven effects (ay.css).
+// Desktop (pointer: fine, >760px): GSAP + ScrollTrigger + single-clock Lenis for the pinned show.
+// Phones / touch: zero Lenis (native 60/120Hz momentum), 1 tight CSS sticky Hero beat, and compositor-only Free-Flow scrubs.
 // Everything is visible from the HTML/CSS alone, so the screen is never blank while anything loads.
 (()=>{
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const pad=n=>String(n).padStart(2,'0');
 const root=document.documentElement;
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const DESK=matchMedia('(min-width:761px)').matches&&!reduce;
+const isTouch=matchMedia('(pointer: coarse)').matches||innerWidth<=760;
+const DESK=!isTouch&&!reduce;
+const supportsViewTL=!!(window.CSS&&CSS.supports('animation-timeline: view()'));
+/* wrap #hero children inside a sticky stage container so mobile gets 1 tight 140svh sticky beat without layout shifts */
+const heroEl=$('#hero');
+if(heroEl&&!heroEl.querySelector(':scope > .hero-stage')){
+  const stg=document.createElement('div');
+  stg.className='hero-stage';
+  while(heroEl.firstChild)stg.appendChild(heroEl.firstChild);
+  heroEl.appendChild(stg);
+}
 /* the ignite intro (CSS) plays once per visit */
 try{if(sessionStorage.getItem('ay-ig'))root.classList.add('seen');sessionStorage.setItem('ay-ig','1')}catch(e){}
 
@@ -79,47 +89,80 @@ addEventListener('storage',e=>{if(e.key==='ditl.bag')cartSync()});addEventListen
 /* progress line fallback where CSS scroll timelines aren't supported */
 if(!(window.CSS&&CSS.supports('animation-timeline: scroll()'))){const bar=$('.bar');let q=0;addEventListener('scroll',()=>{if(q)return;q=requestAnimationFrame(()=>{q=0;const m=root.scrollHeight-innerHeight;bar.style.transform=`scaleX(${m>0?scrollY/m:0})`})},{passive:true})}
 
-if(!DESK){
-  /* phone (or reduced motion): tap teams, horizontal drop rail + universal GSAP & Lenis smooth scroll */
-  $$('#teams button').forEach((b,i)=>b.addEventListener('click',()=>setTeam(i)));
-  const rail=$('#drop .rail'),cards=$$('#track .card:not(.end)'),dBar=$('#dBar');let di=0,rq=0;
-  const swap=(el,txt)=>{el.classList.add('out');el.textContent=txt;requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.remove('out')))};
-  rail.addEventListener('scroll',()=>{if(rq)return;rq=requestAnimationFrame(()=>{rq=0;const max=rail.scrollWidth-rail.clientWidth;dBar.style.transform=`scaleX(${max>0?rail.scrollLeft/max:0})`;
-    const x=rail.scrollLeft+rail.clientWidth*.3;let i=0;cards.forEach((c,k)=>{if(c.offsetLeft-cards[0].offsetLeft<=x)i=k});
-    if(i!==di){di=i;cards.forEach((c,k)=>c.classList.toggle('on',k===i));swap($('#dN'),pad(i+1));swap($('#dName'),ITEMS[i])}})},{passive:true});
-  if(reduce){
-    for(const a of $$('a[href^="#"]'))a.addEventListener('click',e=>{const t=$(a.getAttribute('href'));if(!t)return;e.preventDefault();t.scrollIntoView({behavior:'auto'})});
-    if(innerWidth>760)['#serve','#drop','#sun'].forEach(id=>{const s=$(id);s.style.height='auto';s.style.minHeight='100vh'});
-    return;
-  }
-  const loadM=src=>new Promise((ok,no)=>{const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});
-  loadM('/vendor/gsap.min.js').then(()=>loadM('/vendor/ScrollTrigger.min.js')).then(()=>loadM('/vendor/lenis.min.js').catch(()=>null)).then(()=>{
-    if(!window.gsap||!window.ScrollTrigger)return;
-    gsap.registerPlugin(ScrollTrigger);
-    ScrollTrigger.config({ignoreMobileResize:true});
-    const lenis=window.Lenis?new Lenis({lerp:.11,smoothWheel:true,syncTouch:true}):null;
-    if(lenis){window.__ayLenis=lenis;lenis.on('scroll',ScrollTrigger.update);gsap.ticker.add(t=>lenis.raf(t*1000));gsap.ticker.lagSmoothing(0)}
-    for(const a of $$('a[href^="#"]'))a.addEventListener('click',e=>{const t=$(a.getAttribute('href'));if(!t)return;e.preventDefault();lenis?lenis.scrollTo(t,{duration:1.15}):t.scrollIntoView({behavior:'smooth'})});
-    gsap.utils.toArray('main section h2, #fin .wm').forEach(el=>gsap.from(el,{y:28,opacity:0,duration:.75,ease:'expo.out',scrollTrigger:{trigger:el,start:'top 88%',once:true}}));
-    gsap.utils.toArray('#track .card').forEach((c,i)=>gsap.from(c,{y:20,opacity:0,duration:.6,delay:Math.min(i*.05,.25),ease:'expo.out',scrollTrigger:{trigger:'#drop',start:'top 82%',once:true}}));
-    ScrollTrigger.refresh();
-  }).catch(()=>{});
+/* wire touch-friendly team buttons & horizontal drop rail immediately (no script wait) */
+const rail=$('#drop .rail'),dropCards=$$('#track .card:not(.end)'),dBar=$('#dBar');
+let railDi=0,railRq=0;
+const swapTxt=(el,txt)=>{el.classList.add('out');el.textContent=txt;requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.remove('out')))};
+if(rail&&dropCards.length){
+  rail.addEventListener('scroll',()=>{
+    if(innerWidth>760&&matchMedia('(pointer: fine)').matches)return;
+    if(railRq)return;
+    railRq=requestAnimationFrame(()=>{
+      railRq=0;
+      const max=rail.scrollWidth-rail.clientWidth;
+      if(dBar)dBar.style.transform=`scaleX(${max>0?rail.scrollLeft/max:0})`;
+      const x=rail.scrollLeft+rail.clientWidth*.3;
+      let i=0;
+      dropCards.forEach((c,k)=>{if(c.offsetLeft-dropCards[0].offsetLeft<=x)i=k});
+      if(i!==railDi){railDi=i;dropCards.forEach((c,k)=>c.classList.toggle('on',k===i));swapTxt($('#dN'),pad(i+1));swapTxt($('#dName'),ITEMS[i])}
+    });
+  },{passive:true});
+}
+$$('#teams button').forEach((b,i)=>b.addEventListener('click',()=>{if(!root.classList.contains('gs'))setTeam(i)}));
+
+if(reduce){
+  for(const a of $$('a[href^="#"]'))a.addEventListener('click',e=>{const t=$(a.getAttribute('href'));if(!t)return;e.preventDefault();t.scrollIntoView({behavior:'auto'})});
+  if(innerWidth>760)['#serve','#drop','#sun'].forEach(id=>{const s=$(id);if(s){s.style.height='auto';s.style.minHeight='100vh'}});
   return;
 }
 
-/* laptop/desktop: fetch the motion engine after first paint, then build the show. */
 const load=src=>new Promise((ok,no)=>{const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});
-const fine=matchMedia('(pointer:fine)').matches;
-load('/vendor/gsap.min.js').then(()=>load('/vendor/ScrollTrigger.min.js')).then(()=>load('/vendor/lenis.min.js').catch(()=>null)).then(show).catch(()=>{});
+
+/* Touch devices with native CSS animation-timeline: view() need ZERO JS scroll engines */
+if(isTouch&&supportsViewTL){
+  for(const a of $$('a[href^="#"]'))a.addEventListener('click',e=>{const t=$(a.getAttribute('href'));if(!t)return;e.preventDefault();t.scrollIntoView({behavior:'smooth'})});
+  return;
+}
+
+/* Load GSAP + ScrollTrigger (and Lenis ONLY on desktop fine pointer, never on touch) */
+const chain=load('/vendor/gsap.min.js').then(()=>load('/vendor/ScrollTrigger.min.js'));
+(isTouch?chain:chain.then(()=>load('/vendor/lenis.min.js').catch(()=>null))).then(show).catch(()=>{});
 
 function show(){
-root.classList.add('gs');
 gsap.registerPlugin(ScrollTrigger);
 ScrollTrigger.config({ignoreMobileResize:true});
-const lenis=window.Lenis?new Lenis({lerp:.11,smoothWheel:true,syncTouch:true}):null;
+const fine=matchMedia('(pointer: fine)').matches;
+const lenis=!isTouch&&window.Lenis?new Lenis({lerp:.1,smoothWheel:true,syncTouch:false,autoRaf:false}):null;
 if(lenis){window.__ayLenis=lenis;lenis.on('scroll',ScrollTrigger.update);gsap.ticker.add(t=>lenis.raf(t*1000));gsap.ticker.lagSmoothing(0)}
 for(const a of $$('a[href^="#"]'))a.addEventListener('click',e=>{const t=$(a.getAttribute('href'));if(!t)return;e.preventDefault();lenis?lenis.scrollTo(t,{duration:1.4}):t.scrollIntoView({behavior:'smooth'})});
 
+const mm=gsap.matchMedia();
+
+/* -------- Mobile / Touch fallback (only when CSS animation-timeline: view() is unavailable): 1:1 scrub, transform+opacity only -------- */
+mm.add('(max-width: 760px), (pointer: coarse)',()=>{
+  root.classList.remove('gs');
+  if(supportsViewTL)return;
+  const heroChars=$$('#hero .ht .c');
+  gsap.timeline({scrollTrigger:{trigger:'#hero',start:'top top',end:'bottom top',scrub:true}})
+    .to(['#hero .kick','#hero .row','#hero .hint'],{y:-36,opacity:0,ease:'none'},0)
+    .to(heroChars,{x:(_,el)=>el.style.getPropertyValue('--dx')||'0px',y:(_,el)=>el.style.getPropertyValue('--dy')||'0px',rotation:(_,el)=>parseFloat(el.style.getPropertyValue('--dr'))||0,scale:(_,el)=>parseFloat(el.style.getPropertyValue('--ds'))||1,opacity:0,ease:'none'},.08)
+    .to('#hero .ph',{scale:1.18,ease:'none'},0)
+    .to('#hero .glow',{scale:1.75,opacity:1,ease:'none'},0);
+  gsap.fromTo('#who h2 .wd',{y:24,opacity:.18},{y:0,opacity:1,stagger:.06,ease:'none',scrollTrigger:{trigger:'#who',start:'top 85%',end:'top 30%',scrub:true}});
+  gsap.fromTo('#who .ph img',{yPercent:-6},{yPercent:0,ease:'none',scrollTrigger:{trigger:'#who',start:'top bottom',end:'bottom top',scrub:true}});
+  gsap.fromTo('#room .say h2',{scale:.72,opacity:0},{scale:1,opacity:1,ease:'none',scrollTrigger:{trigger:'#room',start:'top 80%',end:'top 25%',scrub:true}});
+  ['#sun h2','#serve h2','#drop h2','#fire .say h2','#fin .wm'].forEach(sel=>{
+    const el=$(sel);
+    if(el)gsap.fromTo(el,{y:24,opacity:.2},{y:0,opacity:1,ease:'none',scrollTrigger:{trigger:el,start:'top 90%',end:'top 45%',scrub:true}});
+  });
+  gsap.fromTo('#stA',{xPercent:-4},{xPercent:-34,ease:'none',scrollTrigger:{trigger:'#fire',start:'top bottom',end:'bottom top',scrub:true}});
+  gsap.fromTo('#stB',{xPercent:-34},{xPercent:-4,ease:'none',scrollTrigger:{trigger:'#fire',start:'top bottom',end:'bottom top',scrub:true}});
+  gsap.fromTo('#stC',{xPercent:-10},{xPercent:-30,ease:'none',scrollTrigger:{trigger:'#fire',start:'top bottom',end:'bottom top',scrub:true}});
+});
+
+/* -------- Desktop (>760px & fine pointer): full pinned show untouched -------- */
+mm.add('(min-width: 761px) and (pointer: fine)',()=>{
+root.classList.add('gs');
 const chars=$$('#hero .ht .c');
 
 /* hero scroll: the title explodes outward, fire flash */
@@ -210,7 +253,8 @@ gsap.timeline({scrollTrigger:{trigger:'#fin',start:'top 90%',end:'bottom bottom'
 let chTops=[],chNow=0;
 const chMeasure=()=>{chTops=CH.map(([id])=>{let el=$('#'+id);if(el.parentElement.classList.contains('pin-spacer'))el=el.parentElement;return el.getBoundingClientRect().top+scrollY})};
 const chUpdate=y=>{const m=y+innerHeight*.45;let i=0;while(i<chTops.length-1&&chTops[i+1]<=m)i++;if(i!==chNow){chNow=i;setChap(i)}};
-ScrollTrigger.addEventListener('refresh',()=>{chMeasure();chUpdate(scrollY)});
+const onRefresh=()=>{chMeasure();chUpdate(scrollY)};
+ScrollTrigger.addEventListener('refresh',onRefresh);
 ScrollTrigger.create({start:0,end:'max',onUpdate:st=>chUpdate(st.scroll())});
 chMeasure();
 
@@ -218,6 +262,14 @@ chMeasure();
 if(fine)$$('.btn').forEach(b=>{const xT=gsap.quickTo(b,'x',{duration:.5,ease:'power3'}),yT=gsap.quickTo(b,'y',{duration:.5,ease:'power3'});
   b.addEventListener('pointermove',e=>{const r=b.getBoundingClientRect();xT((e.clientX-r.left-r.width/2)*.28);yT((e.clientY-r.top-r.height/2)*.4)});
   b.addEventListener('pointerleave',()=>{xT(0);yT(0)})});
+
+return ()=>{
+  root.classList.remove('gs');
+  ScrollTrigger.removeEventListener('refresh',onRefresh);
+  $$('#teams button').forEach(b=>{b.onclick=null});
+};
+});
+
 ScrollTrigger.refresh();
 if(document.readyState!=='complete')addEventListener('load',()=>ScrollTrigger.refresh());
 }
