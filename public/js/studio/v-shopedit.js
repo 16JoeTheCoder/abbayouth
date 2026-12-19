@@ -316,7 +316,7 @@ export async function shopEditor(v, [id, pick]) {
         }
       }, kind === 'c' ? 'Colour added, in stock in every size' : 'Size added, in stock in every colour');
       const nameIn = (kind, val) => {
-        const i = h('input.vt-name', { type: 'text', maxlength: kind === 'c' ? 14 : 6, value: val, 'aria-label': kind === 'c' ? `Colour name ${val}` : `Size ${val}` });
+        const i = h('input.vt-name', { type: 'text', maxlength: kind === 'c' ? 40 : 16, value: val, 'aria-label': kind === 'c' ? `Colour name ${val}` : `Size ${val}` });
         i.onkeydown = (e) => e.key === 'Enter' && i.blur();
         i.onchange = () => rename(kind, val, i.value);
         return i;
@@ -457,11 +457,30 @@ export async function shopEditor(v, [id, pick]) {
 
   drawList();
   draw();
+  const delPiece = h(
+    'button.btn.danger.sm',
+    {
+      type: 'button',
+      onclick: async () => {
+        if (!cur) return;
+        if (!(await confirmDlg(`Delete piece “${cur.name}”?`, 'This permanently removes the piece and all its colours and sizes. Pieces with orders or on-site sales cannot be deleted — hide it instead.', { danger: true, ok: 'Delete piece' }))) return;
+        try {
+          await act(delPiece, () => api(`/api/studio/products/${cur.id}`, { method: 'DELETE' }), 'Piece deleted');
+          prods.splice(prods.indexOf(cur), 1);
+          location.hash = `#/drops/${d.id}`;
+        } catch (err) {
+          toast(err.message || 'Could not delete piece', { err: true, ms: 6000 });
+        }
+      },
+    },
+    svg(ICON.trash, 14),
+    'Delete piece',
+  );
   body.append(
     h('nav.se-l.scroll', { 'aria-label': 'Pieces' }, h('p.se-cap', h('a', { href: `#/drops/${d.id}` }, 'All pieces'), ` · ${prods.filter((p) => p.active).length} visible`), list),
     h('div.se-m.scroll', form, bar),
     right);
-  v.replaceChildren(h('div.se', topBar(d, { href: `#/drops/${d.id}`, label: 'Back to the pieces' }, [showBtn]), body));
+  v.replaceChildren(h('div.se', topBar(d, { href: `#/drops/${d.id}`, label: 'Back to the pieces' }, [showBtn, delPiece]), body));
   setShut(shut);
   fit();
 }

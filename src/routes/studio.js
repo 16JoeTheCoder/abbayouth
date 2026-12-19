@@ -151,7 +151,7 @@ export async function handle(req, env, ctx, user, path) {
     return json({ drops, templates: TEMPLATES, maxLive: MAX_LIVE });
   }
   if (a === 'drops') return drops(req, env, ctx, user, seg.slice(1));
-  if (a === 'products') return products(req, env, user, seg.slice(1));
+  if (a === 'products') return products(req, env, ctx, user, seg.slice(1));
   if (a === 'variants') return variants(req, env, ctx, user, seg.slice(1));
   if (a === 'orders') return orders(req, env, ctx, user, seg.slice(1));
   if (a === 'sales') return sales(req, env, user, seg.slice(1));
@@ -621,11 +621,11 @@ async function drops(req, env, ctx, user, seg) {
   fail(404, 'not found');
 }
 
-async function products(req, env, user, seg) {
+async function products(req, env, ctx, user, seg) {
   need(user, 'shop');
   const m = req.method;
   const [id] = seg;
-  const v = await body(req, 32 * 1024);
+  const v = m === 'DELETE' ? {} : await body(req, 32 * 1024);
   const fields = (p = {}) => {
     const name = str(v.name ?? p.name, 60);
     if (!name) fail(400, 'give the product a name');
@@ -648,6 +648,32 @@ async function products(req, env, user, seg) {
     await refreshSoldOut(env);
     return json({ ok: true });
   }
+  if (m === 'DELETE') {
+    // A piece nobody has bought or ordered can go; otherwise hide it so sales history stays intact.
+    const { results: vRows } = await env.DB.prepare(
+      'SELECT id, sold_paid, held, sold_onsite FROM variants WHERE product_id = ?',
+    ).bind(p.id).all();
+    const vids = (vRows || []).map((r) => r.id);
+    let blocked = (vRows || []).some((r) => r.sold_paid + r.held + r.sold_onsite > 0);
+    if (!blocked && vids.length) {
+      const ordHit = await env.DB.prepare(
+        `SELECT 1 FROM order_items WHERE variant_id IN (${vids.map(() => '?').join(',')}) LIMIT 1`,
+      ).bind(...vids).first();
+      if (ordHit) blocked = true;
+    }
+    if (!blocked && vids.length) blocked = await hasOnsiteSales(env, vids);
+    if (blocked) fail(409, 'piece has orders — hide it instead');
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM variants WHERE product_id = ?').bind(p.id),
+      env.DB.prepare('DELETE FROM products WHERE id = ?').bind(p.id),
+    ]);
+    await refreshSoldOut(env);
+    await audit(env, user.email, 'product.delete', p.id, { name: p.name, drop_id: p.drop_id });
+    bust();
+    const origin = env.SITE_URL || new URL(req.url).origin;
+    ctx.waitUntil(edgePurge(env, origin));
+    return json({ ok: true });
+  }
   fail(404, 'not found');
 }
 
@@ -659,7 +685,7 @@ async function variants(req, env, ctx, user, seg) {
   if (!id && m === 'POST') {
     const p = await env.DB.prepare('SELECT id FROM products WHERE id = ?').bind(int(v.product_id, { min: 1 })).first();
     if (!p) fail(404, 'product not found');
-    const label = str(v.label, 20);
+    const label = str(v.label, 60);
     if (!label) fail(400, 'give the size a label');
     const r = await env.DB.prepare('INSERT INTO variants (product_id, label, total, sort) VALUES (?, ?, ?, ?)').bind(p.id, label, int(v.total, { min: 0, max: 100000, def: 0 }), int(v.sort, { min: -999, max: 999, def: 0 })).run();
     await audit(env, user.email, 'variant.create', r.meta.last_row_id, { total: v.total });
@@ -670,10 +696,10 @@ async function variants(req, env, ctx, user, seg) {
   if (!x) fail(404, 'size not found');
   if (!action && m === 'PUT') {
     const inStock = typeof v.in_stock === 'boolean' ? (v.in_stock ? 1 : 0) : x.in_stock ?? 1;
-    await env.DB.prepare('UPDATE variants SET label = ?, sort = ?, in_stock = ? WHERE id = ?').bind(str(v.label, 20) || x.label, int(v.sort, { min: -999, max: 999, def: x.sort }), inStock, x.id).run();
+    await env.DB.prepare('UPDATE variants SET label = ?, sort = ?, in_stock = ? WHERE id = ?').bind(str(v.label, 60) || x.label, int(v.sort, { min: -999, max: 999, def: x.sort }), inStock, x.id).run();
     await audit(env, user.email, 'variant.edit', x.id, { label: v.label, in_stock: v.in_stock });
     await refreshSoldOut(env);
-    return json({ ok: true, variant: { ...x, label: str(v.label, 20) || x.label, in_stock: inStock } });
+    return json({ ok: true, variant: { ...x, label: str(v.label, 60) || x.label, in_stock: inStock } });
   }
   if (!action && m === 'DELETE') {
     // Only a variant nobody has bought or ordered can go; otherwise set stock to 0.

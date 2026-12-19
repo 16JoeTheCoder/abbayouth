@@ -116,7 +116,7 @@ function isWriteCall(name, args) {
   if (name === 'registrations_manage') return a.action !== 'list' && a.action !== 'batches';
   if (name === 'soft_run_manage') return a.action !== 'list';
   if (name === 'studio_call') return String(a.method || 'GET').toUpperCase() !== 'GET';
-  if (name === 'shop_update_stock' || name === 'shop_update_product' || name === 'shop_update_drop') return true;
+  if (name === 'shop_update_stock' || name === 'shop_update_product' || name === 'shop_update_drop' || name === 'shop_delete_product' || name === 'shop_rename_variant') return true;
   return false;
 }
 
@@ -126,6 +126,8 @@ function summarizeCall(tname, targs, res, isErr) {
   if (tname === 'studio_call') parts.push(`${String(a.method || 'GET').toUpperCase()} ${a.path || ''}`.trim());
   else if (tname === 'shop_update_stock') parts.push(`${a.variant_id != null ? `#${a.variant_id}` : `${a.product_slug || ''}:${a.size || ''}`} ${a.op || 'set'}${a.value != null ? `=${a.value}` : ''}`);
   else if (tname === 'shop_update_product') parts.push(`${a.product_slug || a.product_id || ''}`);
+  else if (tname === 'shop_delete_product') parts.push(`${a.product_slug || a.product_id || ''}`);
+  else if (tname === 'shop_rename_variant') parts.push(`${a.variant_id != null ? `#${a.variant_id}` : `${a.product_slug || ''}:${a.size || ''}`} -> ${str(a.label, 30)}`);
   else if (tname === 'shop_update_drop') parts.push(`${a.drop_slug || a.drop_id || ''}${a.state ? ` -> ${a.state}` : ''}`);
   else if (tname === 'content_update') parts.push(a.updates?.length ? `update ${a.updates.length} key(s)` : `list${a.group ? ` group=${a.group}` : ''}`);
   else if (tname === 'sections_update') parts.push(`${a.page || 'shop'}${a.hide?.length ? ` hide=[${a.hide.join(',')}]` : ''}${a.show?.length ? ` show=[${a.show.join(',')}]` : ''}`);
@@ -266,6 +268,35 @@ const TOOLS = [
         sort: { type: 'integer' },
         dry_run: { type: 'boolean' },
       },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'shop_delete_product',
+    description: 'Permanently delete an aboveall piece (product) and all its variants. Refuses with 409 when any variant has sales, held stock, order history, or on-site sale records — hide the piece instead. Supports dry_run.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        product_id: { type: 'integer', description: 'Exact product ID from shop_catalog' },
+        product_slug: { type: 'string', description: 'Product slug (e.g. "tee", "cap") when product_id is omitted' },
+        dry_run: { type: 'boolean', description: 'Preview the delete without writing to D1' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'shop_rename_variant',
+    description: 'Rename a variant label (size / colourway) by variant_id OR (product_slug + size). Labels are free-form up to 60 characters. Supports dry_run.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        variant_id: { type: 'integer', description: 'Exact variant ID from shop_catalog' },
+        product_slug: { type: 'string', description: 'Product slug when variant_id is omitted' },
+        size: { type: 'string', description: 'Current variant label to match when variant_id is omitted' },
+        label: { type: 'string', minLength: 1, description: 'New variant label (up to 60 characters)' },
+        dry_run: { type: 'boolean', description: 'Preview the rename without writing to D1' },
+      },
+      required: ['label'],
       additionalProperties: false,
     },
   },
@@ -455,6 +486,19 @@ async function callStudioSub(env, ctx, user, origin, method, subPath, bodyObj) {
   return { status: res.status, data: payload };
 }
 
+async function onsiteUsesVariants(env, variantIds) {
+  const idSet = new Set(variantIds.map(Number));
+  if (!idSet.size) return false;
+  const { results } = await env.DB.prepare('SELECT items FROM onsite_sales').all();
+  for (const row of results || []) {
+    try {
+      const items = JSON.parse(row.items || '[]');
+      if (Array.isArray(items) && items.some((i) => idSet.has(Number(i?.variant_id)))) return true;
+    } catch {}
+  }
+  return false;
+}
+
 async function execTool(name, args, req, env, ctx, user) {
   const origin = env.SITE_URL || new URL(req.url).origin;
   const a = args && typeof args === 'object' ? args : {};
@@ -629,6 +673,76 @@ async function execTool(name, args, req, env, ctx, user) {
     await refreshSoldOut(env);
     await afterWrite('mcp.product_update', p.id, { slug: p._slug });
     return { ok: true, product_id: p.id, slug: p._slug, product: { ...next, active: !!next.active } };
+  }
+
+  if (name === 'shop_delete_product') {
+    const drops = await loadDrops(env, { drafts: true });
+    const allProds = drops.flatMap((d) => d.products.map((p) => ({ ...p, _slug: p.slug || slugify(p.name), _drop: d })));
+    let p = null;
+    if (a.product_id != null) p = allProds.find((x) => x.id === Number(a.product_id));
+    else if (a.product_slug) {
+      const s = String(a.product_slug).trim().toLowerCase();
+      p = allProds.find((x) => x._slug === s || x.name.toLowerCase() === s);
+      if (!p) return { error: `product "${s}" not found`, suggestions: fuzzyHints(s, allProds.map((x) => x._slug)) };
+    } else return { error: 'provide product_id or product_slug' };
+    if (!p) return { error: `product_id ${a.product_id} not found` };
+
+    const { results: vRows } = await env.DB.prepare(
+      'SELECT id, sold_paid, held, sold_onsite FROM variants WHERE product_id = ?',
+    ).bind(p.id).all();
+    const vids = (vRows || []).map((r) => r.id);
+    let blocked = (vRows || []).some((r) => r.sold_paid + r.held + r.sold_onsite > 0);
+    if (!blocked && vids.length) {
+      const ordHit = await env.DB.prepare(
+        `SELECT 1 FROM order_items WHERE variant_id IN (${vids.map(() => '?').join(',')}) LIMIT 1`,
+      ).bind(...vids).first();
+      if (ordHit) blocked = true;
+    }
+    if (!blocked && vids.length) blocked = await onsiteUsesVariants(env, vids);
+    if (blocked) return { error: `piece "${p.name}" has existing sales or orders — hide it instead`, refused: true, status: 409, product_id: p.id, slug: p._slug };
+
+    const plan = { dry_run: dry, product_id: p.id, slug: p._slug, name: p.name, drop_slug: p._drop?.slug, variants: vids.length };
+    if (dry) return plan;
+
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM variants WHERE product_id = ?').bind(p.id),
+      env.DB.prepare('DELETE FROM products WHERE id = ?').bind(p.id),
+    ]);
+    await refreshSoldOut(env);
+    await afterWrite('mcp.product_delete', p.id, { slug: p._slug, name: p.name, variants: vids.length });
+    return { ok: true, ...plan };
+  }
+
+  if (name === 'shop_rename_variant') {
+    const drops = await loadDrops(env, { drafts: true });
+    const allProds = drops.flatMap((d) => d.products.map((p) => ({ ...p, _slug: p.slug || slugify(p.name) })));
+    const nextLabel = str(a.label, 60);
+    if (!nextLabel) return { error: 'label cannot be empty' };
+    let variant = null;
+    let prod = null;
+    if (a.variant_id != null) {
+      for (const p of allProds) {
+        const hit = p.variants.find((v) => v.id === Number(a.variant_id));
+        if (hit) { variant = hit; prod = p; break; }
+      }
+      if (!variant) return { error: `variant_id ${a.variant_id} not found` };
+    } else {
+      const pslug = String(a.product_slug || '').trim().toLowerCase();
+      const sz = String(a.size || '').trim().toLowerCase();
+      if (!pslug || !sz) return { error: 'provide either variant_id OR (product_slug + size)' };
+      prod = allProds.find((p) => p._slug === pslug || p.name.toLowerCase() === pslug);
+      if (!prod) return { error: `product "${pslug}" not found`, suggestions: fuzzyHints(pslug, allProds.map((p) => p._slug)) };
+      variant = prod.variants.find((v) => v.label.toLowerCase() === sz) || prod.variants.find((v) => v.label.toLowerCase().endsWith(sz));
+      if (!variant) return { error: `size "${a.size}" not found on "${prod.name}"`, available_sizes: prod.variants.map((v) => ({ variant_id: v.id, label: v.label })) };
+    }
+
+    const plan = { dry_run: dry, product: prod.name, product_slug: prod._slug, variant_id: variant.id, before: { label: variant.label }, after: { label: nextLabel } };
+    if (dry) return plan;
+
+    await env.DB.prepare('UPDATE variants SET label = ? WHERE id = ?').bind(nextLabel, variant.id).run();
+    await refreshSoldOut(env);
+    await afterWrite('mcp.variant_rename', variant.id, { before: variant.label, after: nextLabel });
+    return { ok: true, ...plan };
   }
 
   if (name === 'shop_update_drop') {

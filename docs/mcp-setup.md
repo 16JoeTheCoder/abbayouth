@@ -39,6 +39,8 @@ Paste this into Claude Desktop, Cursor, Antigravity, or any Streamable HTTP MCP 
 - `shop_catalog` — Drops, products, prices, variants, and stock counts.
 - `shop_update_stock` — Set, delta, add, or toggle variant stock by `variant_id` or `(product_slug, size)`.
 - `shop_update_product` — Update product name, subtitle, description, price, size guide, active, or sort.
+- `shop_delete_product` — Permanently delete a piece and its variants (refuses with 409 if it has sales or orders).
+- `shop_rename_variant` — Rename a variant label (up to 60 characters) by `variant_id` or `(product_slug, size)`.
 - `shop_update_drop` — Update drop name, state (`draft | published | archived`), `online`, `opens_at`, or copy.
 - `content_update` — List or batch-update `c:*` content keys (including all 6 `/aboveall` ESV Bible verses) with full version history & 1-click Undo/Restore in `/admin`.
 - `sections_update` — Hide, show, or reorder sections on `/aboveall` (`shop`) or `/ditl` (`home`).

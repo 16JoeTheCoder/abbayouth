@@ -65,12 +65,12 @@ test('mcp: initialize, tools/list, site_overview, stock dry_run+write, content_u
   assert.equal(init.result.protocolVersion, '2025-03-26');
   assert.equal(init.result.serverInfo.name, 'abbayouth-admin');
 
-  // 2. tools/list -> all 14 tools present
+  // 2. tools/list -> all 16 tools present
   const listRes = await rpc(env, { jsonrpc: '2.0', id: 2, method: 'tools/list' });
   const list = await listRes.json();
-  assert.equal(list.result.tools.length, 14);
+  assert.equal(list.result.tools.length, 16);
   const names = new Set(list.result.tools.map((t) => t.name));
-  for (const n of ['site_overview', 'site_search', 'shop_catalog', 'shop_update_stock', 'shop_update_product', 'shop_update_drop', 'content_update', 'sections_update', 'page_text_update', 'orders_manage', 'registrations_manage', 'soft_run_manage', 'studio_endpoints', 'studio_call']) {
+  for (const n of ['site_overview', 'site_search', 'shop_catalog', 'shop_update_stock', 'shop_update_product', 'shop_delete_product', 'shop_rename_variant', 'shop_update_drop', 'content_update', 'sections_update', 'page_text_update', 'orders_manage', 'registrations_manage', 'soft_run_manage', 'studio_endpoints', 'studio_call']) {
     assert.ok(names.has(n), `missing tool ${n}`);
   }
 
@@ -380,4 +380,90 @@ test('shop admin: delete variants and drops (clean delete + 409 when orders or o
   const blockDSale = await studioReq(env, 'DELETE', `drops/${d3.data.id}`, undefined, SHOP_USER);
   assert.equal(blockDSale.status, 409);
   assert.match(blockDSale.data.error, /drop has orders/i);
+});
+
+test('mcp + studio: delete pieces and rename variants with 60-char labels', async () => {
+  const env = makeEnv();
+  const shopInfo = await studioReq(env, 'GET', 'shop', undefined, SHOP_USER);
+  const tplKey = Object.keys(shopInfo.data.templates)[0];
+
+  // Clean drop + piece with 2 variants
+  const d1 = await studioReq(env, 'POST', 'drops', { name: 'Clean Drop', slug: 'clean-drop', template: tplKey }, SHOP_USER);
+  assert.equal(d1.status, 200);
+  const p1 = await studioReq(env, 'POST', 'products', { drop_id: d1.data.id, name: 'Clean Tee', price: 120000 }, SHOP_USER);
+  assert.equal(p1.status, 200);
+  const v1 = await studioReq(env, 'POST', 'variants', { product_id: p1.data.id, label: 'S', total: 5 }, SHOP_USER);
+  const v2 = await studioReq(env, 'POST', 'variants', { product_id: p1.data.id, label: 'M', total: 5 }, SHOP_USER);
+  assert.equal(v1.status, 200);
+  assert.equal(v2.status, 200);
+
+  // Studio rename accepts up to 60 chars (was 20)
+  const longLabel = 'Colour '.padEnd(60, 'x');
+  const ren = await studioReq(env, 'PUT', `variants/${v1.data.id}`, { label: longLabel }, SHOP_USER);
+  assert.equal(ren.status, 200);
+  assert.equal(ren.data.variant.label.length, 60);
+  assert.equal(ren.data.variant.label, longLabel.slice(0, 60));
+
+  // MCP rename: dry_run preview leaves the row untouched, then real rename by variant_id / by product_slug+size
+  const dryRen = await callTool(env, 'shop_rename_variant', { variant_id: v1.data.id, label: 'Mint · L', dry_run: true });
+  assert.equal(dryRen.isError, false);
+  assert.equal(dryRen.data.dry_run, true);
+  assert.equal(dryRen.data.before.label, longLabel.slice(0, 60));
+  assert.equal(dryRen.data.after.label, 'Mint · L');
+  assert.equal((await env.DB.prepare('SELECT label FROM variants WHERE id = ?').bind(v1.data.id).first()).label, longLabel.slice(0, 60));
+
+  const realRen1 = await callTool(env, 'shop_rename_variant', { variant_id: v1.data.id, label: 'Mint · L' });
+  assert.equal(realRen1.isError, false);
+  assert.equal((await env.DB.prepare('SELECT label FROM variants WHERE id = ?').bind(v1.data.id).first()).label, 'Mint · L');
+
+  const realRen2 = await callTool(env, 'shop_rename_variant', { product_slug: 'clean-tee', size: 'm', label: 'Mint · M' });
+  assert.equal(realRen2.isError, false);
+  assert.equal((await env.DB.prepare('SELECT label FROM variants WHERE id = ?').bind(v2.data.id).first()).label, 'Mint · M');
+
+  // MCP delete piece: dry_run preview, then real delete removes variants + product
+  const dryDel = await callTool(env, 'shop_delete_product', { product_id: p1.data.id, dry_run: true });
+  assert.equal(dryDel.isError, false);
+  assert.equal(dryDel.data.variants, 2);
+  assert.ok(await env.DB.prepare('SELECT id FROM products WHERE id = ?').bind(p1.data.id).first());
+
+  const realDel = await callTool(env, 'shop_delete_product', { product_slug: 'clean-tee' });
+  assert.equal(realDel.isError, false);
+  assert.equal(await env.DB.prepare('SELECT id FROM products WHERE id = ?').bind(p1.data.id).first(), null);
+  assert.equal(await env.DB.prepare('SELECT COUNT(*) AS n FROM variants WHERE product_id = ?').bind(p1.data.id).first('n'), 0);
+
+  // Studio delete piece: clean delete works
+  const pStudio = await studioReq(env, 'POST', 'products', { drop_id: d1.data.id, name: 'Studio Tee', price: 90000 }, SHOP_USER);
+  const vStudio = await studioReq(env, 'POST', 'variants', { product_id: pStudio.data.id, label: 'XL', total: 2 }, SHOP_USER);
+  const studioDel = await studioReq(env, 'DELETE', `products/${pStudio.data.id}`, undefined, SHOP_USER);
+  assert.equal(studioDel.status, 200);
+  assert.equal(await env.DB.prepare('SELECT id FROM products WHERE id = ?').bind(pStudio.data.id).first(), null);
+  assert.equal(await env.DB.prepare('SELECT id FROM variants WHERE id = ?').bind(vStudio.data.id).first(), null);
+
+  // Piece with order history: both MCP and studio refuse with 409
+  const pOrd = await studioReq(env, 'POST', 'products', { drop_id: d1.data.id, name: 'Sold Tee', price: 120000 }, SHOP_USER);
+  const vOrd = await studioReq(env, 'POST', 'variants', { product_id: pOrd.data.id, label: 'L', total: 5 }, SHOP_USER);
+  const now = Date.now();
+  await env.DB.prepare(
+    "INSERT INTO orders (id, name, whatsapp, email, subtotal, status, hold_until, created_at) VALUES ('ORD-DEL1', 'Buyer', '+628111111111', 'b@test.com', 120000, 'paid', ?, ?)",
+  ).bind(now + 3600000, now).run();
+  await env.DB.prepare(
+    "INSERT INTO order_items (order_id, variant_id, product_name, variant_label, price, qty) VALUES ('ORD-DEL1', ?, 'Sold Tee', 'L', 120000, 1)",
+  ).bind(vOrd.data.id).run();
+
+  const mcpBlocked = await callTool(env, 'shop_delete_product', { product_id: pOrd.data.id });
+  assert.equal(mcpBlocked.isError, true);
+  assert.equal(mcpBlocked.data.status, 409);
+  assert.match(mcpBlocked.data.error, /existing sales|orders/i);
+  const studioBlocked = await studioReq(env, 'DELETE', `products/${pOrd.data.id}`, undefined, SHOP_USER);
+  assert.equal(studioBlocked.status, 409);
+  assert.ok(await env.DB.prepare('SELECT id FROM products WHERE id = ?').bind(pOrd.data.id).first(), 'blocked piece must remain');
+
+  // Piece with on-site sale: refused too
+  const pSale = await studioReq(env, 'POST', 'products', { drop_id: d1.data.id, name: 'Booth Tee', price: 100000 }, SHOP_USER);
+  const vSale = await studioReq(env, 'POST', 'variants', { product_id: pSale.data.id, label: 'OS', total: 5 }, SHOP_USER);
+  const saleRes = await studioReq(env, 'POST', 'sales', { method: 'cash', buyer_name: 'Walk-in', lines: [{ variant_id: vSale.data.id, qty: 1 }] }, SHOP_USER);
+  assert.equal(saleRes.status, 200);
+  await studioReq(env, 'POST', `sales/${saleRes.data.id}/void`, {}, SHOP_USER);
+  const saleBlocked = await studioReq(env, 'DELETE', `products/${pSale.data.id}`, undefined, SHOP_USER);
+  assert.equal(saleBlocked.status, 409);
 });
