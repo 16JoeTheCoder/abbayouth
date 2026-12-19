@@ -294,13 +294,13 @@ export function importView(v) {
     };
     out.replaceChildren(
       r.problems.length ? h('div', h('h3', 'fix these first'), h('ul.err-list', r.problems.map((p) => h('li', p)))) : h('p.ok-text', 'no problems found'),
-      h('div.tablewrap', h('table', h('thead', h('tr', h('th', 'row'), h('th', 'drop'), h('th', 'product'), h('th', 'size'), h('th', 'price'), h('th', 'stock'), h('th', 'what happens'))),
-        h('tbody', r.plan.map((x) => h('tr', h('td', String(x.line)), h('td', x.drop), h('td', x.product), h('td', x.size), h('td', x.price == null ? 'unchanged' : idr(x.price)), h('td', x.total == null ? 'unchanged' : String(x.total)), h('td', x.action)))))),
+      h('div.tablewrap', h('table', h('thead', h('tr', h('th', 'row'), h('th', 'drop'), h('th', 'product'), h('th', 'size'), h('th', 'price'), h('th', 'stock'), h('th', 'in stock'), h('th', 'what happens'))),
+        h('tbody', r.plan.map((x) => h('tr', h('td', String(x.line)), h('td', x.drop), h('td', x.product), h('td', x.size), h('td', x.price == null ? 'unchanged' : idr(x.price)), h('td', x.total == null ? 'unchanged' : String(x.total)), h('td', x.in_stock == null ? 'unchanged' : x.in_stock ? 'yes (1)' : 'no (0)'), h('td', x.action)))))),
       h('div.row', { style: { marginTop: '12px' } }, commit));
   });
   v.replaceChildren(h('h1', 'import / export'), h('p.lead', 'Edit products and stock in a spreadsheet, then import. Nothing changes until you check the preview and press import.'),
-    h('div.box', h('h3', { style: { margin: 0 } }, 'import products + stock'), h('p.muted', 'Columns: drop_slug, product, price_idr, max_per_order, size, total_stock. Tip: export the current stock first and edit that file.'), h('div.row', file, prev), out),
-    h('h2', 'exports'), h('div.row', h('a.btn.line', { href: '/api/studio/export/stock.csv' }, 'stock.csv'), h('a.btn.line', { href: '/api/studio/export/orders.csv' }, 'orders.csv'), h('a.btn.line', { href: '/api/studio/export/sales.csv' }, 'on-site sales.csv')));
+    h('div.box', h('h3', { style: { margin: 0 } }, 'import products + stock'), h('p.muted', 'Columns: drop_slug, product, price_idr, max_per_order, size, total_stock, in_stock (optional: 1/0, true/false, yes/no). Tip: download the stock template CSV first and edit it.'), h('div.row', file, prev), out),
+    h('h2', 'exports'), h('div.row', h('a.btn.line', { href: '/api/admin/export/stock-template.csv' }, 'download stock template.csv'), h('a.btn.line', { href: '/api/admin/export/stock.csv' }, 'stock.csv'), h('a.btn.line', { href: '/api/admin/export/orders.csv' }, 'orders.csv'), h('a.btn.line', { href: '/api/admin/export/orders.json' }, 'orders.json'), h('a.btn.line', { href: '/api/admin/export/sales.csv' }, 'on-site sales.csv')));
   void download;
   void toast;
 }

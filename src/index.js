@@ -9,6 +9,7 @@ import * as studio from './routes/studio.js';
 import * as batch from './routes/batch.js';
 import * as walkin from './routes/walkin.js';
 import * as preorder from './routes/preorder.js';
+import * as po from './routes/po.js';
 import { handleMcp } from './routes/mcp.js';
 import { serveImage, serveProof } from './routes/media.js';
 import * as site from './routes/site.js';
@@ -70,6 +71,8 @@ async function route(req, env, ctx) {
     if (p === '/api/lost' && m === 'POST') return ev.lost(req, env, ctx);
     if (p === '/api/serve' && m === 'POST') return site.serveSubmit(req, env);
     if (p === '/api/shop/stock' && m === 'GET') return shop.stock(req, env);
+    if (p === '/api/po/catalog' && m === 'GET') return po.catalog(req, env);
+    if (p === '/api/po/submit' && m === 'POST') return po.submit(req, env, ctx);
     if (p === '/api/shop/checkout' && m === 'POST') return shop.checkout(req, env, ctx);
     if (p === '/api/shop/find' && m === 'POST') return shop.find(req, env, ctx);
     if ((x = R.proofApi.exec(p)) && m === 'POST') return shop.uploadProof(req, env, ctx, x[1]);
@@ -206,7 +209,9 @@ async function route(req, env, ctx) {
   if (p === '/shop' || p.startsWith('/shop/')) {
     return Response.redirect(new URL('/aboveall' + p.slice(5) + url.search, req.url).href, 301);
   }
+  if (p === '/po') return Response.redirect(new URL('/aboveall/po' + url.search, req.url).href, 301);
   if (p === '/aboveall') return shop.hubPage(req, env);
+  if (p === '/aboveall/po') return po.poPage(req, env);
   if (p === '/aboveall/cart') return Response.redirect(new URL('/aboveall/bag' + url.search, req.url).href, 302);
   if (p === '/aboveall/archive') return Response.redirect(new URL('/aboveall' + url.search, req.url).href, 302);
   if (p === '/aboveall/bag') return shop.simplePage(req, env, 'bag');

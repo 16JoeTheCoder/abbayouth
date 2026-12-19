@@ -748,7 +748,7 @@ async function orders(req, env, ctx, user, seg) {
     ]);
     if (!res[0].meta.changes) fail(409, 'this order was already decided. refresh the list');
     await audit(env, user.email, 'order.approve', o.id);
-    ctx.waitUntil(ticketEmail(env, o, items, await signToken(env.PASS_SECRET, 'o', o.id)));
+    if (o.email) ctx.waitUntil(ticketEmail(env, o, items, await signToken(env.PASS_SECRET, 'o', o.id)));
     return json({ ok: true });
   }
   if (action === 'reject' && m === 'POST') {
@@ -760,12 +760,15 @@ async function orders(req, env, ctx, user, seg) {
     if (!res[0].meta.changes) fail(409, 'this order was already decided. refresh the list');
     await refreshSoldOut(env);
     await audit(env, user.email, 'order.reject', o.id, { reason: v.reason });
-    const cfg = await config(env);
-    ctx.waitUntil(rejectedEmail(env, o, str(v.reason, 200), cfg.settings.manager_whatsapp));
+    if (o.email) {
+      const cfg = await config(env);
+      ctx.waitUntil(rejectedEmail(env, o, str(v.reason, 200), cfg.settings.manager_whatsapp));
+    }
     return json({ ok: true });
   }
   if (action === 'resend' && m === 'POST') {
     if (!['paid', 'collected'].includes(o.status)) fail(409, 'only paid orders have a ticket');
+    if (!o.email) fail(400, 'this order has no email address — contact the customer on WhatsApp');
     ctx.waitUntil(ticketEmail(env, o, items, await signToken(env.PASS_SECRET, 'o', o.id)));
     return json({ ok: true });
   }
@@ -836,7 +839,15 @@ async function sales(req, env, user, seg) {
 }
 
 // ===================================================================== CSV import / export
-const IMPORT_HEADER = ['drop_slug', 'product', 'price_idr', 'max_per_order', 'size', 'total_stock'];
+const IMPORT_HEADER = ['drop_slug', 'product', 'price_idr', 'max_per_order', 'size', 'total_stock', 'in_stock'];
+
+function parseInStockCell(raw) {
+  const v = String(raw ?? '').trim().toLowerCase();
+  if (v === '') return { value: null, ok: true };
+  if (v === '1' || v === 'true' || v === 'yes' || v === 'y' || v === 'on') return { value: 1, ok: true };
+  if (v === '0' || v === 'false' || v === 'no' || v === 'n' || v === 'off') return { value: 0, ok: true };
+  return { value: null, ok: false };
+}
 
 async function importCsv(req, env, user, mode) {
   need(user, 'shop');
@@ -865,6 +876,9 @@ async function importCsv(req, env, user, mode) {
     if (maxp != null && (!Number.isInteger(maxp) || maxp < 1 || maxp > 99)) return problems.push(`row ${line}: max per order must be 1–99 or empty`);
     const total = g('total_stock') === '' ? null : Number(g('total_stock'));
     if (total != null && (!Number.isInteger(total) || total < 0 || total > 100000)) return problems.push(`row ${line}: total stock must be a whole number up to 100000`);
+    const inStockParsed = parseInStockCell(g('in_stock'));
+    if (!inStockParsed.ok) return problems.push(`row ${line}: in_stock “${g('in_stock')}” must be 1/0, true/false, or yes/no`);
+    const inStock = inStockParsed.value;
     const dupKey = `${d.slug}|${pname.toLowerCase()}|${size.toLowerCase()}`;
     if (seenRows.has(dupKey)) return problems.push(`row ${line}: ${pname} · ${size} appears twice`);
     seenRows.add(dupKey);
@@ -872,7 +886,7 @@ async function importCsv(req, env, user, mode) {
     const vr = p?.variants.find((x) => x.label.toLowerCase() === size.toLowerCase());
     if (vr && total != null && total < vr.sold_paid + vr.held + vr.sold_onsite) return problems.push(`row ${line}: total ${total} is below the ${vr.sold_paid + vr.held + vr.sold_onsite} already sold or held`);
     if (!p && price == null) return problems.push(`row ${line}: new product “${pname}” needs a price`);
-    plan.push({ line, drop: d.slug, drop_id: d.id, product: pname, product_id: p?.id || null, price, max_per_order: maxp, size, variant_id: vr?.id || null, total, action: !p ? 'new product + size' : !vr ? 'new size' : 'update' });
+    plan.push({ line, drop: d.slug, drop_id: d.id, product: pname, product_id: p?.id || null, price, max_per_order: maxp, size, variant_id: vr?.id || null, total, in_stock: inStock, action: !p ? 'new product + size' : !vr ? 'new size' : 'update' });
   });
   if (mode !== 'commit' || problems.length) return json({ plan, problems });
   const newProducts = new Map();
@@ -888,8 +902,9 @@ async function importCsv(req, env, user, mode) {
     }
     if (x.variant_id) {
       if (x.total != null) await env.DB.prepare('UPDATE variants SET total = ? WHERE id = ?').bind(x.total, x.variant_id).run();
+      if (x.in_stock != null) await env.DB.prepare('UPDATE variants SET in_stock = ? WHERE id = ?').bind(x.in_stock, x.variant_id).run();
     } else {
-      await env.DB.prepare('INSERT INTO variants (product_id, label, total) VALUES (?, ?, ?)').bind(pid, x.size, x.total ?? 0).run();
+      await env.DB.prepare('INSERT INTO variants (product_id, label, total, in_stock) VALUES (?, ?, ?, ?)').bind(pid, x.size, x.total ?? 0, x.in_stock ?? 1).run();
     }
   }
   await audit(env, user.email, 'import.commit', null, { rows: plan.length });
@@ -906,9 +921,70 @@ async function exportCsv(req, env, user, what) {
     const [o, it] = await env.DB.batch([env.DB.prepare('SELECT * FROM orders ORDER BY created_at'), env.DB.prepare('SELECT * FROM order_items')]);
     const items = new Map();
     for (const i of it.results) (items.get(i.order_id) || items.set(i.order_id, []).get(i.order_id)).push(i);
-    csv = toCsv(['order_id', 'status', 'name', 'whatsapp', 'email', 'items', 'subtotal_idr', 'created_at', 'proof_at', 'decided_at', 'decided_by', 'collected_at'],
-      o.results.map((x) => [x.id, x.status, x.name, x.whatsapp, x.email, (items.get(x.id) || []).map((i) => `${i.product_name} ${i.variant_label} x${i.qty}`).join('; '), x.subtotal, localTime(x.created_at), localTime(x.proof_at), localTime(x.decided_at), x.decided_by, localTime(x.collected_at)]));
+    csv = toCsv(
+      ['order_id', 'status', 'order_source', 'name', 'whatsapp', 'email', 'items', 'subtotal_idr', 'fulfillment_method', 'pickup_location', 'delivery_address', 'delivery_notes', 'delivery_fee_status', 'created_at', 'decided_at', 'decided_by', 'collected_at'],
+      o.results.map((x) => [
+        x.id,
+        x.status,
+        x.order_source || 'web',
+        x.name,
+        x.whatsapp,
+        x.email,
+        (items.get(x.id) || []).map((i) => `${i.product_name} ${i.variant_label} x${i.qty}`).join('; '),
+        x.subtotal,
+        x.fulfillment_method || 'pickup',
+        x.pickup_location || '',
+        x.delivery_address || '',
+        x.delivery_notes || '',
+        x.delivery_fee_status || 'none',
+        localTime(x.created_at),
+        localTime(x.decided_at),
+        x.decided_by || '',
+        localTime(x.collected_at),
+      ]),
+    );
     name = `ditl-orders-${day}.csv`;
+  } else if (what === 'orders.json') {
+    const [o, it] = await env.DB.batch([env.DB.prepare('SELECT * FROM orders ORDER BY created_at DESC'), env.DB.prepare('SELECT * FROM order_items')]);
+    const items = new Map();
+    for (const i of it.results) (items.get(i.order_id) || items.set(i.order_id, []).get(i.order_id)).push(i);
+    const payload = {
+      exported_at: localTime(Date.now()),
+      count: o.results.length,
+      orders: o.results.map((x) => ({
+        order_id: x.id,
+        status: x.status,
+        order_source: x.order_source || 'web',
+        name: x.name,
+        whatsapp: x.whatsapp,
+        email: x.email,
+        items: (items.get(x.id) || []).map((i) => ({
+          variant_id: i.variant_id,
+          product_name: i.product_name,
+          variant_label: i.variant_label,
+          qty: i.qty,
+          price: i.price,
+        })),
+        subtotal_idr: x.subtotal,
+        fulfillment_method: x.fulfillment_method || 'pickup',
+        pickup_location: x.pickup_location || null,
+        delivery_address: x.delivery_address || null,
+        delivery_notes: x.delivery_notes || null,
+        delivery_fee_status: x.delivery_fee_status || 'none',
+        created_at: localTime(x.created_at),
+        decided_at: localTime(x.decided_at) || null,
+        decided_by: x.decided_by || null,
+        collected_at: localTime(x.collected_at) || null,
+      })),
+    };
+    await audit(env, user.email, 'export.orders.json');
+    return new Response(JSON.stringify(payload, null, 2), {
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Content-Disposition': `attachment; filename="ditl-orders-${day}.json"`,
+        'Cache-Control': 'no-store',
+      },
+    });
   } else if (what === 'sales.csv') {
     const { results } = await env.DB.prepare('SELECT * FROM onsite_sales ORDER BY at').all();
     csv = toCsv(['sale_id', 'at', 'by', 'buyer_name', 'items', 'total_idr', 'method', 'voided_at'],
@@ -917,9 +993,21 @@ async function exportCsv(req, env, user, what) {
   } else if (what === 'stock.csv') {
     const drops = await loadDrops(env, { drafts: true });
     const rows = [];
-    for (const d of drops) for (const p of d.products) for (const v of p.variants) rows.push([d.slug, p.name, p.price, p.max_per_order ?? '', v.label, v.total]);
+    for (const d of drops) for (const p of d.products) for (const v of p.variants) rows.push([d.slug, p.name, p.price, p.max_per_order ?? '', v.label, v.total, v.in_stock ? 1 : 0]);
     csv = toCsv(IMPORT_HEADER, rows);
     name = `ditl-stock-${day}.csv`;
+  } else if (what === 'stock-template.csv') {
+    const drops = await loadDrops(env, { drafts: true });
+    const rows = [];
+    for (const d of drops) {
+      if (d.archived_at || d.state === 'archived') continue;
+      for (const p of d.products) {
+        if (!p.active) continue;
+        for (const v of p.variants) rows.push([d.slug, p.name, p.price, p.max_per_order ?? '', v.label, v.total, v.in_stock ? 1 : 0]);
+      }
+    }
+    csv = toCsv(IMPORT_HEADER, rows);
+    name = `aboveall-stock-template-${day}.csv`;
   } else fail(404, 'unknown export');
   await audit(env, user.email, 'export.' + what);
   return new Response(csv, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${name}"`, 'Cache-Control': 'no-store' } });

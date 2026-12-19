@@ -15,6 +15,24 @@ const PAY = {
 };
 const FUL = { paid: ['Ready for pickup', 'okc'], collected: ['Collected', 'neu'], rejected: ['Cancelled', 'neu'], expired: ['Cancelled', 'neu'] };
 const ful = (s) => FUL[s] || ['Unfulfilled', 'neu'];
+
+function picWaHref(o) {
+  const digits = String(o.whatsapp || '').replace(/\D/g, '');
+  const itemsText = (o.items || []).map((i) => `- ${i.product_name} (${i.variant_label}) x${i.qty}`).join('\n');
+  const isDelivery = o.fulfillment_method === 'delivery';
+  const lines = [
+    `Hi ${o.name}! Thank you for your aboveALL Purchase Order (${o.id}).`,
+    '',
+    'Order summary:',
+    itemsText,
+    `Subtotal: ${idr(o.subtotal)}`,
+    '',
+    isDelivery
+      ? `Delivery address: ${o.delivery_address || '-'}${o.delivery_notes ? `\nNotes: ${o.delivery_notes}` : ''}\nWe will share your delivery fee and payment details shortly before confirming your order.`
+      : `Pick-up location: ${o.pickup_location || 'House of Miracles (HOM), 3rd Floor, Jl. Pluit Raya No. 40–43, North Jakarta'}\nWe will share payment details to confirm your order.`,
+  ];
+  return `https://wa.me/${digits}?text=${encodeURIComponent(lines.join('\n'))}`;
+}
 const ago = (ms) => {
   const m = Math.round((Date.now() - ms) / 60000);
   if (m < 1) return 'Just now';
@@ -64,7 +82,7 @@ export async function ordersView(v, [openId], params, alive) {
     const sales = orders.filter((o) => o.status === 'paid' || o.status === 'collected').reduce((s, o) => s + o.subtotal, 0);
     return h('div.panel.kpi', h('div', h('span.k', 'Orders'), h('span.v', String(live.length))), h('div', h('span.k', 'Paid sales'), h('span.v', idr(sales))), h('div', h('span.k', 'Proofs to check'), h('span.v', String(orders.filter((o) => o.status === 'proof').length))), h('div', h('span.k', 'Ready for pickup'), h('span.v', String(orders.filter((o) => o.status === 'paid').length))));
   };
-  const COLS = 'minmax(84px,.7fr) minmax(110px,1.4fr) minmax(70px,.8fr) minmax(0,1.2fr) minmax(0,1.1fr) 44px minmax(96px,.9fr)';
+  const COLS = 'minmax(84px,.75fr) minmax(110px,1.3fr) minmax(70px,.7fr) minmax(0,1.1fr) minmax(88px,.9fr) 44px minmax(96px,.9fr)';
   const tabsEl = h('div.tabs-u', { role: 'tablist', 'aria-label': 'Order status', style: { padding: '8px 10px 0' } });
   const listEl = h('div');
   const pager = h('div.pager');
@@ -72,7 +90,7 @@ export async function ordersView(v, [openId], params, alive) {
   const side = h('div');
   const rows = () => {
     const f = TABS.find((t) => t[0] === tab)[2];
-    const out = orders.filter((o) => f(o) && (!dropF || String(dropOf(o)?.id) === dropF) && (!q || [o.id, o.name, o.email, o.whatsapp].join(' ').toLowerCase().includes(q)));
+    const out = orders.filter((o) => f(o) && (!dropF || String(dropOf(o)?.id) === dropF) && (!q || [o.id, o.name, o.email, o.whatsapp, o.delivery_address, o.order_source, o.fulfillment_method].join(' ').toLowerCase().includes(q)));
     return sort === 'new' ? out : out.slice().reverse();
   };
   const draw = () => {
@@ -82,9 +100,10 @@ export async function ordersView(v, [openId], params, alive) {
     const slice = all.slice(page * PER, page * PER + PER);
     listEl.replaceChildren(...slice.map((o) => {
       const [p, pc] = PAY[o.status];
-      const [fl, fc] = ful(o.status);
+      const isDelivery = o.fulfillment_method === 'delivery';
+      const srcTag = o.order_source && o.order_source !== 'web' ? ` · ${o.order_source.toUpperCase()}` : '';
       return h('button.trow', { type: 'button', 'aria-current': String(sel === o.id), onclick: () => open(o.id) }, h('div.tbl', { style: { gridTemplateColumns: COLS } },
-        h('span.num.bold', o.id), h('span.ell', o.name), h('span.mute', ago(o.created_at)), h('span', h('span.chip.' + pc, p)), h('span', h('span.chip.' + fc, fl)), h('span.num.mute', String(o.items.reduce((s, i) => s + i.qty, 0))), h('span.num.bold.r', idr(o.subtotal))));
+        h('span.num.bold', o.id), h('span.ell', o.name, srcTag ? h('span.mute.xs', srcTag) : null), h('span.mute', ago(o.created_at)), h('span', h('span.chip.' + pc, p)), h('span', h('span.chip.' + (isDelivery ? 'warn' : 'okc'), isDelivery ? 'Delivery' : 'Pick-up')), h('span.num.mute', String(o.items.reduce((s, i) => s + i.qty, 0))), h('span.num.bold.r', idr(o.subtotal))));
     }));
     if (!all.length) listEl.append(h('div.empty', orders.length ? 'No orders match that.' : 'No orders yet. They show up here the moment someone checks out.'));
     const pages = Math.max(1, Math.ceil(all.length / PER));
@@ -133,30 +152,45 @@ export async function ordersView(v, [openId], params, alive) {
     const extra = [];
     if (o.status === 'paid') extra.push(h('button.btn.pri', { type: 'button', onclick: (e) => act(e.currentTarget, async () => { await api(`/api/studio/orders/${o.id}/collect`, { method: 'POST', body: {} }); reroute(); }, 'Marked as collected') }, 'Mark collected'));
     if (o.status === 'collected') extra.push(h('button.btn', { type: 'button', onclick: (e) => act(e.currentTarget, async () => { await api(`/api/studio/orders/${o.id}/collect`, { method: 'POST', body: { undo: true } }); reroute(); }, 'Collection undone') }, 'Undo collected'));
-    if (o.status === 'paid' || o.status === 'collected') extra.push(h('button.btn', { type: 'button', onclick: (e) => act(e.currentTarget, () => api(`/api/studio/orders/${o.id}/resend`, { method: 'POST', body: {} }), 'Ticket sent again') }, 'Resend ticket'));
+    if (o.status === 'paid' || o.status === 'collected') {
+      if (o.email) extra.push(h('button.btn', { type: 'button', onclick: (e) => act(e.currentTarget, () => api(`/api/studio/orders/${o.id}/resend`, { method: 'POST', body: {} }), 'Ticket sent again') }, 'Resend ticket'));
+    }
+    const isDelivery = o.fulfillment_method === 'delivery';
+    const waCustomerHref = picWaHref(o);
     side.replaceChildren(h('aside.od.scroll', { 'aria-label': `Order ${o.id}` },
-      h('div.row', { style: { flexWrap: 'nowrap' } }, h('h2.num', { tabindex: -1, style: { fontSize: '20px' } }, `Order ${o.id}`), h('span.chip.' + pc, p), h('button.ico', { type: 'button', onclick: close, 'aria-label': 'Close order', style: { marginLeft: 'auto' } }, svg(ICON.x, 18))),
+      h('div.row', { style: { flexWrap: 'nowrap', gap: '8px' } }, h('h2.num', { tabindex: -1, style: { fontSize: '20px' } }, `Order ${o.id}`), h('span.chip.' + pc, p), h('span.chip.' + (isDelivery ? 'warn' : 'okc'), isDelivery ? 'Delivery' : 'Pick-up'), h('button.ico', { type: 'button', onclick: close, 'aria-label': 'Close order', style: { marginLeft: 'auto' } }, svg(ICON.x, 18))),
       o.status === 'proof' || o.status === 'pending' ? h('section.proof',
         h('div.proof-hd', h('span', o.status === 'proof' ? 'Payment proof to check' : 'No proof yet'), h('span.num.small', o.status === 'proof' ? 'Stock held, timer paused' : `Hold ends ${fmtTime(o.hold_until).slice(11)}`)),
         o.proof_url ? (o.proof_type === 'application/pdf' ? h('div.proof-img', h('a.btn', { href: o.proof_url, target: '_blank', rel: 'noopener' }, 'Open the PDF receipt')) : h('a.proof-img', { href: o.proof_url, target: '_blank', rel: 'noopener', 'aria-label': 'Open the payment proof full size' }, h('img', { src: o.proof_url, alt: `Payment proof for order ${o.id}` }))) : h('div.proof-img', 'The buyer hasn’t uploaded a receipt'),
         h('div.row', { style: { padding: '12px', flexWrap: 'nowrap' } }, h('button.btn.pri', { type: 'button', style: { flex: 1 }, onclick: (e) => decide(true, e.currentTarget) }, 'Approve payment'), h('button.btn.danger', { type: 'button', style: { flex: 1 }, onclick: (e) => decide(false, e.currentTarget) }, 'Reject')),
-        h('p.mute.small', { style: { margin: 0, padding: '0 14px 12px' } }, 'Approving emails the buyer a pickup ticket with a QR. Rejecting frees the stock and tells them why.')) : null,
+        h('p.mute.small', { style: { margin: 0, padding: '0 14px 12px' } }, o.email ? 'Approving emails the buyer a pickup ticket with a QR. Rejecting frees the stock and tells them why.' : 'Purchase order (WhatsApp confirmation). Approve once payment is confirmed via WhatsApp.')) : null,
       extra.length ? h('div.row', extra) : null,
       h('section', h('h3', { style: { marginBottom: '8px' } }, 'Items'), items, h('div.row.num.bold', { style: { justifyContent: 'space-between', paddingTop: '10px', borderTop: '1px solid var(--line)' } }, h('span', 'Total'), h('span', idr(o.subtotal)))),
-      h('section.panel', { style: { padding: '14px', display: 'flex', flexDirection: 'column', gap: '6px' } }, h('h3', 'Customer'), h('span.bold', o.name), h('a.num', { href: waLink(o.whatsapp), target: '_blank', rel: 'noopener', style: { textDecoration: 'underline', textUnderlineOffset: '3px' } }, formatPhone(o.whatsapp)), h('a.mute', { href: 'mailto:' + o.email }, o.email), h('a.btn', { href: waLink(o.whatsapp), target: '_blank', rel: 'noopener', style: { marginTop: '6px' } }, svg(ICON.wa, 16), 'Message on WhatsApp')),
+      h('section.panel', { style: { padding: '14px', display: 'flex', flexDirection: 'column', gap: '6px' } },
+        h('div.row', { style: { justifyContent: 'space-between', alignItems: 'center' } }, h('h3', 'Fulfillment'), h('span.chip.neu', `Source: ${(o.order_source || 'web').toUpperCase()}`)),
+        isDelivery
+          ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
+              h('div.bold', 'Delivery Service'),
+              h('div', o.delivery_address || '—'),
+              o.delivery_notes ? h('div.mute.small', `Notes: ${o.delivery_notes}`) : null,
+              h('div.mute.xs', `Delivery fee status: ${o.delivery_fee_status || 'tbd_whatsapp'}`))
+          : h('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
+              h('div.bold', 'Self Pick-up'),
+              h('div.mute.small', o.pickup_location || 'House of Miracles (HOM), 3rd Floor, Jl. Pluit Raya No. 40–43, North Jakarta'))),
+      h('section.panel', { style: { padding: '14px', display: 'flex', flexDirection: 'column', gap: '6px' } }, h('h3', 'Customer'), h('span.bold', o.name), h('a.num', { href: waCustomerHref, target: '_blank', rel: 'noopener', style: { textDecoration: 'underline', textUnderlineOffset: '3px' } }, formatPhone(o.whatsapp)), o.email ? h('a.mute', { href: 'mailto:' + o.email }, o.email) : h('span.mute.small', 'No email (WhatsApp PO)'), h('a.btn.pri', { href: waCustomerHref, target: '_blank', rel: 'noopener', style: { marginTop: '6px' } }, svg(ICON.wa, 16), 'WhatsApp Customer')),
       h('section', h('h3', { style: { marginBottom: '8px' } }, 'Timeline'), h('ol.tl', tl.map(([t, l], i) => h('li', h('i', { style: { background: i === 0 ? 'var(--ink)' : 'var(--mute)' } }), h('div', h('div', l), h('div.mute.num.xs', fmtTime(t)))))))));
   }
-  const search = h('input', { type: 'search', placeholder: 'Order number, name or WhatsApp', 'aria-label': 'Search orders' });
+  const search = h('input', { type: 'search', placeholder: 'Order number, name, WhatsApp or address', 'aria-label': 'Search orders' });
   search.oninput = () => { q = search.value.trim().toLowerCase(); page = 0; draw(); };
   const dropSel = h('select', { 'aria-label': 'Drop', style: { width: 'auto' } }, h('option', { value: '' }, 'All drops'), idx.drops.map((d) => h('option', { value: String(d.id) }, d.name)));
   dropSel.onchange = () => { dropF = dropSel.value; page = 0; draw(); };
   const sortSel = h('select', { 'aria-label': 'Sort', style: { width: 'auto' } }, h('option', { value: 'new' }, 'Newest first'), h('option', { value: 'old' }, 'Oldest first'));
   sortSel.onchange = () => { sort = sortSel.value; draw(); };
   v.replaceChildren(h('div.orders',
-    h('div.orders-main', h('div.page-hd', h('h1', 'Orders'), h('div.acts', h('a.btn', { href: '/api/studio/export/orders.csv' }, 'Export CSV'), h('a.btn.pri', { href: '#/merch' }, 'Sell at the merch table'))),
+    h('div.orders-main', h('div.page-hd', h('h1', 'Orders'), h('div.acts', h('a.btn', { href: '/api/admin/export/orders.csv' }, 'Export CSV'), h('a.btn', { href: '/api/admin/export/orders.json' }, 'Export JSON'), h('a.btn.pri', { href: '#/merch' }, 'Sell at the merch table'))),
       kpiBox,
       h('div.panel.cards', { style: { overflow: 'hidden' } }, tabsEl, h('div.row', { style: { padding: '10px 12px', flexWrap: 'wrap' } }, h('div', { style: { flex: '1 1 240px' } }, search), dropSel, sortSel),
-        h('div.tbl.th', { style: { gridTemplateColumns: COLS } }, h('span', 'Order'), h('span', 'Customer'), h('span', 'Placed'), h('span', 'Payment'), h('span', 'Pickup'), h('span', 'Items'), h('span.r', 'Total')), listEl, pager)),
+        h('div.tbl.th', { style: { gridTemplateColumns: COLS } }, h('span', 'Order'), h('span', 'Customer'), h('span', 'Placed'), h('span', 'Payment'), h('span', 'Fulfillment'), h('span', 'Items'), h('span.r', 'Total')), listEl, pager)),
     side));
   draw();
 }
@@ -301,9 +335,53 @@ export async function dropsList(v, [id, sub]) {
   };
   const order = { live: 0, upcoming: 1, soldout: 2, draft: 3, archived: 4 };
   const s = S.boot?.config?.settings || {};
+
+  // Stock CSV Template / Export / Import directly inside Merch view
+  const csvFile = h('input', { type: 'file', accept: '.csv,text/csv', 'aria-label': 'Stock CSV file' });
+  const csvOut = h('div');
+  let pendingCsv = '';
+  const previewBtn = h('button.btn.sm', { type: 'button' }, 'Preview Stock CSV');
+  previewBtn.onclick = () => act(previewBtn, async () => {
+    if (!csvFile.files[0]) throw new Error('Choose a CSV file first');
+    pendingCsv = await csvFile.files[0].text();
+    const res = await api('/api/admin/import/preview', { method: 'POST', body: { csv: pendingCsv } });
+    const commitBtn = h('button.btn.pri.sm', { type: 'button', disabled: !!res.problems.length || !res.plan.length }, `Import ${res.plan.length} rows`);
+    commitBtn.onclick = async () => {
+      if (!(await confirmDlg('Import stock CSV?', 'Prices, total_stock, and in_stock flags will update as shown in the preview.'))) return;
+      await act(commitBtn, () => api('/api/admin/import/commit', { method: 'POST', body: { csv: pendingCsv } }), 'Stock imported');
+      await dropsList(v, []);
+    };
+    const previewCols = '56px minmax(90px,.8fr) minmax(120px,1.2fr) minmax(100px,1fr) 90px 80px 80px minmax(100px,.9fr)';
+    csvOut.replaceChildren(
+      res.problems.length
+        ? h('div', { style: { marginTop: '10px' } }, h('b', { style: { color: '#FE4358' } }, 'Fix these rows first:'), h('ul', { style: { margin: '6px 0 0 18px' } }, res.problems.map((p) => h('li.small', p))))
+        : h('p.small', { style: { margin: '10px 0 6px', color: '#19E0C8', fontWeight: 700 } }, `Ready to import ${res.plan.length} row(s) — no problems found.`),
+      res.plan.length
+        ? h('div.panel', { style: { overflowX: 'auto', marginTop: '8px' } },
+            h('div.tbl.th', { style: { gridTemplateColumns: previewCols } }, h('span', 'Row'), h('span', 'Drop'), h('span', 'Product'), h('span', 'Size'), h('span', 'Price'), h('span', 'Stock'), h('span', 'In Stock'), h('span', 'Action')),
+            ...res.plan.map((x) => h('div.tbl', { style: { gridTemplateColumns: previewCols } },
+              h('span.num', String(x.line)), h('span.ell', x.drop), h('span.ell', x.product), h('span.ell', x.size),
+              h('span.num', x.price == null ? '—' : idr(x.price)), h('span.num', x.total == null ? '—' : String(x.total)),
+              h('span', x.in_stock == null ? '—' : x.in_stock ? 'Yes (1)' : 'No (0)'), h('span.mute.small', x.action))))
+        : null,
+      h('div.row', { style: { marginTop: '10px' } }, commitBtn),
+    );
+  });
+  const stockCsvBox = h('section.panel', { style: { padding: '14px 16px', marginBottom: '16px', display: 'flex', flexDirection: 'column', gap: '10px' } },
+    h('div.row', { style: { justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' } },
+      h('div', h('b', 'Stock Levels CSV'), h('span.mute.small', { style: { marginLeft: '8px' } }, 'Download template, edit total_stock / in_stock, then preview & import')),
+      h('div.row', { style: { gap: '8px', flexWrap: 'wrap' } },
+        h('a.btn.sm', { href: '/api/admin/export/stock-template.csv' }, 'Download Stock Template CSV'),
+        h('a.btn.sm', { href: '/api/admin/export/stock.csv' }, 'Export Current Stock CSV'),
+      )),
+    h('div.row', { style: { flexWrap: 'wrap', gap: '8px', alignItems: 'center' } }, csvFile, previewBtn),
+    csvOut,
+  );
+
   v.replaceChildren(h('div.page',
-    h('div.page-hd', h('div', h('p.se-kick', 'aboveall'), h('h1', 'Merch')), h('div.acts', s.show_orders_menu ? h('a.btn', { href: '#/import' }, 'Import CSV') : null, create)),
+    h('div.page-hd', h('div', h('p.se-kick', 'aboveall'), h('h1', 'Merch')), h('div.acts', h('a.btn', { href: '#/import' }, 'Import / Export CSV'), create)),
     boothBox,
+    stockCsvBox,
     r.drops.length ? h('div.dc-grid', r.drops.slice().sort((a, b) => order[a.state] - order[b.state]).map(card)) : h('div.panel.empty', 'No drops yet.'),
     h('p.mute.small', s.online_orders ? 'Online orders are on. ' : 'People order in person or at the booth. ', counting ? 'Stock is counted. ' : 'Each colour and size is in stock or out of stock. ', h('a', { href: '#/settings' }, 'Change in Settings'), '.')));
 }
