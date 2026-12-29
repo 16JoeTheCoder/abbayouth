@@ -109,6 +109,15 @@ export const ABBAYOUTH_ADMIN_PANELS: readonly HostAdminPanel[] = [
     popoutUrl: "/aboveall/po",
     order: 50,
   },
+  {
+    id: "staff",
+    label: "Staff",
+    group: "AbbaYouth Ops",
+    icon: "Users",
+    requiredRole: "owner",
+    mode: "react", // host/StaffPanel.tsx, registered in sectors/custom/admin.ts
+    order: 60,
+  },
 ];
 
 export const ABBAYOUTH_BACKUP_TABLES: readonly string[] = [

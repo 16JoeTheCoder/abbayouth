@@ -18,6 +18,9 @@ declare module "*/abbayouth/src/lib/auth.js" {
 declare module "*/abbayouth/src/lib/http.js" {
   export class HttpError extends Error { status: number; }
 }
+declare module "*/abbayouth/src/routes/staff.js" {
+  export function staff(req: Request, env: Record<string, unknown>, whoami: () => Promise<{ email: string; role: string } | null>): Promise<Response>;
+}
 declare module "*/abbayouth/src/routes/studio-v2.js" {
   export function pageOf(entity: string, key: string): string | null | undefined;
 }

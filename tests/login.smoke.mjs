@@ -45,7 +45,7 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 300));
   }
   const seed = join(state, "seed.sql");
-  writeFileSync(seed, ["owner", "editor"].map(userSql).join("\n") + "");
+  writeFileSync(seed, ["owner", "editor"].map(userSql).join("\n") + "\nINSERT INTO roles (email, role, added_at, added_by) VALUES ('boss@test.invalid', 'creator', 1, 'seed'), ('door@test.invalid', 'registration', 1, 'seed');");
   wrangler("d1", "execute", "ditl", "--file", seed);
 
   const page = await get("/admin/login");
@@ -78,6 +78,18 @@ try {
   }
   console.log("ok - a signed-in user is redirected, same-origin next only");
 
+  assert.equal((await get("/api/host/staff")).status, 401);
+  assert.equal((await get("/api/host/staff", editor)).status, 403);
+  assert.equal((await post("/api/host/staff", { email: "door@test.invalid", role: "admin" }, editor)).status, 403);
+  assert.equal((await post("/api/host/staff", { email: "door@test.invalid", role: "admin" }, owner, "https://evil.example")).status, 403);
+  assert.equal((await post("/api/host/staff", { email: "door@test.invalid", role: "shop_manager" }, owner)).status, 200);
+  assert.equal((await post("/api/host/staff", { email: "boss@test.invalid", remove: true }, owner)).status, 409);
+  const staff = await (await get("/api/host/staff", owner)).json();
+  assert.deepEqual(staff.roles.map((r) => `${r.email}:${r.role}`), ["boss@test.invalid:creator", "door@test.invalid:shop_manager"]);
+  const panels = async (cookie) => (await (await get("/api/host/panels", cookie)).json()).data.map((p) => p.id);
+  assert.ok((await panels(owner)).includes("staff"));
+  assert.ok(!(await panels(editor)).includes("staff"));
+  console.log("ok - staff list is owner-only and keeps the creator");
 } catch (error) {
   console.error(log.split("\n").filter((line) => /error|exception/i.test(line)).slice(-15).join("\n"));
   throw error;

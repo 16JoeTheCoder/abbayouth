@@ -1075,7 +1075,7 @@ async function settings(req, env, user) {
   return json({ ok: true });
 }
 
-async function roles(req, env, user) {
+export async function roles(req, env, user) {
   need(user, 'roles');
   if (req.method === 'GET') {
     const { results } = await env.DB.prepare('SELECT r.email, r.role, r.added_at, r.added_by, s.at AS last_seen FROM roles r LEFT JOIN staff_seen s ON s.email = r.email ORDER BY r.email, r.role').all();

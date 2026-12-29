@@ -2,6 +2,7 @@
  * Worker entry: Sektor's worker with a few AbbaYouth rules in front of it. Site-owned, so upgrades keep it.
  */
 import worker from "../worker";
+import { staff } from "./abbayouth/src/routes/staff.js";
 import { abbaYouthAuthBridge } from "./abbayouth-auth";
 import { safeNext } from "./login-next";
 
@@ -39,6 +40,8 @@ export default {
       const Location = safeNext(url.searchParams.get("next"), url.origin);
       return new Response(null, { status: 302, headers: { Location, "Cache-Control": "private, no-store" } });
     }
+
+    if (path === "/api/host/staff") return staff(req, env as unknown as Record<string, unknown>, () => signedIn(req, env, ctx));
 
     if (req.method === "GET") {
       // Staff apps send people to /admin?next=/desk to sign in through Access; send them on their way.
