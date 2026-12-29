@@ -1,0 +1,54 @@
+// The only Wrangler config in this repo. One Worker: Sektor (API, MCP, admin, media, Astro SSR)
+// with the AbbaYouth site plugged in through src/host/adapter.ts.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "abbayouthpluit",
+  "main": "./src/host/entry.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // Carried over from the live AbbaYouth config: custom domains only, so Cloudflare Access can't be side-stepped.
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "abbayouthpluit.com", "custom_domain": true },
+    { "pattern": "www.abbayouthpluit.com", "custom_domain": true }
+  ],
+  "assets": {
+    "directory": "./dist/client",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "not_found_handling": "none",
+    // Everything goes through the Worker except plain static files.
+    "run_worker_first": ["/*", "!/css/*", "!/js/*", "!/fonts/*", "!/vendor/*", "!/favicon.svg", "!/favicon.ico", "!/site.webmanifest", "!/scan.webmanifest", "!/scan-sw.js", "!/scenes/*", "!/_astro/*"]
+  },
+  "observability": { "enabled": true },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "ditl", "database_id": "92eee263-75c4-4001-8836-ada3279461c5", "migrations_dir": "./src/host/abbayouth/migrations" }
+  ],
+  // abbayouthpluit-sektor (church account)
+  "kv_namespaces": [
+    { "binding": "KV", "id": "96b4a71213c74ac0bffd749e39ae34ba" }
+  ],
+  "r2_buckets": [
+    { "binding": "MEDIA", "bucket_name": "ditl-media" }
+  ],
+  "images": { "binding": "IMAGES" },
+  // the deployed version id: part of the page cache key and the ?v= on CSS and script links
+  "version_metadata": { "binding": "CF_VERSION_METADATA" },
+  "ratelimits": [
+    { "name": "RL_PUBLIC", "namespace_id": "4101", "simple": { "limit": 20, "period": 60 } },
+    { "name": "RL_STRICT", "namespace_id": "4102", "simple": { "limit": 6, "period": 60 } },
+    { "name": "RL_SCAN", "namespace_id": "4103", "simple": { "limit": 30, "period": 60 } }
+  ],
+  // every 5 min: release expired holds (and hourly Sektor maintenance); 19:00 UTC = 02:00 WIB nightly backup
+  "triggers": { "crons": ["*/5 * * * *", "0 19 * * *"] },
+  "vars": {
+    "SEKTOR_PBKDF2_ITERS": "25000",
+    "SITE_URL": "https://abbayouthpluit.com",
+    "MAIL_FROM": "noreply@abbayouthpluit.com",
+    "ACCESS_TEAM_DOMAIN": "abbayouthxyz.cloudflareaccess.com",
+    "ACCESS_AUD": "a0893b0e745ef482ff73abddbac2c71964103d5dc98b27c33c8e71a701daed6b",
+    "TURNSTILE_SITEKEY": "0x4AAAAAAGGjZ7B6i-G_2mhr"
+  }
+  // Secrets (wrangler secret put): see .dev.vars.example
+}

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_FORM, validateDefinition, checkAll, visible, labelFor, prune, normalizePhone } from '../public/js/shared/form.js';
+import { DEFAULT_FORM, validateDefinition, checkAll, visible, labelFor, prune, normalizePhone } from '../apps/sektor/src/host/public/js/shared/form.js';
 
 const F = DEFAULT_FORM;
 

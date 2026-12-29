@@ -6,12 +6,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { makeDB, makeCtx } from './d1.js';
-import worker from '../src/index.js';
-import { wibDayStartMs } from '../src/routes/scan.js';
-import { purgeExpiredSoftRuns } from '../src/lib/soft-run.js';
-import { scheduled } from '../src/cron.js';
-import { DEFAULT_FORM } from '../public/js/shared/form.js';
-import { bust } from '../src/lib/store.js';
+import worker from '../apps/sektor/src/host/abbayouth/src/index.js';
+import { wibDayStartMs } from '../apps/sektor/src/host/abbayouth/src/routes/scan.js';
+import { purgeExpiredSoftRuns } from '../apps/sektor/src/host/abbayouth/src/lib/soft-run.js';
+import { scheduled } from '../apps/sektor/src/host/abbayouth/src/cron.js';
+import { DEFAULT_FORM } from '../apps/sektor/src/host/public/js/shared/form.js';
+import { bust } from '../apps/sektor/src/host/abbayouth/src/lib/store.js';
 
 const SECRET = 'test-pass-secret-must-be-at-least-32-bytes-long';
 
@@ -99,7 +99,7 @@ function makeAssets() {
       const url = new URL(typeof req === 'string' ? req : req.url);
       const rel = url.pathname.replace(/^\/+/, '');
       try {
-        const data = readFileSync(join(process.cwd(), 'public', rel), 'utf8');
+        const data = readFileSync(join(process.cwd(), 'apps/sektor/src/host/public', rel), 'utf8');
         const ct = rel.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream';
         return new Response(data, { status: 200, headers: { 'Content-Type': ct } });
       } catch {
@@ -468,19 +468,19 @@ test('Scanner APIs: /api/scan/me (WIB my_today), /api/scan/guests (sorted & gate
   assert.equal(undoAudits.results.length, 1, 'idempotent second undo must not create second audit row');
 
   // Manifests & static config checks
-  const siteManifest = JSON.parse(readFileSync('public/site.webmanifest', 'utf8'));
-  const scanManifest = JSON.parse(readFileSync('public/scan.webmanifest', 'utf8'));
+  const siteManifest = JSON.parse(readFileSync('apps/sektor/src/host/public/site.webmanifest', 'utf8'));
+  const scanManifest = JSON.parse(readFileSync('apps/sektor/src/host/public/scan.webmanifest', 'utf8'));
   assert.equal(siteManifest.display, 'standalone');
   assert.equal(scanManifest.id, '/scan');
   assert.equal(scanManifest.display, 'standalone');
   assert.equal(scanManifest.start_url, '/scan');
   assert.equal(scanManifest.scope, '/scan');
-  assert.ok(readFileSync('wrangler.jsonc', 'utf8').includes('!/scan.webmanifest'));
-  assert.ok(readFileSync('wrangler.jsonc', 'utf8').includes('!/scan-sw.js'));
-  assert.ok(readFileSync('public/_headers', 'utf8').includes('/scan.webmanifest'));
-  assert.ok(readFileSync('public/_headers', 'utf8').includes('/scan-sw.js'));
-  assert.ok(readFileSync('public/_headers', 'utf8').includes('Service-Worker-Allowed: /scan'));
-  assert.ok(readFileSync('public/scan-sw.js', 'utf8').includes('skipWaiting'));
+  assert.ok(readFileSync('apps/sektor/wrangler.jsonc', 'utf8').includes('!/scan.webmanifest'));
+  assert.ok(readFileSync('apps/sektor/wrangler.jsonc', 'utf8').includes('!/scan-sw.js'));
+  assert.ok(readFileSync('apps/sektor/src/host/public/_headers', 'utf8').includes('/scan.webmanifest'));
+  assert.ok(readFileSync('apps/sektor/src/host/public/_headers', 'utf8').includes('/scan-sw.js'));
+  assert.ok(readFileSync('apps/sektor/src/host/public/_headers', 'utf8').includes('Service-Worker-Allowed: /scan'));
+  assert.ok(readFileSync('apps/sektor/src/host/public/scan-sw.js', 'utf8').includes('skipWaiting'));
 });
 
 test('Soft-Run MCP tool, /b/<token> folder, scanning, cron auto-delete, and production batch protection', async () => {

@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { makeDB, makeCtx } from './d1.js';
-import worker from '../src/index.js';
-import { bust } from '../src/lib/store.js';
-import { parseCsv } from '../public/js/shared/csv.js';
+import worker from '../apps/sektor/src/host/abbayouth/src/index.js';
+import { bust } from '../apps/sektor/src/host/abbayouth/src/lib/store.js';
+import { parseCsv } from '../apps/sektor/src/host/public/js/shared/csv.js';
 
 const SECRET = 'test-pass-secret-must-be-at-least-32-bytes-long';
 
@@ -57,7 +57,7 @@ function makeEnv(db) {
       async fetch(req) {
         const u = new URL(req.url);
         const rel = u.pathname.replace(/^\/+/, '');
-        const text = readFileSync(join('public', rel), 'utf8');
+        const text = readFileSync(join('apps/sektor/src/host/public', rel), 'utf8');
         return new Response(text, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
       },
     },

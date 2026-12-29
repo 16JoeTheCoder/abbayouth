@@ -7,7 +7,7 @@ const isRead = (sql) => /^\s*(SELECT|WITH|PRAGMA)/i.test(sql) || /\bRETURNING\b/
 
 export function makeDB() {
   const db = new DatabaseSync(':memory:');
-  for (const f of readdirSync('migrations').sort()) db.exec(readFileSync('migrations/' + f, 'utf8'));
+  for (const f of readdirSync('apps/sektor/src/host/abbayouth/migrations').sort()) db.exec(readFileSync('apps/sektor/src/host/abbayouth/migrations/' + f, 'utf8'));
   const stmt = (sql, args = []) => ({
     sql,
     args,

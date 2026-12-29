@@ -3,15 +3,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeDB, userWith, makeCtx } from './d1.js';
-import { qrRedirect, deviceClass, featuredMode, nextSunday, lookbookFrames } from '../src/routes/site.js';
-import { search, publishChanges, cleanValue, handleV2, pageOf } from '../src/routes/studio-v2.js';
-import { qrSvg } from '../src/lib/qrsvg.js';
-import { config, bust } from '../src/lib/store.js';
-import { checkPhone, normalizePhone, formatPhone } from '../public/js/shared/phone.js';
-import { segments, linkHtml, hasPhone } from '../public/js/shared/autolink.js';
-import { check } from '../public/js/shared/form.js';
-import { salesSummary, available } from '../public/js/shared/stock.js';
-import { CONTENT } from '../src/defaults.js';
+import { qrRedirect, deviceClass, featuredMode, nextSunday, lookbookFrames } from '../apps/sektor/src/host/abbayouth/src/routes/site.js';
+import { search, publishChanges, cleanValue, handleV2, pageOf } from '../apps/sektor/src/host/abbayouth/src/routes/studio-v2.js';
+import { qrSvg } from '../apps/sektor/src/host/abbayouth/src/lib/qrsvg.js';
+import { config, bust } from '../apps/sektor/src/host/abbayouth/src/lib/store.js';
+import { checkPhone, normalizePhone, formatPhone } from '../apps/sektor/src/host/public/js/shared/phone.js';
+import { segments, linkHtml, hasPhone } from '../apps/sektor/src/host/public/js/shared/autolink.js';
+import { check } from '../apps/sektor/src/host/public/js/shared/form.js';
+import { salesSummary, available } from '../apps/sektor/src/host/public/js/shared/stock.js';
+import { CONTENT } from '../apps/sektor/src/host/abbayouth/src/defaults.js';
 
 const env = () => ({ DB: makeDB(), SITE_URL: 'https://abbayouthpluit.com' });
 const req = (path, init) => new Request('https://abbayouthpluit.com' + path, init);
@@ -226,10 +226,10 @@ test('migration: faq1–4 content keys become rows, keeping studio edits and ski
   const { DatabaseSync } = await import('node:sqlite');
   const { readFileSync } = await import('node:fs');
   const db = new DatabaseSync(':memory:');
-  db.exec(readFileSync('migrations/0001_init.sql', 'utf8'));
+  db.exec(readFileSync('apps/sektor/src/host/abbayouth/migrations/0001_init.sql', 'utf8'));
   db.prepare("INSERT INTO kv (key, value, updated_at) VALUES ('c:home.faq2.q', ?, 1)").run(JSON.stringify('Not From Abbalove?'));
   db.prepare("INSERT INTO kv (key, value, updated_at) VALUES ('c:home.faq4.q', ?, 1), ('c:home.faq4.a', ?, 1)").run(JSON.stringify('Parking?'), JSON.stringify('Basement B1.'));
-  db.exec(readFileSync('migrations/0002_v2.sql', 'utf8'));
+  db.exec(readFileSync('apps/sektor/src/host/abbayouth/migrations/0002_v2.sql', 'utf8'));
   const rows = db.prepare('SELECT position, question, answer FROM faqs ORDER BY position').all();
   assert.deepEqual(rows.map((r) => r.question), ['lost my qr?', 'Not From Abbalove?', 'what do i bring?', 'Parking?']);
   assert.equal(rows[3].answer, 'Basement B1.');

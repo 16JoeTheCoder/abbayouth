@@ -2,11 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeDB, userWith, makeCtx } from './d1.js';
-import { handle } from '../src/routes/studio.js';
-import { loadDrops, publicDrop, shopSwitches } from '../src/lib/shop.js';
-import { edgeKey } from '../src/lib/edge.js';
-import { churchLd, eventLd, productLd, seoHead } from '../src/seo.js';
-import { CONTENT, SETTINGS } from '../src/defaults.js';
+import { handle } from '../apps/sektor/src/host/abbayouth/src/routes/studio.js';
+import { loadDrops, publicDrop, shopSwitches } from '../apps/sektor/src/host/abbayouth/src/lib/shop.js';
+import { edgeKey } from '../apps/sektor/src/host/abbayouth/src/lib/edge.js';
+import { churchLd, eventLd, productLd, seoHead } from '../apps/sektor/src/host/abbayouth/src/seo.js';
+import { CONTENT, SETTINGS } from '../apps/sektor/src/host/abbayouth/src/defaults.js';
 
 const user = userWith('m@x.test', 'creator');
 const call = async (env, method, path, b) => {
@@ -96,7 +96,7 @@ test('search data: a piece is an aboveall product in IDR, and JSON cannot close 
 });
 
 test('the words index finds page text and skips wired, script and head text', async () => {
-  const { indexHtml, fileOf, textId } = await import('../src/lib/text.js');
+  const { indexHtml, fileOf, textId } = await import('../apps/sektor/src/host/abbayouth/src/lib/text.js');
   const html = '<!doctype html><html><head><title>t</title></head><body><section id="drop"><p>Order in person.</p><p data-c="x">wired</p><script>var a="no"</script></section></body></html>';
   const ix = indexHtml(html);
   assert.deepEqual(ix.map((x) => x.text), ['Order in person.']);

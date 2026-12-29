@@ -1,30 +1,23 @@
 {
   "name": "abbayouthpluit",
+  "version": "2.5.0",
   "private": true,
   "type": "module",
+  "description": "abbayouthpluit.com: the AbbaYouth site plugged into Sektor.",
+  "license": "MIT OR Apache-2.0",
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": ">=22.23.0"
+  },
   "scripts": {
-    "dev": "wrangler dev",
-    "test": "node --no-warnings --test test/*.test.js",
-    "deploy": "wrangler deploy",
-    "db:migrate:local": "wrangler d1 migrations apply ditl --local",
-    "db:migrate:remote": "wrangler d1 migrations apply ditl --remote",
-    "vendor": "node scripts/vendor.mjs",
-    "brand": "node scripts/build-brand.mjs",
-    "budget": "node scripts/budget.mjs"
+    "dev": "corepack pnpm --filter @sektor/app run dev",
+    "build": "corepack pnpm -r build",
+    "typecheck": "corepack pnpm -r typecheck",
+    "test": "node tests/starter.smoke.mjs",
+    "deploy": "corepack pnpm -r build && corepack pnpm --filter @sektor/app run deploy",
+    "test:site": "node --no-warnings --test test/*.test.js"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261117.1",
-    "@fontsource/archivo": "^5.3.0",
-    "@resvg/resvg-js": "^2.6.2",
-    "esbuild": "^0.28.2",
-    "sharp": "^0.35.6",
-    "wrangler": "^4.164.0"
-  },
-  "dependencies": {
-    "gsap": "^3.15.1",
-    "jsqr": "^1.4.0",
-    "lenis": "1.1.13",
-    "libphonenumber-js": "^1.13.17",
-    "qrcode-generator": "^2.0.4"
+    "typescript": "6.0.3"
   }
 }

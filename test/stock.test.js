@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { available, checkCart, dropStatus, blockedUntil, DAY, subtotal } from '../public/js/shared/stock.js';
+import { available, checkCart, dropStatus, blockedUntil, DAY, subtotal } from '../apps/sektor/src/host/public/js/shared/stock.js';
 
 test('shown stock = total - (paid + holds + on-site)', () => {
   assert.equal(available({ total: 25, sold_paid: 10, held: 3, sold_onsite: 2 }), 10);

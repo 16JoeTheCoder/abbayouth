@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { toCsv, cell, localTime, parseCsv, BOM } from '../public/js/shared/csv.js';
-import { attendeeCsv } from '../public/js/shared/export.js';
-import { DEFAULT_FORM } from '../public/js/shared/form.js';
+import { toCsv, cell, localTime, parseCsv, BOM } from '../apps/sektor/src/host/public/js/shared/csv.js';
+import { attendeeCsv } from '../apps/sektor/src/host/public/js/shared/export.js';
+import { DEFAULT_FORM } from '../apps/sektor/src/host/public/js/shared/form.js';
 
 test('BOM, CRLF, header', () => {
   const s = toCsv(['a', 'b'], [['1', '2']]);

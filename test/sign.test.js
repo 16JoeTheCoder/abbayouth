@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { signToken, verifyToken, tokenFrom, safeEqual, signUrl, verifyUrl, randomCode } from '../src/lib/sign.js';
+import { signToken, verifyToken, tokenFrom, safeEqual, signUrl, verifyUrl, randomCode } from '../apps/sektor/src/host/abbayouth/src/lib/sign.js';
 
 const S = 'x'.repeat(48);
 

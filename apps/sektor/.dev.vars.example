@@ -1,0 +1,14 @@
+# Copy to apps/sektor/.dev.vars for local dev. In production set each with `wrangler secret put`.
+
+# AbbaYouth
+PASS_SECRET=
+TURNSTILE_SECRET=
+RESEND_API_KEY=
+MCP_API_KEY=
+
+# Sektor: encrypts stored connector credentials
+SEKTOR_ENCRYPTION_KEY=
+
+# Local dev only, never set in production: signs you in as this staff email without Cloudflare Access
+# DEV_MODE=1
+# DEV_AUTH_EMAIL=

@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeDB, makeCtx } from './d1.js';
-import { handleMcp } from '../src/routes/mcp.js';
-import * as studio from '../src/routes/studio.js';
-import { config } from '../src/lib/store.js';
-import { indexHtml } from '../src/lib/text.js';
+import { handleMcp } from '../apps/sektor/src/host/abbayouth/src/routes/mcp.js';
+import * as studio from '../apps/sektor/src/host/abbayouth/src/routes/studio.js';
+import { config } from '../apps/sektor/src/host/abbayouth/src/lib/store.js';
+import { indexHtml } from '../apps/sektor/src/host/abbayouth/src/lib/text.js';
 
 const KEY = 'super-secret-mcp-key-32-chars-minimum-1234';
 
@@ -131,7 +131,7 @@ test('mcp: initialize, tools/list, site_overview, stock dry_run+write, content_u
   assert.ok(cfgSec.sections.shop.hidden.includes('v-salt'));
 
   // 7. page_text_update: update an exact text node from shop.html
-  const shopHtml = readFileSync('public/_pages/shop.html', 'utf8');
+  const shopHtml = readFileSync('apps/sektor/src/host/public/_pages/shop.html', 'utf8');
   const idx = indexHtml(shopHtml);
   const hit = idx.find((x) => x.text.toLowerCase().includes('how to get it'));
   assert.ok(hit, 'expected "how to get it" in shop.html text index');

@@ -1,5 +1,24 @@
 node_modules/
+dist/
+.astro/
+.wrangler/
+*.db
+*.db-*
+.env
+.env.*
+!.env.example
+.DS_Store
+coverage/
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.cloudflare/
+*.tgz
+node_modules/
 .wrangler/
 .dev.vars
 .env*
 *.log
+
+# local-only test report: security notes, kept out of the public repo
+docs/agent-test-report.md

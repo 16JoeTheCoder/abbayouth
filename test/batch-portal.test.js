@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeDB, makeCtx, userWith } from './d1.js';
-import { handle as studioHandle } from '../src/routes/studio.js';
-import * as batch from '../src/routes/batch.js';
-import { b64url } from '../src/lib/sign.js';
+import { handle as studioHandle } from '../apps/sektor/src/host/abbayouth/src/routes/studio.js';
+import * as batch from '../apps/sektor/src/host/abbayouth/src/routes/batch.js';
+import { b64url } from '../apps/sektor/src/host/abbayouth/src/lib/sign.js';
 
 const SECRET = 'test-pass-secret-must-be-at-least-32-bytes-long';
 const TOKEN_RE = /^[A-Za-z0-9-]{4,40}\.[A-Za-z0-9_-]{22}$/;

@@ -2,10 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeDB, userWith, makeCtx } from './d1.js';
-import { itemPage, OWN_PAGES } from '../src/routes/shop.js';
-import { handle } from '../src/routes/studio.js';
-import { slugify, loadDrops, publicDrop } from '../src/lib/shop.js';
-import { colourOf, sizeOf, LOOKS } from '../public/js/tg/looks.js';
+import { itemPage, OWN_PAGES } from '../apps/sektor/src/host/abbayouth/src/routes/shop.js';
+import { handle } from '../apps/sektor/src/host/abbayouth/src/routes/studio.js';
+import { slugify, loadDrops, publicDrop } from '../apps/sektor/src/host/abbayouth/src/lib/shop.js';
+import { colourOf, sizeOf, LOOKS } from '../apps/sektor/src/host/public/js/tg/looks.js';
 
 test('tgbtg: open now, sold in person, six pieces at the agreed IDR prices', async () => {
   const DB = makeDB();

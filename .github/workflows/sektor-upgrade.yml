@@ -1,0 +1,158 @@
+name: Sektor Core Upgrade
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_version:
+        description: "Target Sektor version to upgrade to (e.g. 2.1.0 or v2.1.0)"
+        required: true
+        type: string
+      backup_id:
+        description: "Optional pre-upgrade R2 backup ID for audit logging"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    env:
+      UPSTREAM_REPO: ${{ vars.SEKTOR_UPSTREAM_REPO || 'https://github.com/16JoeTheCoder/Sektor.git' }}
+      SITE_URL: ${{ vars.SEKTOR_SITE_URL || '' }}
+    steps:
+      - name: Checkout site repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate target version and fetch upstream release tag
+        id: resolve
+        shell: bash
+        run: |
+          RAW="${{ github.event.inputs.target_version }}"
+          CLEAN="${RAW#v}"
+          if [[ ! "$CLEAN" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid target_version: $RAW" >&2
+            exit 1
+          fi
+          TAG="v${CLEAN}"
+          echo "version=${CLEAN}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          git remote remove sektor-upstream 2>/dev/null || true
+          git remote add sektor-upstream "$UPSTREAM_REPO"
+          git fetch sektor-upstream "refs/tags/${TAG}:refs/tags/${TAG}" --depth=1
+
+      - name: Checkout ONLY the upstream corePaths (preserving siteOwnedPaths)
+        id: core
+        shell: bash
+        env:
+          TARGET_TAG: ${{ steps.resolve.outputs.tag }}
+        run: |
+          # SEKTOR-UPGRADE-CORE-BEGIN (tests/upgrade-workflow.test.mjs runs this block against a Sektor-Core v2.1.0 copy)
+          set -euo pipefail
+          # The downstream manifest is stale (v2.1.0 lists 7 paths). Read the UPSTREAM tag's manifest first,
+          # so new core directories (sektor-blocks, Tier 2 code Sectors, registries, worker) are pulled too.
+          git checkout "${TARGET_TAG}" -- sektor.core-files.json
+          node -e '
+            const fs = require("node:fs");
+            const { execFileSync } = require("node:child_process");
+            const tag = process.env.TARGET_TAG;
+            const manifest = JSON.parse(fs.readFileSync("sektor.core-files.json", "utf8"));
+            const strip = (p) => p.replace(/\/\*\*$/, "");
+            const corePaths = (manifest.corePaths || []).map(strip);
+            const sitePaths = (manifest.siteOwnedPaths || []).map(strip);
+            if (corePaths.length === 0) throw new Error("Upstream sektor.core-files.json has empty corePaths");
+            const inSite = (f) => sitePaths.some((sp) => f === sp || f.startsWith(sp + "/"));
+            for (const p of corePaths) {
+              if (inSite(p)) throw new Error("Upstream manifest lists " + p + " as both core and site-owned");
+              // Workflow files cannot be pushed with GITHUB_TOKEN; the self-update path is documented in SETUP.md.
+              if (p.startsWith(".github/")) { console.log("Skipping workflow path (update it by hand):", p); continue; }
+              const exists = execFileSync("git", ["ls-tree", "-r", "--name-only", tag, "--", p], { encoding: "utf8" }).trim();
+              if (!exists) throw new Error("Core path " + p + " is missing from " + tag);
+              console.log("Updating core path:", p);
+              execFileSync("git", ["checkout", tag, "--", p], { stdio: "inherit" });
+            }
+            // Site-owned scaffolds that new core code imports (e.g. sectors/custom) are copied once, only when absent.
+            const seeded = [];
+            for (const p of (manifest.seedIfMissingPaths || []).map(strip)) {
+              if (execFileSync("git", ["ls-files", "--", p], { encoding: "utf8" }).trim()) continue;
+              console.log("Seeding missing site scaffold:", p);
+              execFileSync("git", ["checkout", tag, "--", p], { stdio: "inherit" });
+              seeded.push(...execFileSync("git", ["ls-files", "--", p], { encoding: "utf8" }).split(/\r?\n/).filter(Boolean));
+            }
+            // Files the upstream tag deleted under a core path are deleted here too.
+            const tracked = execFileSync("git", ["ls-files", "--", ...corePaths], { encoding: "utf8" }).split(/\r?\n/).filter(Boolean);
+            const upstream = new Set(execFileSync("git", ["ls-tree", "-r", "--name-only", tag, "--", ...corePaths], { encoding: "utf8" }).split(/\r?\n/).filter(Boolean));
+            for (const f of tracked) if (!upstream.has(f) && !inSite(f)) execFileSync("git", ["rm", "-q", "--", f]);
+            fs.writeFileSync(process.env.SEKTOR_SITE_PATHS_FILE || "/tmp/sektor-site-paths.json", JSON.stringify({ sitePaths, seeded }));
+          '
+          # Verify the upstream siteOwnedPaths are untouched (fail the job otherwise).
+          node -e '
+            const fs = require("node:fs");
+            const { execFileSync } = require("node:child_process");
+            const { sitePaths, seeded } = JSON.parse(fs.readFileSync(process.env.SEKTOR_SITE_PATHS_FILE || "/tmp/sektor-site-paths.json", "utf8"));
+            const changed = [...new Set([
+              ...execFileSync("git", ["diff", "--cached", "--name-only"], { encoding: "utf8" }).split(/\r?\n/),
+              ...execFileSync("git", ["diff", "--name-only"], { encoding: "utf8" }).split(/\r?\n/),
+            ].filter(Boolean))];
+            const violations = changed.filter((f) => !seeded.includes(f) && sitePaths.some((sp) => f === sp || f.startsWith(sp + "/")));
+            if (violations.length > 0) {
+              console.error("Blocked: siteOwnedPaths modified:", violations);
+              process.exit(1);
+            }
+            console.log("Core-vs-site boundary verified. Changed files:", changed.length);
+          '
+          # SEKTOR-UPGRADE-CORE-END
+          if ! git diff --quiet "${TARGET_TAG}" -- .github/workflows/sektor-upgrade.yml 2>/dev/null; then
+            echo "::notice::This repository's sektor-upgrade.yml differs from ${TARGET_TAG}. Copy it by hand (see SETUP.md, 'Upgrade workflow self-update')."
+          fi
+
+      - name: Setup Node & Corepack pnpm
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: corepack pnpm install --frozen-lockfile
+
+      - name: Typecheck and build
+        run: |
+          corepack pnpm -r typecheck
+          corepack pnpm -r build
+
+      - name: Commit the upgraded core to the site repository
+        shell: bash
+        run: |
+          git config user.name "sektor-upgrade[bot]"
+          git config user.email "sektor-upgrade@users.noreply.github.com"
+          # Only what the core step staged (checkout/rm) is committed; build output stays out.
+          if git diff --cached --quiet; then echo "Already on ${{ steps.resolve.outputs.tag }}."; exit 0; fi
+          git commit -q -m "chore: upgrade Sektor core to ${{ steps.resolve.outputs.tag }}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+      - name: Deploy Worker with Wrangler
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: corepack pnpm --filter @sektor/app exec wrangler deploy
+
+      - name: Verify /api/health after deploy
+        if: env.SITE_URL != ''
+        shell: bash
+        run: |
+          HEALTH_URL="${SITE_URL%/}/api/health"
+          echo "Checking ${HEALTH_URL}..."
+          for i in 1 2 3 4 5; do
+            STATUS=$(curl -sS -o /tmp/health.json -w "%{http_code}" "$HEALTH_URL" || echo "000")
+            if [ "$STATUS" = "200" ] && node -e 'const d = JSON.parse(require("fs").readFileSync("/tmp/health.json","utf8")); process.exit(d.ok === true || (d.data && d.data.ok === true) ? 0 : 1)'; then
+              echo "Health check passed on attempt $i"
+              cat /tmp/health.json
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "Health check failed! Roll back via Settings -> Versions using backup ${{ github.event.inputs.backup_id }}" >&2
+          exit 1

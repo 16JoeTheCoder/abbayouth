@@ -11,9 +11,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { makeDB, makeCtx } from './d1.js';
-import worker from '../src/index.js';
-import { DEFAULT_FORM } from '../public/js/shared/form.js';
-import { bust } from '../src/lib/store.js';
+import worker from '../apps/sektor/src/host/abbayouth/src/index.js';
+import { DEFAULT_FORM } from '../apps/sektor/src/host/public/js/shared/form.js';
+import { bust } from '../apps/sektor/src/host/abbayouth/src/lib/store.js';
 
 const SECRET = 'test-pass-secret-must-be-at-least-32-bytes-long';
 const MCP_TOKEN = 'test-mcp-bearer-token-32-bytes-minimum';
@@ -96,7 +96,7 @@ function makeAssets() {
       const url = new URL(typeof req === 'string' ? req : req.url);
       const rel = url.pathname.replace(/^\/+/, '');
       try {
-        const data = readFileSync(join(process.cwd(), 'public', rel), 'utf8');
+        const data = readFileSync(join(process.cwd(), 'apps/sektor/src/host/public', rel), 'utf8');
         const ct = rel.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream';
         return new Response(data, { status: 200, headers: { 'Content-Type': ct } });
       } catch {
