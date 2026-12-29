@@ -1,9 +1,9 @@
 /** Owner-only AbbaYouth staff list (the `roles` table). The server enforces every rule; this only shows them. */
 import { Trash2, Users } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { confirmDialog, toast } from "../admin/lib/dialog";
-import { timeAgo } from "../admin/lib/format";
-import { Empty, ErrorState, IconButton, PageHeader, Skeleton } from "../admin/ui/kit";
+import { confirmDialog, toast } from "../../admin/lib/dialog";
+import { timeAgo } from "../../admin/lib/format";
+import { Empty, ErrorState, IconButton, PageHeader, Skeleton } from "../../admin/ui/kit";
 
 interface Row { email: string; role: string; added_at: number; added_by: string | null; last_seen: number | null }
 interface Person { email: string; roles: string[]; addedAt: number; addedBy: string | null; lastSeen: number | null }

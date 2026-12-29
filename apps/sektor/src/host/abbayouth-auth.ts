@@ -115,7 +115,7 @@ export const ABBAYOUTH_ADMIN_PANELS: readonly HostAdminPanel[] = [
     group: "AbbaYouth Ops",
     icon: "Users",
     requiredRole: "owner",
-    mode: "react", // host/StaffPanel.tsx, registered in sectors/custom/admin.ts
+    mode: "react", // sectors/custom/StaffPanel.tsx
     order: 60,
   },
 ];

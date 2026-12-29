@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import StaffPanel from "../../host/StaffPanel";
+import StaffPanel from "./StaffPanel";
 
 /** Site-owned Tier 2 code Sector admin panels, keyed by slug. Core upgrades never overwrite this file. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
