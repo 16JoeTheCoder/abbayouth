@@ -13,6 +13,43 @@ const FACT = {
   ig: 'https://www.instagram.com/abbayouthxyz/',
   yt: 'https://www.youtube.com/c/abbalovexyz',
 };
+// Titles and descriptions that name the church the ways people search for it.
+export const SEO_DEFAULTS = {
+  '/': {
+    title: 'AbbaYouth Pluit (XYZ Church) · Gereja Anak Muda di Pluit',
+    desc: 'AbbaYouth XYZ Pluit, also known as XYZ Church (Abbalove XYZ): a youth church in North Jakarta. Ibadah anak muda tiap Minggu 10:00, Jl. Pluit Raya 40–43.',
+  },
+  '/ditl': {
+    title: 'Dwell in the Light · Christmas with AbbaYouth XYZ Pluit',
+    desc: 'Dwell in the Light, the Christmas celebration by AbbaYouth XYZ, a youth church (XYZ Church) in Pluit, North Jakarta.',
+  },
+  '/register': {
+    title: 'Register for Dwell in the Light · AbbaYouth XYZ Pluit',
+    desc: 'Register free for Dwell in the Light by AbbaYouth XYZ in Pluit, North Jakarta, and get your entry pass.',
+  },
+  '/serve': {
+    title: 'Serve with us · AbbaYouth XYZ Church Pluit',
+    desc: 'Sign up to serve on a Sunday team at AbbaYouth XYZ in Pluit: worship, guest experience, production, creative and design.',
+  },
+  '/qr': {
+    title: 'Find your QR pass · AbbaYouth XYZ Pluit',
+    desc: 'Find or create your QR pass for Dwell in the Light, the AbbaYouth XYZ celebration in Pluit, North Jakarta.',
+  },
+  '/aboveall/po': {
+    title: 'aboveall purchase order · AbbaYouth XYZ Pluit',
+    desc: 'Order aboveall merch from AbbaYouth XYZ Pluit: leave your name and WhatsApp number and the team confirms your order.',
+  },
+};
+
+// Tells search engines the site's name and the other names it goes by.
+export const websiteLd = (base = SITE) => ({
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'AbbaYouth XYZ Pluit',
+  alternateName: ['AbbaYouth Pluit', 'AbbaYouth XYZ', 'XYZ Church', 'XYZ Church Pluit'],
+  url: base + '/',
+});
+
 const real = (v) => (typeof v === 'string' && v.trim() && !v.includes('[') ? v.trim() : '');
 const abs = (base, p) => (p.startsWith('http') ? p : base + p);
 

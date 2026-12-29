@@ -1,5 +1,6 @@
 // Serves a static HTML page with studio content injected by HTMLRewriter.
 // Text is always set as text (escaped). Images get responsive srcsets. Theme becomes CSS vars.
+import { SEO_DEFAULTS } from './seo.js';
 import { config, imgSrc, srcset } from './lib/store.js';
 import { SLOTS, IMAGE_WIDTHS, CONTENT } from './defaults.js';
 import { secure, escapeHtml } from './lib/http.js';
@@ -66,7 +67,15 @@ export async function page(env, req, path, { data, status = 200, cfg, slotPrefix
     const max = SLOTS[name]?.w || 2400;
     return IMAGE_WIDTHS.filter((w) => w <= max);
   };
+  // The listing for this address: what staff typed wins, then the written default, then the page's own.
+  const at = new URL(req.url).pathname.replace(/(.)\/+$/, '$1');
+  const typed = cfg.seo?.[at];
+  const written = SEO_DEFAULTS[at];
+  if (status === 200 && (typed || written)) {
+    seo = { ...(seo || {}), title: typed?.title || written?.title || seo?.title || null, desc: typed?.desc || written?.desc || seo?.desc || null, canonical: seo?.canonical || (env.SITE_URL || 'https://abbayouthpluit.com') + at };
+  }
   let hasCanon = false;
+  let hasDesc = false;
   const rw = new HTMLRewriter()
     .on('html', {
       element(el) {
@@ -82,11 +91,15 @@ export async function page(env, req, path, { data, status = 200, cfg, slotPrefix
         const themeStyle = injectTheme ? `<style>${themeCss(theme)}</style>` : '';
         el.append(`${themeStyle}${icons}${seo?.tags || ''}`, { html: true });
         // a page that has no canonical link of its own gets the one seo gave it
-        if (seo?.canonical) el.onEndTag((end) => { if (!hasCanon) end.before(`<link rel="canonical" href="${escapeHtml(seo.canonical)}">`, { html: true }); });
+        // some pages (register, qr) have no description tag of their own
+        if (seo?.canonical || seo?.desc) el.onEndTag((end) => {
+          if (seo.canonical && !hasCanon) end.before(`<link rel="canonical" href="${escapeHtml(seo.canonical)}">`, { html: true });
+          if (seo.desc && !hasDesc) end.before(`<meta name="description" content="${escapeHtml(seo.desc)}">`, { html: true });
+        });
       },
     })
     .on('title', { element: (el) => (seo?.title ? el.setInnerContent(seo.title) : null) })
-    .on('meta[name="description"]', { element: (el) => (seo?.desc ? el.setAttribute('content', seo.desc) : null) })
+    .on('meta[name="description"]', { element: (el) => { hasDesc = true; if (seo?.desc) el.setAttribute('content', seo.desc); } })
     .on('meta[property="og:title"]', { element: (el) => (seo?.title ? el.setAttribute('content', seo.title) : null) })
     .on('meta[property="og:description"]', { element: (el) => (seo?.desc ? el.setAttribute('content', seo.desc) : null) })
     .on('link[rel="canonical"]', { element: (el) => { hasCanon = true; if (seo?.canonical) el.setAttribute('href', seo.canonical); } })

@@ -7,6 +7,7 @@ import { shouldRunHourlyMaintenance } from "../worker";
 import { ABBAYOUTH_ADMIN_PANELS, ABBAYOUTH_BACKUP_TABLES, abbaYouthAuthBridge } from "./abbayouth-auth";
 import { ABBAYOUTH_MCP_ACTIONS } from "./abbayouth-mcp";
 import { OVERRIDE_PREFIX, abbaYouthMedia } from "./abbayouth-media";
+import { abbaYouthSite } from "./abbayouth-site";
 import { scheduled as abbaYouthScheduled } from "./abbayouth/src/cron.js";
 import abbaYouth from "./abbayouth/src/index.js";
 
@@ -90,6 +91,7 @@ export const hostAdapter: HostAdapter = {
   mcpActions: [...ABBAYOUTH_MCP_ACTIONS],
   backupTables: [...ABBAYOUTH_BACKUP_TABLES],
   media: abbaYouthMedia,
+  site: abbaYouthSite,
   // AbbaYouth's pages: a redirect rule must not be able to take registration or the shop offline.
   protectedPaths: ["/", "/ditl", "/register", "/quick-register", "/serve", "/privacy", "/terms", "/qr", "/lost", "/po", "/shop/", "/aboveall/", "/desk", "/scan", "/studio/", "/p/", "/o/", "/b/", "/q/", "/img/", "/assets/", "/files/", "/music/", "/_ops/", "/_pages/"],
 

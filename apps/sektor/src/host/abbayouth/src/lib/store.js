@@ -53,7 +53,10 @@ export async function config(env, fresh = false) {
     const m = /^t:(.+)#([0-9a-f]{8})$/.exec(k);
     if (m && typeof v === 'string') (text[m[1]] ||= {})[m[2]] = v;
   }
-  const data = { content, settings, theme, sections, slots, lists, faqs, music, text };
+  // search listings changed in Sektor's SEO tab, by page path
+  const seo = {};
+  for (const [k, v] of raw) if (k.startsWith('seo:') && v) seo[k.slice(4)] = v;
+  const data = { content, settings, theme, sections, slots, lists, faqs, music, text, seo };
   cache = { at: Date.now(), data };
   return data;
 }

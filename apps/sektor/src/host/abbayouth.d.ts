@@ -30,6 +30,7 @@ declare module "*/abbayouth/src/lib/sign.js" {
 declare module "*/abbayouth/src/lib/store.js" {
   export function audit(env: Record<string, unknown>, actor: string, action: string, target?: string | null, detail?: unknown): Promise<unknown>;
   export function bust(): void;
+  export function putKv(env: Record<string, unknown>, key: string, value: unknown, actor?: string | null): Promise<void>;
 }
 declare module "*/abbayouth/src/routes/mcp.js" {
   export const TOOLS: ReadonlyArray<{ name: string; description: string; inputSchema: Record<string, unknown> }>;

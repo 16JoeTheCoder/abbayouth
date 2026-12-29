@@ -5,7 +5,7 @@ import { page, safeHref } from '../render.js';
 import { loadDrops } from '../lib/shop.js';
 import { checkAll, normalizeEmail, normalizePhone, DEFAULT_SERVE_FORM } from '../../../public/js/shared/form.js';
 import { IMAGE_WIDTHS } from '../defaults.js';
-import { SITE, seoHead, churchLd, eventLd } from '../seo.js';
+import { SITE, seoHead, churchLd, eventLd, websiteLd } from '../seo.js';
 import { OWN_PAGES } from './shop.js';
 
 const idr = (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
@@ -89,7 +89,7 @@ export async function homePage(req, env, { cfg, preview = false } = {}) {
     cfg,
     music: 'home',
     frame: preview,
-    seo: seoHead({ ld: [churchLd(cfg, env.SITE_URL || SITE), eventLd(cfg, env.SITE_URL || SITE)] }),
+    seo: seoHead({ ld: [websiteLd(env.SITE_URL || SITE), churchLd(cfg, env.SITE_URL || SITE), eventLd(cfg, env.SITE_URL || SITE)] }),
     data: { eventAt: Number(cfg.settings.event_at), mode, hasDrop, sunday: sun },
   });
   const maps = safeHref(cfg.content['ay.sun.maps']) || `https://maps.google.com/?q=${encodeURIComponent(cfg.content['ay.sun.address'].replace(/\n/g, ', '))}`;
