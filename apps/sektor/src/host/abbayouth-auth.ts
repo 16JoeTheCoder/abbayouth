@@ -5,7 +5,7 @@ import { verifyCfAccessRequest, type CfAccessKvLike } from "../server/auth/cf-ac
 // D1 role (migrations/0001_init.sql) to Sektor role, highest privilege first.
 const ROLE_MAP: ReadonlyArray<readonly [string, Role]> = [
   ["creator", "owner"],
-  ["admin", "owner"],
+  ["admin", "editor"],
   ["shop_manager", "editor"],
   ["registration", "viewer"],
 ];
