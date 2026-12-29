@@ -1,0 +1,28 @@
+---
+// A static route, so it wins over [...path].astro: no admin shell here. entry.ts sends signed-in people on.
+import LoginForm from "../../host/LoginForm";
+import { safeNext } from "../../host/login-next";
+import "../../styles/admin.css";
+Astro.response.headers.set("Cache-Control", "private, no-store");
+const next = safeNext(Astro.url.searchParams.get("next"), Astro.url.origin);
+---
+<!doctype html>
+<html lang="en" data-admin-theme="slate-blue">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#060A13" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>Sign in</title>
+  </head>
+  <body>
+    <main class="mx-auto grid min-h-dvh w-full max-w-sm content-center px-5 py-12">
+      <h1 class="font-display text-3xl leading-9 font-semibold tracking-[-0.035em]">Sign in</h1>
+      <p class="mt-2 text-soft">Use your account for this site.</p>
+      <LoginForm next={next} client:load />
+      <a href="/admin" class="btn btn-plain mt-3 min-h-11 w-full justify-center">Continue with Google</a>
+    </main>
+  </body>
+</html>
